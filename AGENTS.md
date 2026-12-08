@@ -24,6 +24,7 @@ Full product specification lives in `docs/PRD_v4.1.1_Diraya.md`. When product re
 ## 2. Toolchain & Runtime Boundaries (CRITICAL)
 
 Do not confuse the three runtime layers in this project:
+
 1. **Package Manager:** `bun` (pinned via `devEngines` + `bun.lock`). Never switch to `npm`, `yarn`, or `pnpm`. Always commit `bun.lock`.
 2. **Dev/Build/Test CLI:** `vite-plus` (`vp` pinned to `1.9.0`), running on Node.js for dev tools.
 3. **Production Runtime:** **Cloudflare Workers (`workerd`)** via `@cloudflare/vite-plugin` and `wrangler`.
@@ -31,12 +32,14 @@ Do not confuse the three runtime layers in this project:
    - Use Web Standards APIs (e.g., `crypto.subtle` for HMAC-SHA256 / AES-GCM) or Workers-verified packages.
 
 ### Formatter & Linter Exception (Hardware Constraint)
+
 - This workstation uses **Biome (`@biomejs/biome`)** for formatting and linting instead of `oxfmt`/`oxlint` (which trigger `SIGILL` on the host CPU).
 - **DO NOT** run `vp check`, `vp fmt`, or `vp lint`.
 - **DO NOT** re-add `fmt` or `lint` blocks (`oxlint`/`oxfmt`) to `vite.config.ts`.
 - **DO NOT** modify `isTest` plugin isolation in `vite.config.ts` (Cloudflare Vite plugin must stay excluded during Vitest runs).
 
 ### Canonical Commands
+
 - `vp dev` — Start local dev server (port 3000, Cloudflare Workers dev env).
 - `vp build` — Build client + Workers SSR bundle.
 - `vp test --run` — Run Vitest unit/integration tests via Vite+.
@@ -47,6 +50,7 @@ Do not confuse the three runtime layers in this project:
 - `vp add -E <pkg>` — Install pinned runtime dependencies (`-D -E` for devDependencies).
 
 ### Generated Files (Never Edit Manually)
+
 - `src/routeTree.gen.ts`
 - `worker-configuration.d.ts`
 - `dist/`, `.wrangler/`, `.vite-hooks/_/`
@@ -56,6 +60,7 @@ Do not confuse the three runtime layers in this project:
 ## 3. Clean Code, DRY & Anti-God-Component Rules
 
 ### Core Philosophy
+
 - **Functional over Classes:** Prefer pure functions, small composable modules, and explicit typed objects over ES classes in TypeScript, services, and server helpers.
 - **SOLID, KISS, Pragmatic DRY:**
   - Keep modules single-purpose and easy to read top-to-bottom.
@@ -67,7 +72,9 @@ Do not confuse the three runtime layers in this project:
   - Always import Vitest APIs from `'vite-plus/test'`, not `'vitest'`.
 
 ### Anti-God-Component Policy (Strict)
+
 Never build monolithic components that mix route data loading, business calculations, complex state machines, and large JSX trees.
+
 - **Size & Scope Guardrail:** Treat **~150 lines of JSX/component code** or **more than 3–4 stateful concerns** as a split trigger.
 - **3-Layer Feature Separation:**
   1. **Domain Logic (`*.ts`, pure functions):** Business rules, FSRS adapters, progress calculators, Zod schemas, formatters. Zero React imports — trivially unit-testable.
@@ -76,6 +83,7 @@ Never build monolithic components that mix route data loading, business calculat
 - **Route Files (`src/routes/**`) Must Stay Thin:** Route files handle routing config, loaders/guards, and top-level layout composition — delegate feature UI and logic to `src/features/<feature>/`.
 
 ### Recommended Directory Structure
+
 ```text
 src/
   routes/          # Thin TanStack Start route definitions & loaders only
@@ -97,16 +105,19 @@ scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
 ## 4. Architecture, Security & Data Invariants
 
 ### Server Functions vs PostgreSQL Responsibilities
+
 - **TypeScript Server Functions:** Validate inputs with **Zod**, authenticate via Supabase SSR (`getClaims()`), verify RBAC role / MFA (`aal2`) / device validity, run JS domain logic (like `ts-fsrs`), and format responses.
 - **PostgreSQL Transactions / RPCs:** Own multi-table atomicity and invariants (voucher redemption, order approval + code generation, COD delivery confirmation + code activation, practice attempt recording). Never implement `ts-fsrs` inside PL/pgSQL.
 
 ### Supabase SSR & Authentication
+
 - Always use `@supabase/ssr` with PKCE and SSR cookies.
 - Create a **fresh server client per request** — never share a cookie-bound client across requests.
 - Never rely on route guards alone: verify JWT via `getClaims()` inside every protected Server Function.
 - Client uses `sb_publishable_` only. Server uses `sb_secret_` **only** for explicitly authorized privileged operations — never casually bypass RLS on behalf of regular users.
 
 ### Security & Access Isolation (Non-Negotiable)
+
 - **RLS enabled on every exposed table.** Students can never read another student's data or unpaid units (units > 02 without active Season Pass).
 - **Zero Answer Leakage:** Separate answer keys, explanations, and model answers into server-protected tables. **Never** ship correct answers, explanations, or model answers in initial loader/API payloads before submission or the allowed reveal action. Never rely on hiding answers in React state/CSS.
 - **Admin RBAC & MFA:** Store admin roles in DB tables (`admin_roles`), never in `user_metadata`. Owner requires TOTP MFA; sensitive admin actions must enforce `aal2` server-side and log to `admin_audit_logs`. Design RBAC to support future `order_manager` role (orders/payments/COD only — no CMS/content/settings/promo batches).
@@ -168,6 +179,7 @@ scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
 ## 8. Agent Execution Checklist
 
 Before reporting a task complete:
+
 1. Keep changes narrowly scoped to the requested step; avoid drive-by refactors.
 2. Verify no God components, no `any`, no hardcoded secrets, and no answer leakage to the client.
 3. Run `bun run qa` and ensure zero Biome, TypeScript, or Vitest errors.
