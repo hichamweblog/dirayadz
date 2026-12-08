@@ -1,0 +1,36 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+.env
+.nitro
+.tanstack
+.wrangler
+.output
+.vinxi
+__unconfig*
+todos.json
+!.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Local secrets (Cloudflare Workers & env variants)
+.dev.vars
+.dev.vars.*
+.env.*
+!.env.example
+!.dev.vars.example
+
+# Generated Vite+ hook dispatcher
+.vite-hooks/_
+
+# Local secrets (Cloudflare Workers & env variants)
+.dev.vars
+.dev.vars.*
+.env.*
+!.env.example
+!.dev.vars.example
+
+# Generated Vite+ hook dispatcher
+.vite-hooks/_
