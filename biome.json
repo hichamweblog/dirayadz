@@ -12,7 +12,8 @@
       "!!**/.wrangler",
       "!!**/src/routeTree.gen.ts",
       "!!**/worker-configuration.d.ts",
-      "!!**/docs"
+      "!!**/docs",
+      "!!**/.agents"
     ]
   },
   "formatter": {
