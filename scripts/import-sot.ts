@@ -201,7 +201,9 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
         ),
         unit_id: unitId,
         section_id: withSection ? resolveSection(value) : null,
-        kind: LESSON_BLOCK_KINDS.has(kind) ? kind : 'narrative',
+        ...(table === 'lesson_blocks'
+          ? { kind: LESSON_BLOCK_KINDS.has(kind) ? kind : 'narrative' }
+          : {}),
         body,
         emphasis: toArray(value.emphasis),
         node_ids: strings(value.related_node_ids),
@@ -572,6 +574,7 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
       passage: nullableText(value.evidence),
       prompt: question,
       methodology_tip: nullableText(value.methodology_tip),
+      text_id: nullableText(value.text_id),
       source: nullableText(value.source),
       position: 100 + index,
       status: 'draft',
@@ -658,10 +661,12 @@ function loadRows(): Rows {
 }
 
 async function applyRows(rows: Rows): Promise<void> {
-  const url = process.env.SUPABASE_URL
+  const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL
   const secret = process.env.SUPABASE_SECRET_KEY
   if (!url || !secret) {
-    throw new Error('SUPABASE_URL and SUPABASE_SECRET_KEY are required with --apply')
+    throw new Error(
+      'SUPABASE_URL (or VITE_SUPABASE_URL) and SUPABASE_SECRET_KEY are required with --apply',
+    )
   }
 
   const supabase = createClient(url, secret, { auth: { persistSession: false } })
