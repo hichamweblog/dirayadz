@@ -281,6 +281,73 @@ export const listVouchersFn = createServerFn({ method: 'GET' })
     }
   })
 
+export const lookupVoucherFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => z.object({ code: z.string().trim().min(8).max(40) }).parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin()
+      const secrets = getVoucherSecrets()
+      if (!secrets) throw new AppError('CONFIGURATION_MISSING', 'أسرار الأكواد غير مضبوطة')
+
+      const codeHash = await hashVoucherCode(secrets.hmacSecret, data.code)
+      const { data: voucher, error } = await admin.supabase
+        .from('vouchers')
+        .select(
+          'id, status, batch_id, order_id, purchased_by, redeemed_by, redeemed_at, reserved_at, revoked_at, revoke_reason, created_at',
+        )
+        .eq('code_hash', codeHash)
+        .maybeSingle()
+
+      if (error) throw toAppError(error)
+      if (!voucher) return actionSuccess({ found: false as const })
+
+      const userIds = [voucher.purchased_by, voucher.redeemed_by].filter(
+        (id): id is string => typeof id === 'string',
+      )
+
+      const [batchRes, orderRes, profilesRes] = await Promise.all([
+        voucher.batch_id
+          ? admin.supabase
+              .from('voucher_batches')
+              .select('label, purpose')
+              .eq('id', voucher.batch_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        voucher.order_id
+          ? admin.supabase
+              .from('orders')
+              .select('reference, payment_method, status')
+              .eq('id', voucher.order_id)
+              .maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+        userIds.length
+          ? admin.supabase.from('profiles').select('id, email').in('id', userIds)
+          : Promise.resolve({ data: [], error: null }),
+      ])
+
+      const emailById = new Map((profilesRes.data ?? []).map((p) => [p.id, p.email]))
+
+      return actionSuccess({
+        found: true as const,
+        voucher: {
+          ...voucher,
+          batchLabel: batchRes.data?.label ?? null,
+          batchPurpose: batchRes.data?.purpose ?? null,
+          orderReference: orderRes.data?.reference ?? null,
+          orderMethod: orderRes.data?.payment_method ?? null,
+          purchasedByEmail: voucher.purchased_by
+            ? (emailById.get(voucher.purchased_by) ?? null)
+            : null,
+          redeemedByEmail: voucher.redeemed_by
+            ? (emailById.get(voucher.redeemed_by) ?? null)
+            : null,
+        },
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
 /** Internal CSV export for COD shipments. The exact Yalidine template must be confirmed with the merchant account before production use. */
 export const exportCodCsvFn = createServerFn({ method: 'GET' }).handler(async () => {
   try {

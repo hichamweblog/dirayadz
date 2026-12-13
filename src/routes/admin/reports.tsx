@@ -1,6 +1,7 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/components/ui/primitives'
+import { reportTabToCmsEntity } from '#/features/admin/logic/cms'
 import { listReportsFn, updateReportStatusFn } from '#/features/admin/server/settings.fns'
 import { formatArabicDate } from '#/lib/dates'
 
@@ -23,6 +24,13 @@ const STATUS_TONES: Record<string, 'info' | 'warning' | 'success' | 'danger' | '
   reviewing: 'info',
   fixed: 'success',
   rejected: 'neutral',
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  new: 'جديد',
+  reviewing: 'قيد المراجعة',
+  fixed: 'تم الإصلاح',
+  rejected: 'مرفوض',
 }
 
 function AdminReportsPage() {
@@ -61,10 +69,20 @@ function AdminReportsPage() {
           {result.data.reports.map((report) => (
             <li key={report.id} className="space-y-2 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone={STATUS_TONES[report.status] ?? 'neutral'}>{report.status}</Badge>
+                <Badge tone={STATUS_TONES[report.status] ?? 'neutral'}>
+                  {STATUS_LABELS[report.status] ?? report.status}
+                </Badge>
                 <Badge>{KIND_LABELS[report.kind] ?? report.kind}</Badge>
                 <span className="text-[15px] text-muted">
-                  {report.email ?? '—'} · <bdi dir="ltr">{report.unit_id}</bdi> · {report.tab}
+                  {report.email ?? '—'} ·{' '}
+                  {report.unit_id ? <bdi dir="ltr">{report.unit_id}</bdi> : 'عام'} ·{' '}
+                  {report.tab ?? '—'}
+                  {report.item_id ? (
+                    <>
+                      {' '}
+                      · <bdi dir="ltr">{report.item_id}</bdi>
+                    </>
+                  ) : null}
                 </span>
                 <span className="text-[15px] text-muted">
                   {formatArabicDate(report.created_at)}
@@ -74,7 +92,20 @@ function AdminReportsPage() {
               {report.admin_note ? (
                 <p className="text-[15px] text-muted">ملاحظة: {report.admin_note}</p>
               ) : null}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {report.unit_id ? (
+                  <Link
+                    to="/admin/units/$unitId"
+                    params={{ unitId: report.unit_id }}
+                    search={{
+                      entity: reportTabToCmsEntity(report.tab),
+                      itemId: report.item_id ?? undefined,
+                    }}
+                    className="inline-flex min-h-12 items-center rounded-[8px] border-2 border-control-border px-3 text-[15px] font-semibold text-link"
+                  >
+                    فتح في المحرر
+                  </Link>
+                ) : null}
                 <Button
                   size="sm"
                   tone="secondary"

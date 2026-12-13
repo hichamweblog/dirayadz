@@ -45,17 +45,13 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
       }
       assertAccessible(access)
 
-      const [items, choices, attempts] = await Promise.all([
+      const [items, attempts] = await Promise.all([
         context.supabase
           .from('practice_items')
           .select('id, kind, skill, prompt, difficulty, selection_mode, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .eq('status', 'published')
-          .order('position', { ascending: true }),
-        context.supabase
-          .from('practice_choices')
-          .select('practice_id, choice_id, body, position')
           .order('position', { ascending: true }),
         context.supabase
           .from('practice_attempts')
@@ -65,9 +61,20 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
           .not('is_correct', 'is', null),
       ])
 
-      for (const result of [items, choices, attempts]) {
+      for (const result of [items, attempts]) {
         if (result.error) throw toAppError(result.error)
       }
+
+      const practiceIds = (items.data ?? []).map((item) => item.id)
+      const choices = practiceIds.length
+        ? await context.supabase
+            .from('practice_choices')
+            .select('practice_id, choice_id, body, position')
+            .in('practice_id', practiceIds)
+            .order('position', { ascending: true })
+        : { data: [], error: null }
+
+      if (choices.error) throw toAppError(choices.error)
 
       const choicesByItem = new Map<string, { id: string; body: string }[]>()
       for (const choice of choices.data ?? []) {

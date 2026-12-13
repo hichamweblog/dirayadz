@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CheckIcon } from '#/components/layout/icons'
-import { Alert, Badge, Card, SectionTitle } from '#/components/ui/primitives'
+import { Alert, Badge, Button, Card, ProgressBar, SectionTitle } from '#/components/ui/primitives'
 import type {
   ContentTable,
   DistinctionTable,
@@ -22,17 +22,26 @@ type LessonData = {
   rules: EnrichmentItem[]
   benefits: EnrichmentItem[]
   readingCompletedAt: string | null
+  completedSectionIds: string[]
+  lastItemId: string | null
 }
 
 export function LessonReader({
   data,
   onCompleteReading,
+  onCompleteSection,
+  onTouchSection,
   completing,
 }: {
   data: LessonData
   onCompleteReading: () => void
+  onCompleteSection: (sectionId: string) => Promise<void> | void
+  onTouchSection: (sectionId: string) => void
   completing: boolean
 }) {
+  const [completedIds, setCompletedIds] = useState<string[]>(data.completedSectionIds)
+  const [savingSection, setSavingSection] = useState<string | null>(null)
+
   const introduction = data.blocks.filter((block) => block.kind === 'introduction')
   const narrative = data.blocks.filter((block) => block.kind === 'narrative')
   const methodology = data.blocks.filter((block) => block.kind === 'methodology')
@@ -44,12 +53,43 @@ export function LessonReader({
   const hadith = data.texts.filter((text) => text.kind === 'hadith')
   const other = data.texts.filter((text) => text.kind !== 'quran' && text.kind !== 'hadith')
 
+  const sectionCount = data.sections.length
+  const sectionPct = sectionCount > 0 ? Math.round((completedIds.length / sectionCount) * 100) : 0
+
+  async function markSection(sectionId: string) {
+    if (completedIds.includes(sectionId) || savingSection) return
+    setSavingSection(sectionId)
+    try {
+      await onCompleteSection(sectionId)
+      setCompletedIds((current) =>
+        current.includes(sectionId) ? current : [...current, sectionId],
+      )
+    } finally {
+      setSavingSection(null)
+    }
+  }
+
   return (
     <div className="mx-auto max-w-[720px] space-y-6">
       {data.objective ? (
         <Card className="bg-surface-soft">
           <p className="text-[15px] font-semibold text-secondary">هدف الوحدة</p>
           <p className="mt-1 lesson-prose text-[18px]">{data.objective}</p>
+        </Card>
+      ) : null}
+
+      {sectionCount > 0 ? (
+        <Card className="space-y-2">
+          <ProgressBar
+            value={sectionPct}
+            label={`تقدّم القراءة (${completedIds.length} من ${sectionCount} أقسام)`}
+          />
+          {data.lastItemId ? (
+            <p className="text-[15px] text-muted">
+              آخر قسم توقفت عنده:{' '}
+              {data.sections.find((s) => s.id === data.lastItemId)?.title ?? data.lastItemId}
+            </p>
+          ) : null}
         </Card>
       ) : null}
 
@@ -69,12 +109,17 @@ export function LessonReader({
       {data.sections.map((section) => {
         const blocks = narrative.filter((block) => block.sectionId === section.id)
         const fallback = data.sections.length === 0 ? narrative : blocks
+        const isDone = completedIds.includes(section.id)
         return (
           <CollapsibleSection
             key={section.id}
             title={section.title}
             intro={section.intro}
-            defaultOpen
+            done={isDone}
+            defaultOpen={data.lastItemId ? data.lastItemId === section.id : true}
+            onToggle={(open) => {
+              if (open) onTouchSection(section.id)
+            }}
           >
             {fallback.map((block) => (
               <BlockBody key={block.id} block={block} />
@@ -82,6 +127,22 @@ export function LessonReader({
             {fallback.length === 0 ? (
               <p className="text-[16px] text-muted">لا يوجد شرح بعد لهذا القسم.</p>
             ) : null}
+            <div className="pt-2">
+              {isDone ? (
+                <p className="flex items-center gap-2 text-[15px] font-semibold text-success">
+                  <CheckIcon className="h-4 w-4" /> أتممت قراءة هذا القسم
+                </p>
+              ) : (
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  disabled={savingSection === section.id}
+                  onClick={() => void markSection(section.id)}
+                >
+                  {savingSection === section.id ? 'جارٍ الحفظ…' : 'تحديد القسم كمقروء'}
+                </Button>
+              )}
+            </div>
           </CollapsibleSection>
         )
       })}
@@ -235,12 +296,16 @@ function BlockBody({ block }: { block: LessonBlock }) {
 function CollapsibleSection({
   title,
   intro,
+  done = false,
   defaultOpen = false,
+  onToggle,
   children,
 }: {
   title: string
   intro?: string | null
+  done?: boolean
   defaultOpen?: boolean
+  onToggle?: (open: boolean) => void
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(defaultOpen)
@@ -248,11 +313,18 @@ function CollapsibleSection({
     <section className="rounded-[12px] border border-border">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          const next = !open
+          setOpen(next)
+          onToggle?.(next)
+        }}
         aria-expanded={open}
         className="flex min-h-[52px] w-full items-center justify-between gap-2 px-4 py-3 text-start"
       >
-        <span className="text-[20px] font-semibold">{title}</span>
+        <span className="flex flex-wrap items-center gap-2 text-[20px] font-semibold">
+          <span>{title}</span>
+          {done ? <Badge tone="success">مقروء</Badge> : null}
+        </span>
         <span aria-hidden="true" className="text-[18px] text-muted">
           {open ? '−' : '+'}
         </span>
@@ -267,7 +339,18 @@ function CollapsibleSection({
   )
 }
 
+function withUniqueKeys<T>(items: T[], makeBase: (item: T) => string): { key: string; value: T }[] {
+  const counts = new Map<string, number>()
+  return items.map((value) => {
+    const base = makeBase(value)
+    const count = (counts.get(base) ?? 0) + 1
+    counts.set(base, count)
+    return { key: count === 1 ? base : `${base}#${count}`, value }
+  })
+}
+
 function DataTable({ table }: { table: ContentTable }) {
+  const rows = withUniqueKeys(table.rows, (row) => `${table.id}-r-${row.join('|')}`)
   return (
     <div className="overflow-hidden rounded-[12px] border border-border">
       <p className="bg-surface-soft px-4 py-2 text-[17px] font-semibold">{table.title}</p>
@@ -275,26 +358,23 @@ function DataTable({ table }: { table: ContentTable }) {
         <table className="w-full border-collapse text-start text-[16px]">
           <thead>
             <tr>
-              {table.header.map((cell) => (
+              {withUniqueKeys(table.header, (cell) => `${table.id}-h-${cell}`).map((cell) => (
                 <th
-                  key={`${table.id}-h-${cell}`}
+                  key={cell.key}
                   scope="col"
                   className="border-b border-border bg-surface-soft/60 px-3 py-2 text-start font-semibold"
                 >
-                  {cell}
+                  {cell.value}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {table.rows.map((row) => (
-              <tr key={`${table.id}-r-${row.join('|')}`} className="align-top">
-                {row.map((cell) => (
-                  <td
-                    key={`${table.id}-c-${row.join('|')}-${cell}`}
-                    className="border-b border-border px-3 py-2 leading-7"
-                  >
-                    {cell}
+            {rows.map((row) => (
+              <tr key={row.key} className="align-top">
+                {withUniqueKeys(row.value, (cell) => `${row.key}-${cell}`).map((cell) => (
+                  <td key={cell.key} className="border-b border-border px-3 py-2 leading-7">
+                    {cell.value}
                   </td>
                 ))}
               </tr>
@@ -308,6 +388,7 @@ function DataTable({ table }: { table: ContentTable }) {
 
 function DistinctionTableView({ table }: { table: DistinctionTable }) {
   const columnKeys = table.columns.map((_, index) => `col_${index + 1}`)
+  const rows = withUniqueKeys(table.rows, (row) => `${table.id}-dr-${Object.values(row).join('|')}`)
   return (
     <div className="space-y-2">
       <h3 className="text-[19px] font-semibold">{table.title}</h3>
@@ -315,26 +396,28 @@ function DistinctionTableView({ table }: { table: DistinctionTable }) {
         <table className="w-full border-collapse text-[15px]">
           <thead>
             <tr>
-              {table.columns.map((column) => (
-                <th
-                  key={`${table.id}-dc-${column}`}
-                  scope="col"
-                  className="border-b border-border bg-surface-soft px-3 py-2 text-start font-semibold"
-                >
-                  {column}
-                </th>
-              ))}
+              {withUniqueKeys(table.columns, (column) => `${table.id}-dc-${column}`).map(
+                (column) => (
+                  <th
+                    key={column.key}
+                    scope="col"
+                    className="border-b border-border bg-surface-soft px-3 py-2 text-start font-semibold"
+                  >
+                    {column.value}
+                  </th>
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
-            {table.rows.map((row) => (
-              <tr key={`${table.id}-dr-${Object.values(row).join('|')}`} className="align-top">
+            {rows.map((row) => (
+              <tr key={row.key} className="align-top">
                 {columnKeys.map((key) => (
                   <td
-                    key={`${table.id}-${key}-${row[key] ?? ''}`}
+                    key={`${row.key}-${key}`}
                     className="border-b border-border px-3 py-2 leading-7"
                   >
-                    {row[key] ?? ''}
+                    {row.value[key] ?? ''}
                   </td>
                 ))}
               </tr>

@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, EmptyState, inputClass } from '#/components/ui/primitives'
 import { registerThisDeviceFn } from '#/features/auth/server/auth.fns'
+import { describeUserAgent } from '#/features/devices/logic/device-label'
 import {
   renameDeviceFn,
   revokeAllDevicesFn,
@@ -50,6 +51,7 @@ export function DevicesPanel({
   async function register() {
     setBusy('register')
     setError(null)
+    setNotice(null)
     const result = await registerThisDeviceFn({ data: undefined })
     setBusy(null)
     if (!result.ok) {
@@ -60,24 +62,21 @@ export function DevicesPanel({
     await router.invalidate()
   }
 
-  if (!currentDeviceId) {
-    return (
-      <Card className="space-y-3">
-        <Alert tone="warning" title="هذا الجهاز غير مسجّل">
-          {atLimit
-            ? 'بلغت الحد الأقصى (4 أجهزة). اختر جهازاً قديماً من القائمة أدناه وأزله، ثم سجّل هذا الجهاز.'
-            : 'سجّل هذا الجهاز لتتمكن من متابعة الدروس والمراجعة من هنا.'}
-        </Alert>
-        {error ? <Alert tone="danger">{error}</Alert> : null}
-        <Button onClick={() => void register()} disabled={busy !== null || atLimit}>
-          {busy === 'register' ? 'جارٍ التسجيل…' : 'تسجيل هذا الجهاز'}
-        </Button>
-      </Card>
-    )
-  }
-
   return (
     <div className="space-y-4">
+      {!currentDeviceId ? (
+        <Card className="space-y-3 border-warning/40 bg-warning-soft/40">
+          <Alert tone="warning" title="هذا الجهاز غير مسجّل">
+            {atLimit
+              ? 'بلغت الحد الأقصى (4 أجهزة). اختر جهازاً قديماً من القائمة أدناه وأزله، ثم سجّل هذا الجهاز.'
+              : 'سجّل هذا الجهاز لتتمكن من متابعة الدروس والمراجعة من هنا.'}
+          </Alert>
+          <Button onClick={() => void register()} disabled={busy !== null || atLimit}>
+            {busy === 'register' ? 'جارٍ التسجيل…' : 'تسجيل هذا الجهاز'}
+          </Button>
+        </Card>
+      ) : null}
+
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 
@@ -87,6 +86,7 @@ export function DevicesPanel({
         <ul className="space-y-3">
           {devices.map((device) => {
             const isCurrent = device.id === currentDeviceId
+            const uaHint = describeUserAgent(device.user_agent)
             return (
               <li key={device.id}>
                 <Card className="space-y-3">
@@ -95,6 +95,9 @@ export function DevicesPanel({
                       <p className="text-[18px] font-semibold">
                         {device.label} {isCurrent ? <Badge tone="success">هذا الجهاز</Badge> : null}
                       </p>
+                      {uaHint && uaHint !== device.label ? (
+                        <p className="mt-0.5 text-[15px] text-muted">{uaHint}</p>
+                      ) : null}
                       <p className="mt-1 text-[15px] text-muted">
                         آخر نشاط:{' '}
                         {new Date(device.last_seen_at).toLocaleString('ar-DZ', {
@@ -129,6 +132,9 @@ export function DevicesPanel({
                       >
                         حفظ
                       </Button>
+                      <Button size="sm" tone="ghost" onClick={() => setEditing(null)}>
+                        إلغاء
+                      </Button>
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-2">
@@ -154,7 +160,13 @@ export function DevicesPanel({
                                   data: { deviceId: device.id },
                                 })
                                 setPendingRemoval(null)
-                                if (response.ok) setNotice('أُزيل الجهاز وفقد صلاحيته على الخادم.')
+                                if (response.ok) {
+                                  setNotice(
+                                    currentDeviceId
+                                      ? 'أُزيل الجهاز وفقد صلاحيته على الخادم.'
+                                      : 'أُزيل الجهاز القديم. يمكنك الآن تسجيل هذا الجهاز.',
+                                  )
+                                }
                                 return response
                               }, device.id)
                             }

@@ -1,6 +1,6 @@
 # النشر والبيئة (Cloudflare Workers + Supabase)
 
-النطاق: `dirayadz.com` · المشروع: TanStack Start على Cloudflare Workers · قاعدة البيانات: Supabase (Postgres + Auth + Storage).
+النطاق المؤقت الفعّال: `https://diraya.hichamdevpro.workers.dev` (إلى حين شراء وربط `dirayadz.com`) · المشروع: TanStack Start على Cloudflare Workers · قاعدة البيانات: Supabase (Postgres + Auth + Storage).
 
 ## 1. المتغيرات العامة (build-time)
 
@@ -39,8 +39,8 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
   > src/lib/supabase/database.types.ts
 ```
 
-- الحركات الحالية: `20261213210429_init_schema` → `20261213210628_app_settings`.
-- طُبّقت الحركات الخمس على مشروع التطوير `hmzxismketuqiracixhm` عبر موصل Supabase، وسجل الإصدارات البعيد يطابق بادئات أسماء الملفات المحلية. تحقّق من `supabase migration list` قبل أي `db push` لاحقاً.
+- الحركات السابقة المطبّقة على `hmzxismketuqiracixhm`: `20261213210429_init_schema` → `20261213210628_app_settings`.
+- الحركة الجديدة المضافة محلياً (تنتظر `supabase link --project-ref hmzxismketuqiracixhm && supabase db push` بصلاحية مالك المشروع): `20261213225000_receipt_and_voucher_rpcs` (إصلاح RLS لرفع الوصل `submit_payment_receipt` + جلب حالة/كود الطلب + منع الحجز المزدوج لـ COD). تحقّق من `supabase migration list` قبل التطبيق.
 - بيانات أولية في مشروع التطوير: موسم `2026-2027` + خطة 2000 دج + `app_settings` (حقول الدفع فارغة عمداً). لم يُستورد محتوى الوحدات بعد؛ الإنتاج لم يتغير.
 - **لا تشغّل `supabase db reset` على الإنتاج.**
 
@@ -48,7 +48,8 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
 
 1. في Supabase → Authentication → Providers → Google: فعّل وأدخل Client ID/Secret.
 2. Redirect URLs:
-   - `https://dirayadz.com/auth/callback`
+   - `https://diraya.hichamdevpro.workers.dev/auth/callback`
+   - `https://dirayadz.com/auth/callback` (عند تفعيل النطاق النهائي)
    - `http://localhost:3000/auth/callback`
 3. لا يوجد أي نموذج تسجيل إضافي: بعد أول دخول يذهب الطالب مباشرة إلى `/today`.
 4. أول حساب مالك: أنشئ الحساب ثم:
@@ -58,7 +59,7 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
    ```
 5. فعّل TOTP للمالك، ثم افتح `/admin` وأكمل التفعيل من شاشة `MfaGate`.
 
-- في مشروع التطوير الحالي، موفّر Google مفعّل، لكن `site_url` وقائمة Redirect URLs لا تتضمن النطاق النهائي المقترح. لم نغيّر إعدادات Auth؛ أكّد النطاق النهائي قبل ضبطها أو اختبار تسجيل الدخول عليه.
+- في مشروع التطوير الحالي، موفّر Google مفعّل، لكن `site_url` وقائمة Redirect URLs لا تتضمن `https://diraya.hichamdevpro.workers.dev/auth/callback` ولا `dirayadz.com` بعد. لم نغيّر إعدادات Auth في هذه الجلسة؛ أضف عنوان `workers.dev` (أو النطاق النهائي عند شرائه) قبل اختبار تسجيل الدخول.
 
 ## 5. النشر
 

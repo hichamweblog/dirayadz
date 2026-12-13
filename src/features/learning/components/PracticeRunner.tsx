@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckIcon } from '#/components/layout/icons'
-import { Alert, Badge, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
+import { Alert, Badge, Button, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
+import { practiceAccuracy } from '#/features/access/logic/entitlement'
 import {
   assessPracticeAttemptFn,
   type PracticeAssessment,
@@ -16,22 +17,36 @@ const SELF_ASSESSMENT: { value: PracticeAssessment; label: string }[] = [
   { value: 'needs_review', label: 'أحتاج إلى مراجعة' },
 ]
 
+const KIND_LABELS: Record<PracticeItemView['kind'], string> = {
+  practice: 'تدريب',
+  comprehension: 'فهم',
+  drill: 'تمرين سريع',
+}
+
 export function PracticeRunner({
   items,
   stats,
+  onActiveItemChange,
 }: {
   items: PracticeItemView[]
   stats: { attempts: number; correct: number; accuracy: number }
+  onActiveItemChange?: (itemId: string | null) => void
 }) {
   const [index, setIndex] = useState(0)
+  const [completed, setCompleted] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState<SubmitPracticeResult | null>(null)
+  const [liveStats, setLiveStats] = useState(stats)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const keys = useRef(new Map<string, string>())
 
-  const item = items[index] ?? null
+  const item = !completed ? (items[index] ?? null) : null
+
+  useEffect(() => {
+    onActiveItemChange?.(item?.id ?? null)
+  }, [item?.id, onActiveItemChange])
 
   function keyFor(id: string) {
     const existing = keys.current.get(id)
@@ -55,8 +70,18 @@ export function PracticeRunner({
           idempotencyKey: keyFor(item.id),
         },
       })
-      if (!response.ok) setError(response.message)
-      else setResult(response.data)
+      if (!response.ok) {
+        setError(response.message)
+        return
+      }
+      setResult(response.data)
+      if (!response.data.alreadySubmitted && response.data.isCorrect !== null) {
+        setLiveStats((current) => {
+          const attempts = current.attempts + 1
+          const correct = current.correct + (response.data.isCorrect ? 1 : 0)
+          return { attempts, correct, accuracy: practiceAccuracy(correct, attempts) }
+        })
+      }
     } catch {
       setError(appErrorMessage('DATABASE_UNAVAILABLE'))
     } finally {
@@ -95,21 +120,68 @@ export function PracticeRunner({
   }
 
   function next(targetId?: string) {
-    const targetIndex = targetId ? items.findIndex((entry) => entry.id === targetId) : index + 1
-    const nextIndex = targetIndex >= 0 ? targetIndex : index + 1
-    setIndex(Math.min(nextIndex, items.length - 1))
+    if (targetId) {
+      const targetIndex = items.findIndex((entry) => entry.id === targetId)
+      if (targetIndex >= 0) {
+        keys.current.delete(items[targetIndex].id)
+        setIndex(targetIndex)
+        setSelected([])
+        setAnswer('')
+        setResult(null)
+        setError(null)
+        return
+      }
+    }
+
+    if (index + 1 >= items.length) {
+      setCompleted(true)
+      setSelected([])
+      setAnswer('')
+      setResult(null)
+      setError(null)
+      return
+    }
+
+    setIndex(index + 1)
     setSelected([])
     setAnswer('')
     setResult(null)
     setError(null)
   }
 
-  if (!item) {
+  function restart() {
+    keys.current.clear()
+    setIndex(0)
+    setCompleted(false)
+    setSelected([])
+    setAnswer('')
+    setResult(null)
+    setError(null)
+  }
+
+  if (items.length === 0) {
     return (
       <EmptyState
         title="لا توجد تمارين منشورة"
         description="لم تُضف أسئلة تدريب لهذه الوحدة بعد، أو أنها ما زالت في المراجعة العلمية."
       />
+    )
+  }
+
+  if (completed || !item) {
+    return (
+      <div className="mx-auto max-w-[720px] space-y-4">
+        <Card className="space-y-3 text-center">
+          <p className="text-[15px] font-semibold text-success">أنهيت جولة التدريب</p>
+          <h2 className="text-[24px]">مجموع الأسئلة: {items.length}</h2>
+          <p className="text-[16px] text-muted">
+            دقتك في التدريب لهذه الوحدة: {liveStats.accuracy}% من {liveStats.attempts} إجابة مصححة.
+          </p>
+          <div className="flex justify-center pt-2">
+            <Button onClick={restart}>إعادة التدريب من البداية</Button>
+          </div>
+        </Card>
+      </div>
     )
   }
 
@@ -119,7 +191,7 @@ export function PracticeRunner({
     <div className="mx-auto max-w-[720px] space-y-4">
       <SectionTitle
         title="التدريب"
-        hint={`سؤال واحد في كل مرة — دقتك ${stats.accuracy}% من ${stats.attempts} إجابة مصححة.`}
+        hint={`سؤال واحد في كل مرة — دقتك ${liveStats.accuracy}% من ${liveStats.attempts} إجابة مصححة.`}
         action={
           <Badge>
             {index + 1} / {items.length}
@@ -128,6 +200,11 @@ export function PracticeRunner({
       />
 
       <Card className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <Badge tone="info">{KIND_LABELS[item.kind] ?? item.kind}</Badge>
+          {item.skill ? <Badge>{item.skill}</Badge> : null}
+        </div>
+
         <p className="lesson-prose text-[19px]">{item.prompt}</p>
 
         {item.selectionMode === 'open' ? (
@@ -253,7 +330,7 @@ export function PracticeRunner({
               onClick={() => next()}
               className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary"
             >
-              السؤال التالي
+              {index + 1 >= items.length ? 'إنهاء الجولة' : 'السؤال التالي'}
             </button>
           </div>
         ) : (
@@ -270,7 +347,7 @@ export function PracticeRunner({
                 onClick={() => next()}
                 className="inline-flex h-[52px] flex-1 items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary"
               >
-                السؤال التالي
+                {index + 1 >= items.length ? 'إنهاء الجولة' : 'السؤال التالي'}
               </button>
               {result.relatedPracticeId ? (
                 <button

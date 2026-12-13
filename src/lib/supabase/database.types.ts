@@ -1739,6 +1739,17 @@ p_reason: string
         }
         Returns: unknown
       }
+      get_my_orders_voucher_status: {
+        Args: {
+        }
+        Returns: Json
+      }
+      get_purchased_order_voucher: {
+        Args: {
+p_order_id: string
+        }
+        Returns: Json
+      }
       has_aal2: {
         Args: {
         }
@@ -1811,6 +1822,16 @@ p_voucher_id: string
       reveal_exam_model_answer: {
         Args: {
 p_attempt_id: string
+        }
+        Returns: Json
+      }
+      submit_payment_receipt: {
+        Args: {
+p_order_id: string
+p_receipt_path: string
+p_receipt_mime?: string
+p_transaction_ref?: string
+p_transaction_at?: string
         }
         Returns: Json
       }

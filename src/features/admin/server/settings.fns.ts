@@ -128,6 +128,57 @@ export const updateUnitMetaFn = createServerFn({ method: 'POST' })
     }
   })
 
+export const createUnitFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) =>
+    z
+      .object({
+        id: z
+          .string()
+          .trim()
+          .regex(/^U[0-9]{2,3}$/, 'صيغة المعرّف مثل U01 أو U19'),
+        appNumber: z.number().int().min(1).max(99),
+        title: z.string().trim().min(3).max(200),
+        subtitle: z.string().trim().max(200).nullable().default(null),
+        officialUnitNumbers: z.array(z.number().int().min(1).max(99)).default([]),
+        isFree: z.boolean().default(false),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin({ mfa: true })
+      const slug = `unit-${String(data.appNumber).padStart(2, '0')}`
+      const { error } = await admin.supabase.from('units').insert({
+        id: data.id,
+        slug,
+        app_number: data.appNumber,
+        title_ar: data.title,
+        subtitle_ar: data.subtitle,
+        official_unit_numbers: data.officialUnitNumbers,
+        is_free: data.isFree,
+        status: 'draft',
+        position: data.appNumber,
+        created_by: admin.userId,
+        updated_by: admin.userId,
+      })
+
+      if (error) throw toAppError(error)
+
+      const audit = await admin.supabase.from('admin_audit_logs').insert({
+        actor_id: admin.userId,
+        action: 'unit.created',
+        entity_table: 'units',
+        entity_id: data.id,
+        metadata: { title: data.title, appNumber: data.appNumber, isFree: data.isFree },
+      })
+      if (audit.error) throw toAppError(audit.error)
+
+      return actionSuccess({ id: data.id })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
 export const listReportsFn = createServerFn({ method: 'GET' }).handler(async () => {
   try {
     const admin = await requireAdmin()

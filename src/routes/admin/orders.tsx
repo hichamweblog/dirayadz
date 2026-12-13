@@ -1,23 +1,16 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Field,
-  inputClass,
-  SectionTitle,
-} from '#/components/ui/primitives'
+import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/components/ui/primitives'
 import {
   approvePaymentOrderFn,
   confirmCodDeliveryFn,
   confirmCodReturnFn,
+  exportCodCsvFn,
   listOrdersFn,
   rejectPaymentOrderFn,
   reserveCodVoucherFn,
 } from '#/features/admin/server/orders.fns'
-import { ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
+import { ORDER_STATUS_LABELS, SHIPMENT_STATUS_LABELS } from '#/features/billing/logic/order'
 import { formatArabicDate } from '#/lib/dates'
 
 export const Route = createFileRoute('/admin/orders')({
@@ -28,10 +21,10 @@ export const Route = createFileRoute('/admin/orders')({
 function AdminOrdersPage() {
   const result = Route.useLoaderData()
   const router = useRouter()
-  const [issuecode, setIssuedCode] = useState<string | null>(null)
+  const [issuedCode, setIssuedCode] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [voucherId, setVoucherId] = useState('')
+  const [selectedVoucherByOrder, setSelectedVoucherByOrder] = useState<Record<string, string>>({})
 
   if (!result.ok) return <Alert tone="danger">{result.message}</Alert>
 
@@ -47,19 +40,39 @@ function AdminOrdersPage() {
     await router.invalidate()
   }
 
+  async function exportCsv() {
+    setBusy('csv')
+    setError(null)
+    const response = await exportCodCsvFn()
+    setBusy(null)
+    if (!response.ok) {
+      setError(response.message)
+      return
+    }
+    const blob = new Blob([`\uFEFF${response.data.csv}`], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `diraya-cod-shipments-${new Date().toISOString().slice(0, 10)}.csv`
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const availableVouchers = result.data.availablePrintedVouchers
+
   return (
     <div className="space-y-4">
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      {issuecode ? (
+      {issuedCode ? (
         <Alert tone="success" title="تم توليد كود الاشتراك">
           <p className="text-[16px]">
-            سلّم هذا الكود للطالب مرة واحدة فقط:{' '}
+            الكود المرتبط بالطلب:{' '}
             <bdi dir="ltr" className="font-mono text-[18px] font-bold">
-              {issuecode}
+              {issuedCode}
             </bdi>
           </p>
           <p className="mt-1 text-[15px] text-muted">
-            الكود مخزّن مشفّراً؛ لن يُعرض مجدداً في هذه اللوحة.
+            الكود مخزّن مشفّراً؛ ويستطيع الطالب التفعيل بزر مباشر داخل حسابه.
           </p>
           <button
             type="button"
@@ -74,11 +87,29 @@ function AdminOrdersPage() {
       <Card>
         <SectionTitle
           title="الطلبات"
-          hint="الموافقة على CCP/BaridiMob تولّد كوداً فريداً وتفعّل الاشتراك."
+          hint="الموافقة على CCP/BaridiMob تولّد كوداً فريداً؛ الدفع عند الاستلام يتطلب حجز كود ثم تأكيد التسليم."
+          action={
+            <Button
+              size="sm"
+              tone="secondary"
+              disabled={busy === 'csv'}
+              onClick={() => void exportCsv()}
+            >
+              {busy === 'csv' ? 'جارٍ التصدير…' : 'تصدير CSV لشركة التوصيل'}
+            </Button>
+          }
         />
         <ul className="divide-y divide-border">
           {result.data.orders.map((order) => {
             const shipment = order.shipment
+            const isCodActive =
+              order.payment_method === 'cod' &&
+              order.status !== 'rejected' &&
+              order.status !== 'cancelled' &&
+              shipment?.status !== 'delivered' &&
+              shipment?.status !== 'returned'
+            const chosenVoucherId = selectedVoucherByOrder[order.id] ?? ''
+
             return (
               <li key={order.id} className="space-y-2 py-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -94,9 +125,11 @@ function AdminOrdersPage() {
                           : 'danger'
                     }
                   >
-                    {ORDER_STATUS_LABELS[order.status as keyof typeof ORDER_STATUS_LABELS] ??
-                      order.status}
+                    {ORDER_STATUS_LABELS[order.status] ?? order.status}
                   </Badge>
+                  {order.voucherStatus ? (
+                    <Badge tone="info">الكود: {order.voucherStatus}</Badge>
+                  ) : null}
                   <span className="text-[15px] text-muted">
                     {order.email ?? '—'} · {order.amount_dzd + order.delivery_fee_dzd} دج
                   </span>
@@ -107,7 +140,7 @@ function AdminOrdersPage() {
 
                 {order.receipt ? (
                   <p className="text-[15px] text-muted">
-                    وصل CCP:{' '}
+                    وصل CCP/BaridiMob:{' '}
                     {order.receipt.transaction_ref ? (
                       <bdi dir="ltr">{order.receipt.transaction_ref}</bdi>
                     ) : (
@@ -133,8 +166,8 @@ function AdminOrdersPage() {
                   <p className="text-[15px] text-muted">
                     توصيل: {shipment.full_name} · <bdi dir="ltr">{shipment.phone}</bdi> ·{' '}
                     {shipment.wilaya} / {shipment.commune} ·{' '}
-                    {shipment.delivery_type === 'home' ? 'للمنزل' : 'مكتب البريد'} · الحالة:{' '}
-                    {shipment.status}
+                    {shipment.delivery_type === 'home' ? 'للمنزل' : 'مكتب التوصيل'} · الحالة:{' '}
+                    {SHIPMENT_STATUS_LABELS[shipment.status] ?? shipment.status}
                   </p>
                 ) : null}
 
@@ -143,7 +176,7 @@ function AdminOrdersPage() {
                 ) : null}
 
                 <div className="flex flex-wrap gap-2">
-                  {order.status === 'pending_review' ? (
+                  {order.payment_method !== 'cod' && order.status === 'pending_review' ? (
                     <>
                       <Button
                         size="sm"
@@ -184,42 +217,61 @@ function AdminOrdersPage() {
                     </>
                   ) : null}
 
-                  {order.payment_method === 'cod' &&
-                  order.status === 'approved' &&
-                  shipment?.status !== 'delivered' ? (
+                  {isCodActive ? (
                     <>
-                      <input
-                        className={`${inputClass} min-h-12 max-w-[240px] text-[15px]`}
-                        placeholder="معرّف كود مطبوع لحجزه"
-                        value={voucherId}
-                        onChange={(event) => setVoucherId(event.target.value)}
-                      />
+                      {!order.voucherStatus ? (
+                        <>
+                          <select
+                            aria-label="اختر كوداً مطبوعاً"
+                            className={`${inputClass} min-h-12 max-w-[260px] text-[15px]`}
+                            value={chosenVoucherId}
+                            onChange={(event) =>
+                              setSelectedVoucherByOrder((current) => ({
+                                ...current,
+                                [order.id]: event.target.value,
+                              }))
+                            }
+                          >
+                            <option value="">اختر كوداً مطبوعاً...</option>
+                            {availableVouchers.map((voucher) => (
+                              <option key={voucher.id} value={voucher.id}>
+                                {voucher.id.slice(0, 8)}…
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            size="sm"
+                            tone="secondary"
+                            disabled={!chosenVoucherId || busy === order.id}
+                            onClick={() =>
+                              void run(order.id, () =>
+                                reserveCodVoucherFn({
+                                  data: { orderId: order.id, voucherId: chosenVoucherId },
+                                }),
+                              )
+                            }
+                          >
+                            حجز كود للشحنة
+                          </Button>
+                        </>
+                      ) : null}
+                      {order.voucherStatus === 'reserved' ? (
+                        <Button
+                          size="sm"
+                          disabled={busy === order.id}
+                          onClick={() =>
+                            void run(order.id, () =>
+                              confirmCodDeliveryFn({ data: { orderId: order.id } }),
+                            )
+                          }
+                        >
+                          تأكيد التسليم وتفعيل الكود
+                        </Button>
+                      ) : null}
                       <Button
                         size="sm"
-                        tone="secondary"
-                        disabled={!voucherId || busy === order.id}
-                        onClick={() =>
-                          void run(order.id, () =>
-                            reserveCodVoucherFn({ data: { orderId: order.id, voucherId } }),
-                          )
-                        }
-                      >
-                        حجز كود للشحنة
-                      </Button>
-                      <Button
-                        size="sm"
+                        tone="danger"
                         disabled={busy === order.id}
-                        onClick={() =>
-                          void run(order.id, () =>
-                            confirmCodDeliveryFn({ data: { orderId: order.id } }),
-                          )
-                        }
-                      >
-                        تأكيد التسليم وتفعيل الكود
-                      </Button>
-                      <Button
-                        size="sm"
-                        tone="secondary"
                         onClick={() => {
                           const reason = window.prompt('سبب الإرجاع:')
                           if (!reason) return
@@ -228,7 +280,7 @@ function AdminOrdersPage() {
                           )
                         }}
                       >
-                        إرجاع
+                        تأكيد الإرجاع وإبطال الكود
                       </Button>
                     </>
                   ) : null}
@@ -240,20 +292,6 @@ function AdminOrdersPage() {
             <li className="py-4 text-[15px] text-muted">لا توجد طلبات بعد.</li>
           ) : null}
         </ul>
-      </Card>
-
-      <Card>
-        <SectionTitle
-          title="أكواد مطبوعة متاحة"
-          hint="اختر الكود المرفق بالبطاقة قبل تأكيد التسليم."
-        />
-        <Field label="معرّفات الأكواد المتاحة">
-          <p className="text-[15px] leading-7 text-muted">
-            {result.data.availablePrintedVouchers.length
-              ? result.data.availablePrintedVouchers.map((voucher) => voucher.id).join('، ')
-              : 'لا توجد أكواد مطبوعة متاحة.'}
-          </p>
-        </Field>
       </Card>
     </div>
   )

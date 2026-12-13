@@ -1,9 +1,17 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { z } from 'zod'
 import { Alert } from '#/components/ui/primitives'
 import { UnitContentEditor } from '#/features/admin/components/UnitContentEditor'
+import { CMS_ENTITIES, type CmsEntity } from '#/features/admin/logic/cms'
 import { listAdminUnitContentFn } from '#/features/admin/server/content.fns'
 
+const searchSchema = z.object({
+  entity: z.enum(CMS_ENTITIES as unknown as [string, ...string[]]).optional(),
+  itemId: z.string().optional(),
+})
+
 export const Route = createFileRoute('/admin/units/$unitId')({
+  validateSearch: (search: Record<string, unknown>) => searchSchema.parse(search),
   loader: ({ params }) => listAdminUnitContentFn({ data: { unitId: params.unitId } }),
   component: AdminUnitEditorPage,
 })
@@ -11,6 +19,7 @@ export const Route = createFileRoute('/admin/units/$unitId')({
 function AdminUnitEditorPage() {
   const result = Route.useLoaderData()
   const { unitId } = Route.useParams()
+  const search = Route.useSearch()
 
   if (!result.ok) {
     return (
@@ -45,7 +54,10 @@ function AdminUnitEditorPage() {
       <UnitContentEditor
         unit={payload.unit}
         sections={payload.sections}
+        initialEntity={(search.entity as CmsEntity | undefined) ?? 'lesson_block'}
+        initialItemId={search.itemId ?? null}
         payload={{
+          sections: payload.sections,
           blocks: payload.blocks,
           memorization: payload.memorization,
           flashcards: payload.flashcards,
@@ -60,6 +72,8 @@ function AdminUnitEditorPage() {
           answerKeys: payload.answerKeys,
           examSubQuestions: payload.examSubQuestions,
           modelAnswers: payload.modelAnswers,
+          mindmap: payload.mindmap,
+          mindmapNodes: payload.mindmapNodes,
           revisions: payload.revisions,
         }}
       />

@@ -1,4 +1,5 @@
 import { getCookies, getRequest, setCookie } from '@tanstack/react-start/server'
+import { describeUserAgent } from '#/features/devices/logic/device-label'
 import { AppError, toAppError } from '#/lib/errors'
 import { createSupabaseServerClient } from '#/lib/supabase/server'
 
@@ -126,11 +127,12 @@ export async function registerCurrentDevice(
   if ((count ?? 0) >= 4) return { status: 'limit' }
 
   const deviceId = crypto.randomUUID()
+  const userAgent = requestUserAgent()
   const { error } = await supabase.from('registered_devices').insert({
     id: deviceId,
     user_id: userId,
-    label: 'جهاز جديد',
-    user_agent: requestUserAgent(),
+    label: describeUserAgent(userAgent),
+    user_agent: userAgent,
   })
 
   if (error) {

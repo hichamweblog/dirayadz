@@ -37,7 +37,14 @@ function SubscriptionPage() {
 
       {!page.ok ? (
         <Alert tone="danger" title="تعذّر تحميل صفحة الاشتراك">
-          {page.message}
+          <p>{page.message}</p>
+          {page.code === 'DEVICE_NOT_REGISTERED' || page.code === 'DEVICE_REVOKED' ? (
+            <p className="mt-2">
+              <Link to="/account/devices" className="font-semibold text-link underline">
+                إدارة الأجهزة المسجّلة
+              </Link>
+            </p>
+          ) : null}
         </Alert>
       ) : (
         <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">

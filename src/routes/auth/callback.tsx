@@ -24,7 +24,12 @@ function AuthCallbackPage() {
     startedRef.current = true
 
     exchangeOAuthCodeFn({ data: { code } })
-      .then(() => router.navigate({ to: '/', replace: true }))
+      .then((result) =>
+        router.navigate({
+          to: result.deviceStatus === 'limit' ? '/account/devices' : '/today',
+          replace: true,
+        }),
+      )
       .catch((error: unknown) => {
         setErrorMessage(error instanceof Error ? error.message : 'تعذّر إتمام تسجيل الدخول')
       })

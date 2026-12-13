@@ -9,7 +9,12 @@ import {
   inputClass,
   SectionTitle,
 } from '#/components/ui/primitives'
-import { createVoucherBatchFn, listVouchersFn } from '#/features/admin/server/orders.fns'
+import {
+  createVoucherBatchFn,
+  listVouchersFn,
+  lookupVoucherFn,
+} from '#/features/admin/server/orders.fns'
+import { formatArabicDateTime } from '#/lib/dates'
 
 export const Route = createFileRoute('/admin/vouchers')({
   loader: () => listVouchersFn({ data: {} }),
@@ -24,6 +29,22 @@ const STATUS_LABELS: Record<string, string> = {
   revoked: 'ملغى',
 }
 
+type LookedUpVoucher = {
+  id: string
+  status: string
+  batchLabel: string | null
+  batchPurpose: string | null
+  orderReference: string | null
+  orderMethod: string | null
+  purchasedByEmail: string | null
+  redeemedByEmail: string | null
+  redeemed_at: string | null
+  reserved_at: string | null
+  revoked_at: string | null
+  revoke_reason: string | null
+  created_at: string
+}
+
 function AdminVouchersPage() {
   const result = Route.useLoaderData()
   const router = useRouter()
@@ -32,6 +53,10 @@ function AdminVouchersPage() {
   const [quantity, setQuantity] = useState(10)
   const [printed, setPrinted] = useState(true)
   const [codes, setCodes] = useState<string[] | null>(null)
+  const [searchCode, setSearchCode] = useState('')
+  const [lookupResult, setLookupResult] = useState<
+    { found: false } | { found: true; voucher: LookedUpVoucher } | null
+  >(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -50,9 +75,96 @@ function AdminVouchersPage() {
     await router.invalidate()
   }
 
+  async function lookupCode(event: React.FormEvent) {
+    event.preventDefault()
+    if (searchCode.trim().length < 8) return
+    setBusy(true)
+    setError(null)
+    const response = await lookupVoucherFn({ data: { code: searchCode.trim() } })
+    setBusy(false)
+    if (!response.ok) {
+      setError(response.message)
+      return
+    }
+    setLookupResult(response.data)
+  }
+
   return (
     <div className="space-y-4">
       {error ? <Alert tone="danger">{error}</Alert> : null}
+
+      <Card className="space-y-3">
+        <SectionTitle
+          title="البحث عن كود"
+          hint="التحقق عبر التجزئة HMAC دون كشف الأكواد المخزّنة."
+        />
+        <search>
+          <form
+            onSubmit={(event) => void lookupCode(event)}
+            className="flex flex-wrap items-end gap-2"
+          >
+            <Field label="الكود">
+              <input
+                dir="ltr"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className={inputClass}
+                placeholder="DRY-XXXX-XXXX-XXXX"
+                value={searchCode}
+                onChange={(event) => setSearchCode(event.target.value)}
+              />
+            </Field>
+            <Button type="submit" disabled={busy || searchCode.trim().length < 8}>
+              {busy ? 'جارٍ البحث…' : 'فحص الكود'}
+            </Button>
+          </form>
+        </search>
+
+        {lookupResult ? (
+          lookupResult.found ? (
+            <div className="space-y-2 rounded-[8px] bg-surface-soft p-4 text-[15px]">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="info">
+                  {STATUS_LABELS[lookupResult.voucher.status] ?? lookupResult.voucher.status}
+                </Badge>
+                <bdi dir="ltr" className="font-mono text-muted">
+                  {lookupResult.voucher.id}
+                </bdi>
+              </div>
+              {lookupResult.voucher.batchLabel ? (
+                <p>
+                  الدفعة: {lookupResult.voucher.batchLabel} ({lookupResult.voucher.batchPurpose})
+                </p>
+              ) : null}
+              {lookupResult.voucher.orderReference ? (
+                <p>
+                  الطلب: <bdi dir="ltr">{lookupResult.voucher.orderReference}</bdi> (
+                  {lookupResult.voucher.orderMethod})
+                </p>
+              ) : null}
+              {lookupResult.voucher.purchasedByEmail ? (
+                <p>
+                  المشتري: <bdi dir="ltr">{lookupResult.voucher.purchasedByEmail}</bdi>
+                </p>
+              ) : null}
+              {lookupResult.voucher.redeemedByEmail ? (
+                <p>
+                  المستفيد: <bdi dir="ltr">{lookupResult.voucher.redeemedByEmail}</bdi> ·{' '}
+                  {lookupResult.voucher.redeemed_at
+                    ? formatArabicDateTime(lookupResult.voucher.redeemed_at)
+                    : ''}
+                </p>
+              ) : null}
+              {lookupResult.voucher.revoke_reason ? (
+                <p className="text-danger">سبب الإبطال: {lookupResult.voucher.revoke_reason}</p>
+              ) : null}
+            </div>
+          ) : (
+            <Alert tone="warning">لم يُعثر على كود مطابق لهذا الإدخال.</Alert>
+          )
+        ) : null}
+      </Card>
 
       <Card className="space-y-3">
         <SectionTitle
@@ -146,9 +258,11 @@ function AdminVouchersPage() {
                 >
                   {STATUS_LABELS[voucher.status] ?? voucher.status}
                 </Badge>
-                <span className="text-[15px] text-muted">
-                  {voucher.batch_id ? voucher.batch_id.slice(0, 6) : '—'}
-                </span>
+                {voucher.redeemed_at ? (
+                  <span className="text-[15px] text-muted">
+                    {formatArabicDateTime(voucher.redeemed_at)}
+                  </span>
+                ) : null}
               </span>
             </li>
           ))}

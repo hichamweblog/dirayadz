@@ -32,7 +32,7 @@ function ReviewCenterPage() {
         </div>
         <div className="flex gap-2">
           <Badge tone="warning">مستحقة: {dueCount}</Badge>
-          <Badge tone="info">جديدة اليوم: {newBudget}</Badge>
+          <Badge tone="info">حصة الجديدة اليوم: {newBudget}</Badge>
         </div>
       </header>
 
@@ -51,6 +51,7 @@ function ReviewSession({
     dueAt: string | null
     isNew: boolean
     unitId: string
+    unitTitle: string
   }[]
 }) {
   const review = useCardReview(cards)
@@ -79,10 +80,13 @@ function ReviewSession({
   return (
     <div className="mx-auto max-w-[680px] space-y-4">
       <Card className="space-y-4">
-        <div className="flex items-center justify-between">
-          <Badge tone={review.current.isNew ? 'info' : 'warning'}>
-            {review.current.isNew ? 'بطاقة جديدة' : 'مستحقة'}
-          </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={review.current.isNew ? 'info' : 'warning'}>
+              {review.current.isNew ? 'بطاقة جديدة' : 'مستحقة'}
+            </Badge>
+            {review.current.unitTitle ? <Badge>{review.current.unitTitle}</Badge> : null}
+          </div>
           <span className="text-[15px] text-muted tabular">متبقي {review.remaining}</span>
         </div>
 

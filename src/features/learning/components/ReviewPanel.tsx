@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Badge, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
 import { type ReviewCard, useCardReview } from '#/features/learning/hooks/use-card-review'
 import type { MindmapNodeView } from '#/features/learning/server/review.fns'
+import { formatArabicDateTime } from '#/lib/dates'
 import { RATING_LABELS } from '#/lib/fsrs/labels'
 
 type Mindmap = { title: string; rootTitle: string; nodes: MindmapNodeView[] } | null
@@ -15,7 +16,13 @@ export function ReviewPanel({
   mindmap: Mindmap
   memorization: { id: string; body: string }[]
   flashcards: ReviewCard[]
-  counts: { due: number; fresh: number; newBudget: number }
+  counts: {
+    due: number
+    fresh: number
+    newBudget: number
+    total: number
+    nextDueAt: string | null
+  }
 }) {
   return (
     <div className="mx-auto max-w-[720px] space-y-7">
@@ -40,9 +47,9 @@ export function ReviewPanel({
       <section>
         <SectionTitle
           title="بطاقات المراجعة"
-          hint={`مستحقة: ${counts.due} — جديدة متاحة اليوم: ${counts.newBudget}`}
+          hint={`إجمالي الوحدة: ${counts.total} — مستحقة الآن: ${counts.due} — حصة الجديدة اليوم: ${counts.newBudget}`}
         />
-        <FlashcardDeck cards={flashcards} />
+        <FlashcardDeck cards={flashcards} totalCards={counts.total} nextDueAt={counts.nextDueAt} />
       </section>
     </div>
   )
@@ -139,17 +146,29 @@ function MindmapBranch({
   )
 }
 
-function FlashcardDeck({ cards }: { cards: ReviewCard[] }) {
+function FlashcardDeck({
+  cards,
+  totalCards,
+  nextDueAt,
+}: {
+  cards: ReviewCard[]
+  totalCards: number
+  nextDueAt: string | null
+}) {
   const review = useCardReview(cards)
 
   if (!review.current) {
     return (
       <EmptyState
-        title={review.reviewedCount > 0 ? 'أنهيت جلسة اليوم' : 'لا توجد بطاقات الآن'}
+        title={review.reviewedCount > 0 ? 'أنهيت جلسة اليوم' : 'لا توجد بطاقات مستحقة الآن'}
         description={
           review.reviewedCount > 0
-            ? `راجعت ${review.reviewedCount} بطاقة. عُد غداً للبطاقات المستحقة، أو تابع وحدة أخرى.`
-            : 'ستظهر البطاقات المستحقة والجديدة هنا وفق جدولة النظام، وقد تكون الوحدة بلا بطاقات بعد.'
+            ? `راجعت ${review.reviewedCount} بطاقة. عُد في الموعد المجدول أو انتقل إلى التدريب.`
+            : totalCards > 0
+              ? nextDueAt
+                ? `كل بطاقاتك المجدولة في هذه الوحدة راجعتها مسبقاً. الموعد القادم: ${formatArabicDateTime(nextDueAt)}.`
+                : 'اكتملت حصة البطاقات الجديدة لهذا اليوم. عُد غداً للمتابعة.'
+              : 'لم تُنشر بطاقات لهذه الوحدة بعد.'
         }
       />
     )

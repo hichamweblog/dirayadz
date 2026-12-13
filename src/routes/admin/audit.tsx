@@ -1,6 +1,14 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
-import { Alert, Badge, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
+import {
+  Alert,
+  Badge,
+  Card,
+  Field,
+  inputClass,
+  ProgressBar,
+  SectionTitle,
+} from '#/components/ui/primitives'
 import { getAdminAnalyticsFn, getAdminAuditFn } from '#/features/admin/server/audit.fns'
 import { formatArabicDateTime } from '#/lib/dates'
 
@@ -25,6 +33,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
 
 const ACTION_LABELS: Record<string, string> = {
   'voucher.batch_created': 'إنشاء دفعة أكواد',
+  'unit.created': 'إنشاء وحدة جديدة',
   'unit.updated': 'تعديل بيانات وحدة',
   'report.status_updated': 'تحديث حالة بلاغ',
   'season.updated': 'تحديث الموسم',
@@ -39,6 +48,10 @@ const ACTION_LABELS: Record<string, string> = {
   'cod.voucher_reserved': 'حجز كود لشحنة',
   'cod.delivered_and_activated': 'تأكيد التسليم وتفعيل الكود',
   'cod.returned_and_revoked': 'تأكيد الإرجاع وإلغاء الكود',
+  'student.device_revoked': 'إبطال جهاز طالب',
+  'student.all_devices_revoked': 'إبطال كل أجهزة طالب',
+  'student.suspended': 'إيقاف حساب طالب',
+  'student.unsuspended': 'إلغاء إيقاف طالب',
 }
 
 const ORDER_STATUS_TONES: Record<string, 'info' | 'warning' | 'success' | 'danger' | 'neutral'> = {
@@ -150,25 +163,45 @@ function AdminAuditPage() {
           >
             <MetricCard
               title="الحسابات المسجلة"
-              value={analytics.students}
-              hint="كل حسابات المنصة"
-            />
-            <MetricCard
-              title="تسجيلات جديدة"
-              value={analytics.newStudents}
-              hint={`خلال ${days} يوماً`}
+              value={`${analytics.students}`}
+              hint={`+${analytics.newStudents} خلال ${days} يوماً`}
             />
             <MetricCard
               title="اشتراكات نشطة"
-              value={analytics.activeSubscriptions}
-              hint="صالحة حالياً"
+              value={`${analytics.activeSubscriptions}`}
+              hint={`نسبة التحويل: ${analytics.conversionRatePct}%`}
+            />
+            <MetricCard
+              title="أكواد ترويجية مفعّلة"
+              value={`${analytics.promoRedemptions}`}
+              hint={`خلال ${days} يوماً`}
             />
             <MetricCard
               title="بلاغات مفتوحة"
-              value={analytics.openReports}
+              value={`${analytics.openReports}`}
               hint="جديدة أو قيد المراجعة"
             />
           </section>
+
+          <Card className="space-y-3">
+            <SectionTitle
+              title="التقدم نحو هدف الموسم"
+              hint={`${analytics.activeSubscriptions} من أصل ${analytics.targetSubscribers} مشترك`}
+            />
+            <ProgressBar value={analytics.targetProgressPct} label="نسبة التحقيق" />
+          </Card>
+
+          <Card>
+            <SectionTitle
+              title="الإيرادات المعتمدة حسب القناة"
+              hint={`طلبات مقبولة خلال آخر ${days} يوماً · معدل إرجاع COD: ${analytics.codReturnRatePct}% (${analytics.codReturned} مرتجع / ${analytics.codDelivered} مسلّم)`}
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <MetricCard title="CCP" value={`${analytics.revenueByMethod.ccp} دج`} />
+              <MetricCard title="BaridiMob" value={`${analytics.revenueByMethod.baridimob} دج`} />
+              <MetricCard title="COD" value={`${analytics.revenueByMethod.cod} دج`} />
+            </div>
+          </Card>
 
           <Card>
             <SectionTitle
@@ -176,11 +209,77 @@ function AdminAuditPage() {
               hint={`عدد العمليات خلال آخر ${days} يوماً، وليس عدد الطلاب الفريدين.`}
             />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <MetricCard title="محاولات التدريب" value={analytics.activity.practiceAttempts} />
-              <MetricCard title="محاولات الامتحان" value={analytics.activity.examAttempts} />
-              <MetricCard title="مراجعات البطاقات" value={analytics.activity.flashcardReviews} />
+              <MetricCard
+                title="محاولات التدريب"
+                value={`${analytics.activity.practiceAttempts}`}
+              />
+              <MetricCard title="محاولات الامتحان" value={`${analytics.activity.examAttempts}`} />
+              <MetricCard
+                title="مراجعات البطاقات"
+                value={`${analytics.activity.flashcardReviews}`}
+              />
             </div>
           </Card>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card>
+              <SectionTitle title="أكثر الوحدات دراسة" />
+              <ul className="space-y-2 text-[15px]">
+                {analytics.topUnits.map((unit) => (
+                  <li key={unit.unitId} className="flex items-center justify-between gap-2">
+                    <span className="truncate">{unit.title}</span>
+                    <Badge>{unit.attempts}</Badge>
+                  </li>
+                ))}
+                {analytics.topUnits.length === 0 ? (
+                  <li className="text-muted">لا بيانات بعد.</li>
+                ) : null}
+              </ul>
+            </Card>
+
+            <Card>
+              <SectionTitle title="أسئلة التدريب الأكثر خطأً" />
+              <ul className="space-y-2 text-[15px]">
+                {analytics.hardestPractice.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-2">
+                    <Link
+                      to="/admin/units/$unitId"
+                      params={{ unitId: item.unitId }}
+                      search={{ entity: 'practice', itemId: item.id }}
+                      className="font-mono text-link underline"
+                    >
+                      <bdi dir="ltr">{item.id}</bdi>
+                    </Link>
+                    <Badge tone="danger">
+                      {item.errorRatePct}% ({item.wrong}/{item.total})
+                    </Badge>
+                  </li>
+                ))}
+                {analytics.hardestPractice.length === 0 ? (
+                  <li className="text-muted">لا بيانات بعد.</li>
+                ) : null}
+              </ul>
+            </Card>
+
+            <Card>
+              <SectionTitle title="بطاقات تتكرر فيها الصعوبة" />
+              <ul className="space-y-2 text-[15px]">
+                {analytics.hardestCards.map((card) => (
+                  <li key={card.id} className="flex items-center justify-between gap-2">
+                    <bdi dir="ltr" className="font-mono text-muted">
+                      {card.id}
+                    </bdi>
+                    <Badge tone="warning">
+                      {card.struggleRatePct}% ({card.struggle}/{card.total})
+                    </Badge>
+                  </li>
+                ))}
+                {analytics.hardestCards.length === 0 ? (
+                  <li className="text-muted">لا بيانات بعد.</li>
+                ) : null}
+              </ul>
+            </Card>
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
@@ -272,11 +371,11 @@ function AdminAuditPage() {
   )
 }
 
-function MetricCard({ title, value, hint }: { title: string; value: number; hint?: string }) {
+function MetricCard({ title, value, hint }: { title: string; value: string; hint?: string }) {
   return (
     <Card className="space-y-1">
       <p className="text-[15px] text-muted">{title}</p>
-      <p className="font-heading text-[28px] font-extrabold text-primary tabular">{value}</p>
+      <p className="font-heading text-[26px] font-extrabold text-primary tabular">{value}</p>
       {hint ? <p className="text-[15px] text-muted">{hint}</p> : null}
     </Card>
   )

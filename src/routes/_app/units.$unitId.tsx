@@ -11,7 +11,11 @@ import { ReviewPanel } from '#/features/learning/components/ReviewPanel'
 import { getUnitExamFn } from '#/features/learning/server/exam.fns'
 import { getUnitLessonFn } from '#/features/learning/server/lesson.fns'
 import { getUnitPracticeFn } from '#/features/learning/server/practice.fns'
-import { completeReadingFn, touchProgressFn } from '#/features/learning/server/progress.fns'
+import {
+  completeReadingFn,
+  completeSectionFn,
+  touchProgressFn,
+} from '#/features/learning/server/progress.fns'
 import { getUnitReviewFn } from '#/features/learning/server/review.fns'
 
 const tabSchema = z.object({
@@ -46,8 +50,11 @@ function UnitPage() {
   const { unitId } = Route.useParams()
   const [completing, setCompleting] = useState(false)
   const [readingCompletedAt, setReadingCompletedAt] = useState<string | null>(null)
+  const [activeItemId, setActiveItemId] = useState<string | null>(null)
 
   useEffect(() => {
+    setReadingCompletedAt(null)
+    setActiveItemId(null)
     void touchProgressFn({ data: { unitId, tab, itemId: null } })
   }, [unitId, tab])
 
@@ -83,6 +90,15 @@ function UnitPage() {
     const response = await completeReadingFn({ data: { unitId } })
     if (response.ok) setReadingCompletedAt(response.data.completedAt)
     setCompleting(false)
+  }
+
+  async function handleCompleteSection(sectionId: string) {
+    await completeSectionFn({ data: { unitId, sectionId } })
+  }
+
+  function handleTouchSection(sectionId: string) {
+    setActiveItemId(sectionId)
+    void touchProgressFn({ data: { unitId, tab: 'lesson', itemId: sectionId } })
   }
 
   return (
@@ -131,6 +147,7 @@ function UnitPage() {
 
       {tab === 'lesson' && 'blocks' in payload ? (
         <LessonReader
+          key={unitId}
           data={{
             unitTitle: payload.unitTitle,
             objective: payload.unit.objective ?? null,
@@ -143,14 +160,19 @@ function UnitPage() {
             rules: payload.rules,
             benefits: payload.benefits,
             readingCompletedAt: readingValue,
+            completedSectionIds: payload.progress.completedSectionIds,
+            lastItemId: payload.progress.lastItemId,
           }}
           completing={completing}
           onCompleteReading={() => void handleCompleteReading()}
+          onCompleteSection={handleCompleteSection}
+          onTouchSection={handleTouchSection}
         />
       ) : null}
 
       {tab === 'review' && 'flashcards' in payload ? (
         <ReviewPanel
+          key={unitId}
           mindmap={payload.mindmap}
           memorization={payload.memorization}
           flashcards={payload.flashcards}
@@ -159,15 +181,25 @@ function UnitPage() {
       ) : null}
 
       {tab === 'practice' && 'items' in payload ? (
-        <PracticeRunner items={payload.items} stats={payload.stats} />
+        <PracticeRunner
+          key={unitId}
+          items={payload.items}
+          stats={payload.stats}
+          onActiveItemChange={setActiveItemId}
+        />
       ) : null}
 
       {tab === 'exam' && 'questions' in payload ? (
-        <ExamRunner questions={payload.questions} attempts={payload.attempts} />
+        <ExamRunner
+          key={unitId}
+          questions={payload.questions}
+          attempts={payload.attempts}
+          onActiveItemChange={setActiveItemId}
+        />
       ) : null}
 
       <div className="border-t border-border pt-4">
-        <ReportDialog unitId={unitId} tab={tab} />
+        <ReportDialog unitId={unitId} tab={tab} itemId={activeItemId} />
       </div>
     </div>
   )

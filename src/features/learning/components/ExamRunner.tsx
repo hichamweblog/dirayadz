@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Alert, Badge, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
+import { Alert, Badge, Button, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
 import type { ExamAttemptView, ExamQuestionView } from '#/features/learning/server/exam.fns'
 import {
   assessExamAttemptFn,
@@ -23,9 +23,11 @@ const KIND_LABELS: Record<string, string> = {
 export function ExamRunner({
   questions,
   attempts,
+  onActiveItemChange,
 }: {
   questions: ExamQuestionView[]
   attempts: ExamAttemptView[]
+  onActiveItemChange?: (itemId: string | null) => void
 }) {
   if (questions.length === 0) {
     return (
@@ -49,6 +51,7 @@ export function ExamRunner({
           attempts={attempts.filter((attempt) =>
             question.subQuestions.some((sub) => sub.id === attempt.subQuestionId),
           )}
+          onActiveItemChange={onActiveItemChange}
         />
       ))}
     </div>
@@ -58,9 +61,11 @@ export function ExamRunner({
 function QuestionCard({
   question,
   attempts,
+  onActiveItemChange,
 }: {
   question: ExamQuestionView
   attempts: ExamAttemptView[]
+  onActiveItemChange?: (itemId: string | null) => void
 }) {
   return (
     <Card className="space-y-4">
@@ -89,6 +94,7 @@ function QuestionCard({
             <SubQuestion
               subQuestion={sub}
               attempt={attempts.find((attempt) => attempt.subQuestionId === sub.id) ?? null}
+              onFocusItem={() => onActiveItemChange?.(question.id)}
             />
           </li>
         ))}
@@ -100,9 +106,11 @@ function QuestionCard({
 function SubQuestion({
   subQuestion,
   attempt,
+  onFocusItem,
 }: {
   subQuestion: ExamQuestionView['subQuestions'][number]
   attempt: ExamAttemptView | null
+  onFocusItem: () => void
 }) {
   const [answer, setAnswer] = useState(attempt?.studentAnswer ?? '')
   const [attemptId, setAttemptId] = useState<string | null>(attempt?.attemptId ?? null)
@@ -115,6 +123,7 @@ function SubQuestion({
   const keyRef = useRef<string>(crypto.randomUUID())
 
   async function saveAttempt() {
+    onFocusItem()
     setBusy(true)
     setError(null)
     try {
@@ -136,6 +145,7 @@ function SubQuestion({
 
   async function reveal() {
     if (!attemptId) return
+    onFocusItem()
     setBusy(true)
     setError(null)
     try {
@@ -156,6 +166,7 @@ function SubQuestion({
 
   async function assess(value: (typeof SELF_ASSESSMENT)[number]['value']) {
     if (!attemptId) return
+    onFocusItem()
     setBusy(true)
     setError(null)
     try {
@@ -167,6 +178,18 @@ function SubQuestion({
     } finally {
       setBusy(false)
     }
+  }
+
+  function startNewAttempt() {
+    onFocusItem()
+    keyRef.current = crypto.randomUUID()
+    setAnswer('')
+    setAttemptId(null)
+    setRevealed(false)
+    setModelAnswer(null)
+    setCriteria([])
+    setAssessment(null)
+    setError(null)
   }
 
   return (
@@ -182,6 +205,7 @@ function SubQuestion({
             <span className="mb-1 block text-[16px] font-semibold text-text">إجابتك</span>
             <textarea
               value={answer}
+              onFocus={onFocusItem}
               onChange={(event) => setAnswer(event.target.value)}
               rows={4}
               disabled={Boolean(attemptId) || busy}
@@ -260,6 +284,9 @@ function SubQuestion({
               <p className="mt-2 text-[15px] text-success">حُفظ تقييمك الذاتي.</p>
             ) : null}
           </div>
+          <Button size="sm" tone="ghost" onClick={startNewAttempt}>
+            محاولة جديدة
+          </Button>
         </>
       )}
 

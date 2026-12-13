@@ -1,10 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
-import { requestIp, requireUser } from '#/features/auth/server/session'
+import { requestIp, requireUser, type SupabaseServer } from '#/features/auth/server/session'
 import { getActiveSeason, getSubscription } from '#/features/learning/server/access'
 import { getVoucherSecrets } from '#/lib/env'
 import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
-import { hashIp, hashVoucherCode } from '#/lib/security/crypto'
+import { decryptSecret, hashIp, hashVoucherCode } from '#/lib/security/crypto'
 import { CONTRACT_VERSION, deliverySchema, generateOrderReference } from '../logic/order'
 
 const createOrderSchema = z
@@ -24,7 +24,14 @@ type PaymentSettings = {
   instructionsAr: string
 }
 
-async function loadPaymentSettings(supabase: Awaited<ReturnType<typeof requireUser>>['supabase']) {
+type OrderVoucherStatusRow = {
+  order_id: string
+  status: 'available' | 'reserved' | 'active' | 'redeemed' | 'revoked'
+  redeemed_at: string | null
+  redeemed_by_self: boolean
+}
+
+async function loadPaymentSettings(supabase: SupabaseServer) {
   const { data } = await supabase
     .from('app_settings')
     .select('value')
@@ -43,27 +50,47 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
   try {
     const context = await requireUser()
     const season = await getActiveSeason(context.supabase)
-    const [planResult, subscription, ordersResult, settings] = await Promise.all([
-      context.supabase
-        .from('plans')
-        .select('id, name_ar, price_dzd, delivery_fee_dzd')
-        .eq('season_id', season.id)
-        .eq('is_active', true)
-        .maybeSingle(),
-      getSubscription(context.supabase, context.userId, season.id),
-      context.supabase
-        .from('orders')
-        .select(
-          'id, reference, payment_method, status, amount_dzd, delivery_fee_dzd, created_at, rejection_reason',
-        )
-        .eq('season_id', season.id)
-        .eq('user_id', context.userId)
-        .order('created_at', { ascending: false }),
-      loadPaymentSettings(context.supabase),
-    ])
+    const [planResult, subscription, ordersResult, settings, voucherStatusesResult] =
+      await Promise.all([
+        context.supabase
+          .from('plans')
+          .select('id, name_ar, price_dzd, delivery_fee_dzd')
+          .eq('season_id', season.id)
+          .eq('is_active', true)
+          .maybeSingle(),
+        getSubscription(context.supabase, context.userId, season.id),
+        context.supabase
+          .from('orders')
+          .select(
+            'id, reference, payment_method, status, amount_dzd, delivery_fee_dzd, created_at, rejection_reason',
+          )
+          .eq('season_id', season.id)
+          .eq('user_id', context.userId)
+          .order('created_at', { ascending: false }),
+        loadPaymentSettings(context.supabase),
+        context.supabase.rpc('get_my_orders_voucher_status'),
+      ])
 
     if (planResult.error) throw toAppError(planResult.error)
     if (ordersResult.error) throw toAppError(ordersResult.error)
+
+    const orderIds = (ordersResult.data ?? []).map((order) => order.id)
+    const submissionsResult = orderIds.length
+      ? await context.supabase
+          .from('ccp_submissions')
+          .select('order_id, transaction_ref, submitted_at')
+          .in('order_id', orderIds)
+      : { data: [], error: null }
+    if (submissionsResult.error) throw toAppError(submissionsResult.error)
+
+    const voucherStatuses = Array.isArray(voucherStatusesResult.data)
+      ? (voucherStatusesResult.data as unknown as OrderVoucherStatusRow[])
+      : []
+
+    const voucherByOrder = new Map(voucherStatuses.map((item) => [item.order_id, item]))
+    const submissionByOrder = new Map(
+      (submissionsResult.data ?? []).map((item) => [item.order_id, item]),
+    )
 
     return actionSuccess({
       season,
@@ -76,7 +103,18 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
           }
         : null,
       subscription,
-      orders: ordersResult.data ?? [],
+      orders: (ordersResult.data ?? []).map((order) => {
+        const voucher = voucherByOrder.get(order.id)
+        const submission = submissionByOrder.get(order.id)
+        return {
+          ...order,
+          voucherStatus: voucher?.status ?? null,
+          voucherRedeemedAt: voucher?.redeemed_at ?? null,
+          voucherRedeemedBySelf: voucher?.redeemed_by_self ?? false,
+          hasReceipt: Boolean(submission),
+          transactionRef: submission?.transaction_ref ?? null,
+        }
+      }),
       payment: settings,
       contractVersion: CONTRACT_VERSION,
     })
@@ -187,40 +225,19 @@ export const submitReceiptFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     try {
       const context = await requireUser()
-
-      const { data: order, error: orderError } = await context.supabase
-        .from('orders')
-        .select('id, user_id, status, payment_method')
-        .eq('id', data.orderId)
-        .maybeSingle()
-
-      if (orderError) throw toAppError(orderError)
-      if (!order || order.user_id !== context.userId) throw new AppError('ORDER_NOT_FOUND')
-      if (order.payment_method === 'cod') throw new AppError('ORDER_NOT_REVIEWABLE')
       if (!data.receiptPath.startsWith(`${context.userId}/`)) {
         throw new AppError('VALIDATION_FAILED', 'مسار الملف غير صالح')
       }
 
-      const { error: submissionError } = await context.supabase.from('ccp_submissions').upsert(
-        {
-          order_id: order.id,
-          receipt_path: data.receiptPath,
-          receipt_mime: data.receiptMime ?? null,
-          transaction_ref: data.transactionRef ? data.transactionRef : null,
-          transaction_at: data.transactionAt ?? null,
-        },
-        { onConflict: 'order_id' },
-      )
+      const { error } = await context.supabase.rpc('submit_payment_receipt', {
+        p_order_id: data.orderId,
+        p_receipt_path: data.receiptPath,
+        ...(data.receiptMime ? { p_receipt_mime: data.receiptMime } : {}),
+        ...(data.transactionRef ? { p_transaction_ref: data.transactionRef } : {}),
+        ...(data.transactionAt ? { p_transaction_at: data.transactionAt } : {}),
+      })
 
-      if (submissionError) throw toAppError(submissionError)
-
-      const { error: updateError } = await context.supabase
-        .from('orders')
-        .update({ status: 'pending_review' })
-        .eq('id', order.id)
-
-      if (updateError) throw toAppError(updateError)
-
+      if (error) throw toAppError(error)
       return actionSuccess({ ok: true })
     } catch (error) {
       return actionFailure(error)
@@ -239,6 +256,42 @@ export const activateOrderFn = createServerFn({ method: 'POST' })
       const payload = result as Record<string, unknown> | null
       return actionSuccess({
         endsAt: typeof payload?.ends_at === 'string' ? payload.ends_at : null,
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export const getOrderVoucherCodeFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => z.object({ orderId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const secrets = getVoucherSecrets()
+      if (!secrets) throw new AppError('CONFIGURATION_MISSING')
+
+      const { data: result, error } = await context.supabase.rpc('get_purchased_order_voucher', {
+        p_order_id: data.orderId,
+      })
+      if (error) throw toAppError(error)
+      if (!result || typeof result !== 'object') throw new AppError('VOUCHER_NOT_FOUND')
+
+      const payload = result as Record<string, unknown>
+      const status = typeof payload.status === 'string' ? payload.status : 'unknown'
+      const encrypted = typeof payload.code_encrypted === 'string' ? payload.code_encrypted : null
+      if (status !== 'active' || !encrypted) {
+        return actionSuccess({
+          status,
+          code: null as string | null,
+          redeemedAt: typeof payload.redeemed_at === 'string' ? payload.redeemed_at : null,
+        })
+      }
+
+      const code = await decryptSecret(secrets.encryptionKey, encrypted)
+      return actionSuccess({
+        status,
+        code,
+        redeemedAt: null as string | null,
       })
     } catch (error) {
       return actionFailure(error)

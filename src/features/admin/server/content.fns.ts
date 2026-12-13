@@ -1,10 +1,31 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { CMS_ENTITIES, CMS_TABLE_BY_ENTITY } from '#/features/admin/logic/cms'
+import type { SupabaseServer } from '#/features/auth/server/session'
 import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { requireAdmin } from './guard'
 
 const unitSchema = z.string().min(2).max(16)
 const idSchema = z.string().min(2).max(64)
+
+const sectionValues = z.object({
+  title: z.string().trim().min(2).max(200),
+  intro: z.string().trim().max(4000).nullable().default(null),
+  position: z.number().int().min(0).max(1000).default(0),
+})
+
+const mindmapMetaSchema = z.object({
+  unitId: unitSchema,
+  title: z.string().trim().min(2).max(200),
+  rootTitle: z.string().trim().min(2).max(200),
+  mapType: z.string().trim().max(80).nullable().default(null),
+})
+
+const mindmapNodeValues = z.object({
+  parentId: z.string().trim().max(64).nullable().default(null),
+  title: z.string().trim().min(1).max(400),
+  position: z.number().int().min(0).max(10000).default(0),
+})
 
 const blockValues = z.object({
   kind: z.enum(['narrative', 'memorization', 'introduction', 'methodology']).default('narrative'),
@@ -110,22 +131,35 @@ const subQuestionSchema = z.object({
   label: z.string().trim().max(4).nullable().default(null),
   prompt: z.string().trim().min(3).max(4000),
   commandVerb: z.string().trim().max(40).nullable().default(null),
-  modelAnswer: z.string().trim().min(1).max(8000),
+  modelAnswer: z.string().trim().max(8000).default(''),
   criteria: z.array(z.string().trim().min(1).max(300)).max(10).default([]),
   position: z.number().int().min(0).max(100).default(0),
 })
 
-const examValues = z.object({
-  kind: z.enum(['bac', 'suggested', 'extraction']).default('bac'),
-  year: z.number().int().min(1990).max(2100).nullable().default(null),
-  topic: z.string().trim().max(120).nullable().default(null),
-  passage: z.string().trim().max(8000).nullable().default(null),
-  prompt: z.string().trim().min(3).max(8000),
-  methodologyTip: z.string().trim().max(2000).nullable().default(null),
-  position: z.number().int().min(0).max(100000).default(0),
-  status: z.enum(['draft', 'published', 'archived']).default('published'),
-  subQuestions: z.array(subQuestionSchema).min(1).max(8),
-})
+const examValues = z
+  .object({
+    kind: z.enum(['bac', 'suggested', 'extraction']).default('bac'),
+    year: z.number().int().min(1990).max(2100).nullable().default(null),
+    topic: z.string().trim().max(120).nullable().default(null),
+    passage: z.string().trim().max(8000).nullable().default(null),
+    prompt: z.string().trim().min(3).max(8000),
+    methodologyTip: z.string().trim().max(2000).nullable().default(null),
+    position: z.number().int().min(0).max(100000).default(0),
+    status: z.enum(['draft', 'published', 'archived']).default('published'),
+    subQuestions: z.array(subQuestionSchema).min(1).max(8),
+  })
+  .superRefine((values, context) => {
+    if (values.status !== 'published') return
+    for (const [index, sub] of values.subQuestions.entries()) {
+      if (!sub.modelAnswer.trim()) {
+        context.addIssue({
+          code: 'custom',
+          path: ['subQuestions', index, 'modelAnswer'],
+          message: 'الإجابة النموذجية مطلوبة لكل سؤال فرعي قبل النشر',
+        })
+      }
+    }
+  })
 
 const textValues = z.object({
   kind: z.enum(['quran', 'hadith', 'athar', 'figh_text', 'historical_document']),
@@ -163,25 +197,11 @@ const enrichmentValues = z.object({
   position: z.number().int().min(0).max(100000).default(0),
 })
 
-export const CONTENT_ENTITIES = [
-  'lesson_block',
-  'memorization',
-  'flashcard',
-  'practice',
-  'exam_question',
-  'religious_text',
-  'content_table',
-  'distinction_table',
-  'rule',
-  'benefit',
-] as const
+export const CONTENT_ENTITIES = CMS_ENTITIES
+const entitySchema = z.enum(CMS_ENTITIES as unknown as [string, ...string[]])
 
-const entitySchema = z.enum(CONTENT_ENTITIES)
+type AdminSupabase = SupabaseServer
 
-/**
- * Dynamic table names cannot be typed statically. The allow-list in TABLE_MAP plus the admin
- * guard confine every write to known content tables.
- */
 type DynamicWriter = {
   upsert: (values: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>
   update: (values: Record<string, unknown>) => {
@@ -189,25 +209,14 @@ type DynamicWriter = {
   }
 }
 
-function writer(supabase: Awaited<ReturnType<typeof requireAdmin>>['supabase'], table: string) {
+function writer(supabase: AdminSupabase, table: string) {
   return supabase.from(table) as unknown as DynamicWriter
 }
 
-const TABLE_MAP: Record<(typeof CONTENT_ENTITIES)[number], string> = {
-  lesson_block: 'lesson_blocks',
-  memorization: 'memorization_summaries',
-  flashcard: 'flashcards',
-  practice: 'practice_items',
-  exam_question: 'exam_questions',
-  religious_text: 'religious_texts',
-  content_table: 'content_tables',
-  distinction_table: 'distinction_tables',
-  rule: 'unit_rules',
-  benefit: 'unit_benefits',
-}
+const TABLE_MAP = CMS_TABLE_BY_ENTITY
 
 async function saveRevision(
-  supabase: Awaited<ReturnType<typeof requireAdmin>>['supabase'],
+  supabase: AdminSupabase,
   actorId: string,
   table: string,
   entityId: string,
@@ -235,8 +244,46 @@ async function saveRevision(
   if (audit.error) throw toAppError(audit.error)
 }
 
+async function ensureUnitMindmap(
+  supabase: AdminSupabase,
+  unitId: string,
+): Promise<{ id: string; title: string; root_title: string }> {
+  const { data: existing, error } = await supabase
+    .from('mindmaps')
+    .select('id, title, root_title')
+    .eq('unit_id', unitId)
+    .maybeSingle()
+
+  if (error) throw toAppError(error)
+  if (existing) return existing
+
+  const { data: unit } = await supabase
+    .from('units')
+    .select('title_ar')
+    .eq('id', unitId)
+    .maybeSingle()
+
+  const mapId = `${unitId}-MINDMAP`
+  const title = unit?.title_ar ? `خريطة ${unit.title_ar}` : `خريطة ${unitId}`
+  const rootTitle = unit?.title_ar ?? unitId
+
+  const { error: insertError } = await supabase.from('mindmaps').upsert({
+    id: mapId,
+    unit_id: unitId,
+    title,
+    root_title: rootTitle,
+    is_deleted: false,
+  })
+  if (insertError) throw toAppError(insertError)
+  return { id: mapId, title, root_title: rootTitle }
+}
+
 function parseValues(entity: (typeof CONTENT_ENTITIES)[number], raw: unknown) {
   switch (entity) {
+    case 'section':
+      return sectionValues.parse(raw)
+    case 'mindmap':
+      return mindmapNodeValues.parse(raw)
     case 'lesson_block':
       return blockValues.parse(raw)
     case 'memorization':
@@ -259,6 +306,38 @@ function parseValues(entity: (typeof CONTENT_ENTITIES)[number], raw: unknown) {
   }
 }
 
+export const saveMindmapMetaFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => mindmapMetaSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin({ mfa: true })
+      const mapId = `${data.unitId}-MINDMAP`
+      const row = {
+        id: mapId,
+        unit_id: data.unitId,
+        title: data.title,
+        root_title: data.rootTitle,
+        map_type: data.mapType,
+        is_deleted: false,
+      }
+      const { error } = await admin.supabase.from('mindmaps').upsert(row)
+      if (error) throw toAppError(error)
+
+      await saveRevision(
+        admin.supabase,
+        admin.userId,
+        'mindmaps',
+        mapId,
+        'update',
+        row,
+        data.unitId,
+      )
+      return actionSuccess({ id: mapId })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
 const saveSchema = z.object({
   entity: entitySchema,
   unitId: unitSchema,
@@ -271,9 +350,10 @@ export const saveContentFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     try {
       const admin = await requireAdmin({ mfa: true })
-      const table = TABLE_MAP[data.entity]
+      const entity = data.entity as (typeof CONTENT_ENTITIES)[number]
+      const table = TABLE_MAP[entity]
 
-      if (data.entity === 'practice') {
+      if (entity === 'practice') {
         const values = practiceValues.parse(data.values)
         const practiceId = data.id ?? `${data.unitId}-P-${Date.now().toString(36)}`
         const { error } = await admin.supabase.from('practice_items').upsert({
@@ -343,16 +423,13 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           table,
           practiceId,
           data.id ? 'update' : 'create',
-          {
-            ...values,
-            id: practiceId,
-          },
+          { ...values, id: practiceId },
           data.unitId,
         )
         return actionSuccess({ id: practiceId })
       }
 
-      if (data.entity === 'exam_question') {
+      if (entity === 'exam_question') {
         const values = examValues.parse(data.values)
         const questionId = data.id ?? `${data.unitId}-X-${Date.now().toString(36)}`
 
@@ -392,12 +469,14 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           })
           if (subError) throw toAppError(subError)
 
-          const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
-            sub_question_id: subId,
-            model_answer: sub.modelAnswer,
-            self_check_criteria: sub.criteria,
-          })
-          if (answerError) throw toAppError(answerError)
+          if (sub.modelAnswer.trim()) {
+            const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
+              sub_question_id: subId,
+              model_answer: sub.modelAnswer,
+              self_check_criteria: sub.criteria,
+            })
+            if (answerError) throw toAppError(answerError)
+          }
         }
 
         const keep = values.subQuestions.length
@@ -414,20 +493,50 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           table,
           questionId,
           data.id ? 'update' : 'create',
-          {
-            ...values,
-            id: questionId,
-          },
+          { ...values, id: questionId },
           data.unitId,
         )
         return actionSuccess({ id: questionId })
       }
 
-      const values = parseValues(data.entity, data.values) as Record<string, unknown>
-      const id = data.id ?? `${data.unitId}-${data.entity}-${Date.now().toString(36)}`
+      if (entity === 'mindmap') {
+        const values = mindmapNodeValues.parse(data.values)
+        const mindmap = await ensureUnitMindmap(admin.supabase, data.unitId)
+        const nodeId = data.id ?? `${mindmap.id}-N-${Date.now().toString(36)}`
+        const row = {
+          id: nodeId,
+          mindmap_id: mindmap.id,
+          parent_id: values.parentId === nodeId ? null : values.parentId,
+          title: values.title,
+          position: values.position,
+          is_deleted: false,
+        }
+        const { error } = await admin.supabase.from('mindmap_nodes').upsert(row)
+        if (error) throw toAppError(error)
+
+        await saveRevision(
+          admin.supabase,
+          admin.userId,
+          'mindmap_nodes',
+          nodeId,
+          data.id ? 'update' : 'create',
+          row,
+          data.unitId,
+        )
+        return actionSuccess({ id: nodeId })
+      }
+
+      const values = parseValues(entity, data.values) as Record<string, unknown>
+      const id = data.id ?? `${data.unitId}-${entity}-${Date.now().toString(36)}`
 
       const row: Record<string, unknown> = { id, unit_id: data.unitId, is_deleted: false }
-      if (data.entity === 'lesson_block') {
+      if (entity === 'section') {
+        Object.assign(row, {
+          title: values.title,
+          intro: values.intro,
+          position: values.position,
+        })
+      } else if (entity === 'lesson_block') {
         Object.assign(row, {
           kind: values.kind,
           section_id: values.sectionId,
@@ -435,14 +544,14 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           position: values.position,
           status: values.status,
         })
-      } else if (data.entity === 'memorization') {
+      } else if (entity === 'memorization') {
         Object.assign(row, {
           body: values.body,
           section_id: values.sectionId,
           position: values.position,
           status: values.status,
         })
-      } else if (data.entity === 'flashcard') {
+      } else if (entity === 'flashcard') {
         Object.assign(row, {
           front: values.front,
           back: values.back,
@@ -450,7 +559,7 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           position: values.position,
           status: values.status,
         })
-      } else if (data.entity === 'religious_text') {
+      } else if (entity === 'religious_text') {
         Object.assign(row, {
           kind: values.kind,
           body: values.body,
@@ -460,7 +569,7 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           source_kind: values.sourceKind || values.kind,
           position: values.position,
         })
-      } else if (data.entity === 'content_table') {
+      } else if (entity === 'content_table') {
         Object.assign(row, {
           title: values.title,
           header: values.header,
@@ -469,7 +578,7 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           position: values.position,
           status: values.status,
         })
-      } else if (data.entity === 'distinction_table') {
+      } else if (entity === 'distinction_table') {
         const rows = (values.rows as string[][]).map((cells) => {
           const record: Record<string, string> = {}
           cells.forEach((cell, index) => {
@@ -518,7 +627,8 @@ export const deleteContentFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     try {
       const admin = await requireAdmin({ mfa: true })
-      const table = TABLE_MAP[data.entity]
+      const entity = data.entity as (typeof CONTENT_ENTITIES)[number]
+      const table = TABLE_MAP[entity]
 
       const { data: existing, error: readError } = await admin.supabase
         .from(table)
@@ -529,7 +639,16 @@ export const deleteContentFn = createServerFn({ method: 'POST' })
       if (!existing) throw new AppError('VALIDATION_FAILED', 'العنصر غير موجود')
 
       const existingRow = existing as unknown as Record<string, unknown>
-      if (typeof existingRow.unit_id !== 'string') {
+      let unitId = typeof existingRow.unit_id === 'string' ? existingRow.unit_id : null
+      if (!unitId && table === 'mindmap_nodes' && typeof existingRow.mindmap_id === 'string') {
+        const { data: mapRow } = await admin.supabase
+          .from('mindmaps')
+          .select('unit_id')
+          .eq('id', existingRow.mindmap_id)
+          .maybeSingle()
+        unitId = mapRow?.unit_id ?? null
+      }
+      if (!unitId) {
         throw new AppError('VALIDATION_FAILED', 'تعذر تحديد الوحدة المرتبطة بهذا المحتوى')
       }
 
@@ -537,15 +656,7 @@ export const deleteContentFn = createServerFn({ method: 'POST' })
         .update({ is_deleted: true })
         .eq('id', data.id)
       if (error) throw toAppError(error)
-      await saveRevision(
-        admin.supabase,
-        admin.userId,
-        table,
-        data.id,
-        'delete',
-        existing,
-        existingRow.unit_id,
-      )
+      await saveRevision(admin.supabase, admin.userId, table, data.id, 'delete', existing, unitId)
       return actionSuccess({ ok: true })
     } catch (error) {
       return actionFailure(error)
@@ -572,7 +683,10 @@ export const restoreRevisionFn = createServerFn({ method: 'POST' })
         .maybeSingle()
       if (error) throw toAppError(error)
       if (!revision) throw new AppError('VALIDATION_FAILED', 'النسخة غير موجودة')
-      if (!(Object.values(TABLE_MAP) as string[]).includes(revision.entity_table)) {
+      if (
+        !(Object.values(TABLE_MAP) as string[]).includes(revision.entity_table) &&
+        revision.entity_table !== 'mindmaps'
+      ) {
         throw new AppError('VALIDATION_FAILED', 'نوع المحتوى غير صالح للاستعادة')
       }
 
@@ -694,12 +808,14 @@ export const restoreRevisionFn = createServerFn({ method: 'POST' })
           })
           if (subError) throw toAppError(subError)
 
-          const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
-            sub_question_id: subId,
-            model_answer: sub.modelAnswer,
-            self_check_criteria: sub.criteria,
-          })
-          if (answerError) throw toAppError(answerError)
+          if (sub.modelAnswer.trim()) {
+            const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
+              sub_question_id: subId,
+              model_answer: sub.modelAnswer,
+              self_check_criteria: sub.criteria,
+            })
+            if (answerError) throw toAppError(answerError)
+          }
         }
 
         const staleIds = (existingSubs ?? []).slice(values.subQuestions.length).map((sub) => sub.id)
@@ -753,9 +869,15 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
         distinctions,
         rules,
         benefits,
+        mindmap,
       ] = await Promise.all([
         supabase.from('units').select('*').eq('id', data.unitId).maybeSingle(),
-        supabase.from('unit_sections').select('*').eq('unit_id', data.unitId).order('position'),
+        supabase
+          .from('unit_sections')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
         supabase
           .from('lesson_blocks')
           .select('*')
@@ -816,6 +938,7 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .order('position'),
+        supabase.from('mindmaps').select('*').eq('unit_id', data.unitId).maybeSingle(),
       ])
 
       for (const result of [
@@ -831,6 +954,7 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
         distinctions,
         rules,
         benefits,
+        mindmap,
       ]) {
         if (result.error) throw toAppError(result.error)
       }
@@ -838,7 +962,7 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
       const practiceIds = (practice.data ?? []).map((item) => item.id)
       const questionIds = (questions.data ?? []).map((question) => question.id)
 
-      const [choices, keys, subs] = await Promise.all([
+      const [choices, keys, subs, mindmapNodes] = await Promise.all([
         practiceIds.length
           ? supabase
               .from('practice_choices')
@@ -857,9 +981,17 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
               .eq('is_deleted', false)
               .order('position')
           : Promise.resolve({ data: [], error: null }),
+        mindmap.data?.id
+          ? supabase
+              .from('mindmap_nodes')
+              .select('*')
+              .eq('mindmap_id', mindmap.data.id)
+              .eq('is_deleted', false)
+              .order('position')
+          : Promise.resolve({ data: [], error: null }),
       ])
 
-      for (const result of [choices, keys, subs]) {
+      for (const result of [choices, keys, subs, mindmapNodes]) {
         if (result.error) throw toAppError(result.error)
       }
 
@@ -874,7 +1006,7 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
         .from('content_revisions')
         .select('id, unit_id, entity_table, entity_id, action, created_at')
         .eq('unit_id', data.unitId)
-        .in('entity_table', Object.values(TABLE_MAP))
+        .in('entity_table', [...Object.values(TABLE_MAP), 'mindmaps'])
         .order('created_at', { ascending: false })
         .limit(100)
       if (revisions.error) throw toAppError(revisions.error)
@@ -896,6 +1028,8 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
         distinctionTables: distinctions.data ?? [],
         rules: rules.data ?? [],
         benefits: benefits.data ?? [],
+        mindmap: mindmap.data ?? null,
+        mindmapNodes: mindmapNodes.data ?? [],
         revisions: revisions.data ?? [],
       })
     } catch (error) {

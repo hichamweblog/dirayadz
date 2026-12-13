@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { pctRatio } from '#/features/admin/logic/cms'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { requireAdmin } from './guard'
 
@@ -10,6 +11,8 @@ const ORDER_STATUSES = [
   'rejected',
   'cancelled',
 ] as const
+
+const TARGET_SUBSCRIBERS = 2000
 
 const rangeSchema = z.object({
   days: z.union([z.literal(7), z.literal(30), z.literal(90)]).default(30),
@@ -69,9 +72,12 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
         students,
         newStudents,
         activeSubscriptions,
-        recentPractice,
-        recentExams,
-        recentReviews,
+        promoSubs,
+        approvedOrders,
+        codShipments,
+        recentPracticeRows,
+        recentExamRows,
+        recentReviewRows,
         openReports,
         unitRows,
         ...orderCounts
@@ -88,22 +94,39 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
           .lte('starts_at', until)
           .gte('ends_at', until),
         admin.supabase
-          .from('practice_attempts')
+          .from('subscriptions')
           .select('id', { count: 'exact', head: true })
+          .in('source', ['voucher', 'promo'])
           .gte('created_at', since),
         admin.supabase
+          .from('orders')
+          .select('payment_method, amount_dzd')
+          .eq('status', 'approved')
+          .gte('created_at', since),
+        admin.supabase.from('cod_shipments').select('status').gte('created_at', since),
+        admin.supabase
+          .from('practice_attempts')
+          .select('unit_id, practice_item_id, is_correct')
+          .gte('created_at', since)
+          .limit(2000),
+        admin.supabase
           .from('exam_attempts')
-          .select('id', { count: 'exact', head: true })
-          .gte('attempted_at', since),
+          .select('unit_id')
+          .gte('attempted_at', since)
+          .limit(2000),
         admin.supabase
           .from('fsrs_review_logs')
-          .select('id', { count: 'exact', head: true })
-          .gte('reviewed_at', since),
+          .select('card_id, rating')
+          .gte('reviewed_at', since)
+          .limit(2000),
         admin.supabase
           .from('content_reports')
           .select('id', { count: 'exact', head: true })
           .in('status', ['new', 'reviewing']),
-        admin.supabase.from('units').select('status').eq('is_deleted', false),
+        admin.supabase
+          .from('units')
+          .select('id, app_number, title_ar, status')
+          .eq('is_deleted', false),
         ...ORDER_STATUSES.map((status) =>
           admin.supabase
             .from('orders')
@@ -117,9 +140,12 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
         students,
         newStudents,
         activeSubscriptions,
-        recentPractice,
-        recentExams,
-        recentReviews,
+        promoSubs,
+        approvedOrders,
+        codShipments,
+        recentPracticeRows,
+        recentExamRows,
+        recentReviewRows,
         openReports,
         unitRows,
         ...orderCounts,
@@ -128,6 +154,82 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
         if (result.error) throw toAppError(result.error)
       }
 
+      const revenueByMethod = { ccp: 0, baridimob: 0, cod: 0 }
+      for (const order of approvedOrders.data ?? []) {
+        revenueByMethod[order.payment_method] += order.amount_dzd
+      }
+
+      const codRows = codShipments.data ?? []
+      const codDelivered = codRows.filter((row) => row.status === 'delivered').length
+      const codReturned = codRows.filter((row) => row.status === 'returned').length
+      const codReturnRatePct = pctRatio(codReturned, codDelivered + codReturned)
+
+      const unitTitleById = new Map(
+        (unitRows.data ?? []).map((u) => [
+          u.id,
+          `${String(u.app_number).padStart(2, '0')} — ${u.title_ar}`,
+        ]),
+      )
+
+      const unitActivity = new Map<string, number>()
+      const practiceStats = new Map<string, { unitId: string; total: number; wrong: number }>()
+      for (const row of recentPracticeRows.data ?? []) {
+        unitActivity.set(row.unit_id, (unitActivity.get(row.unit_id) ?? 0) + 1)
+        if (row.is_correct !== null) {
+          const stat = practiceStats.get(row.practice_item_id) ?? {
+            unitId: row.unit_id,
+            total: 0,
+            wrong: 0,
+          }
+          stat.total += 1
+          if (!row.is_correct) stat.wrong += 1
+          practiceStats.set(row.practice_item_id, stat)
+        }
+      }
+      for (const row of recentExamRows.data ?? []) {
+        unitActivity.set(row.unit_id, (unitActivity.get(row.unit_id) ?? 0) + 1)
+      }
+
+      const cardHardness = new Map<string, { total: number; struggle: number }>()
+      for (const row of recentReviewRows.data ?? []) {
+        const current = cardHardness.get(row.card_id) ?? { total: 0, struggle: 0 }
+        current.total += 1
+        if (row.rating === 'again' || row.rating === 'hard') current.struggle += 1
+        cardHardness.set(row.card_id, current)
+      }
+
+      const topUnits = [...unitActivity.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([unitId, attempts]) => ({
+          unitId,
+          title: unitTitleById.get(unitId) ?? unitId,
+          attempts,
+        }))
+
+      const hardestPractice = [...practiceStats.entries()]
+        .filter(([, s]) => s.wrong > 0)
+        .sort((a, b) => b[1].wrong - a[1].wrong)
+        .slice(0, 5)
+        .map(([id, s]) => ({
+          id,
+          unitId: s.unitId,
+          wrong: s.wrong,
+          total: s.total,
+          errorRatePct: pctRatio(s.wrong, s.total),
+        }))
+
+      const hardestCards = [...cardHardness.entries()]
+        .filter(([, s]) => s.struggle > 0)
+        .sort((a, b) => b[1].struggle - a[1].struggle)
+        .slice(0, 5)
+        .map(([id, s]) => ({
+          id,
+          struggle: s.struggle,
+          total: s.total,
+          struggleRatePct: pctRatio(s.struggle, s.total),
+        }))
+
       const orderStatusCounts = ORDER_STATUSES.map((status, index) => ({
         status,
         count: orderCounts[index]?.count ?? 0,
@@ -135,19 +237,33 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
       const unitStatusCounts = { draft: 0, published: 0, archived: 0 }
       for (const row of unitRows.data ?? []) unitStatusCounts[row.status] += 1
 
+      const totalStudents = students.count ?? 0
+      const activeSubsCount = activeSubscriptions.count ?? 0
+
       return actionSuccess({
         days: data.days,
         generatedAt: generatedAt.toISOString(),
-        students: students.count ?? 0,
+        students: totalStudents,
         newStudents: newStudents.count ?? 0,
-        activeSubscriptions: activeSubscriptions.count ?? 0,
+        activeSubscriptions: activeSubsCount,
+        conversionRatePct: pctRatio(activeSubsCount, totalStudents),
+        targetSubscribers: TARGET_SUBSCRIBERS,
+        targetProgressPct: pctRatio(activeSubsCount, TARGET_SUBSCRIBERS),
+        promoRedemptions: promoSubs.count ?? 0,
+        revenueByMethod,
+        codReturnRatePct,
+        codDelivered,
+        codReturned,
         openReports: openReports.count ?? 0,
         orders: orderStatusCounts,
         activity: {
-          practiceAttempts: recentPractice.count ?? 0,
-          examAttempts: recentExams.count ?? 0,
-          flashcardReviews: recentReviews.count ?? 0,
+          practiceAttempts: (recentPracticeRows.data ?? []).length,
+          examAttempts: (recentExamRows.data ?? []).length,
+          flashcardReviews: (recentReviewRows.data ?? []).length,
         },
+        topUnits,
+        hardestPractice,
+        hardestCards,
         content: {
           units: unitStatusCounts,
           total: (unitRows.data ?? []).length,

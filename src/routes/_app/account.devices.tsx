@@ -1,5 +1,7 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { Alert, Card, SectionTitle } from '#/components/ui/primitives'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
+import { useState } from 'react'
+import { Alert, Button, Card, SectionTitle } from '#/components/ui/primitives'
+import { signOutLocalFn } from '#/features/auth/server/auth.fns'
 import { DevicesPanel } from '#/features/devices/components/DevicesPanel'
 import { listDevicesFn } from '#/features/devices/server/devices.fns'
 
@@ -10,6 +12,14 @@ export const Route = createFileRoute('/_app/account/devices')({
 
 function DevicesPage() {
   const result = Route.useLoaderData()
+  const router = useRouter()
+  const [signingOut, setSigningOut] = useState(false)
+
+  async function handleSignOut() {
+    setSigningOut(true)
+    await signOutLocalFn({ data: undefined })
+    await router.navigate({ to: '/' })
+  }
 
   return (
     <div className="space-y-5">
@@ -25,9 +35,14 @@ function DevicesPage() {
       </header>
 
       {!result.ok ? (
-        <Alert tone="warning" title="تعذّر تحميل الأجهزة">
-          {result.message}
-        </Alert>
+        <div className="space-y-4">
+          <Alert tone="warning" title="تعذّر تحميل الأجهزة">
+            {result.message}
+          </Alert>
+          <Button tone="danger" disabled={signingOut} onClick={() => void handleSignOut()}>
+            {signingOut ? 'جارٍ الخروج…' : 'تسجيل الخروج لإعادة الدخول'}
+          </Button>
+        </div>
       ) : (
         <>
           <Card>

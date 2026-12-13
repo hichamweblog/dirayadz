@@ -11,7 +11,7 @@ import {
   type SerializedCard,
   serializeCard,
 } from '#/lib/fsrs/engine'
-import { NEW_CARDS_PER_DAY, remainingNewCardBudget } from '#/lib/fsrs/policy'
+import { buildReviewQueue, NEW_CARDS_PER_DAY, remainingNewCardBudget } from '#/lib/fsrs/policy'
 import { assertAccessible, getActiveSeason, loadUnitAccess } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
@@ -75,7 +75,8 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
         context.supabase
           .from('user_card_states')
           .select('card_id, due_at, last_review_at')
-          .eq('season_id', access.season.id),
+          .eq('season_id', access.season.id)
+          .eq('unit_id', data.unitId),
         context.supabase
           .from('user_card_states')
           .select('id', { count: 'exact', head: true })
@@ -90,7 +91,7 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
       const stateByCard = new Map((states.data ?? []).map((row) => [row.card_id, row]))
       const nowIso = new Date().toISOString()
 
-      const flashcards: FlashcardView[] = (cards.data ?? []).map((card) => {
+      const allCards: FlashcardView[] = (cards.data ?? []).map((card) => {
         const state = stateByCard.get(card.id)
         return {
           id: card.id,
@@ -101,6 +102,18 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
           isNew: !state,
         }
       })
+
+      const dueCandidates = allCards
+        .filter((card) => card.dueAt !== null && card.dueAt <= nowIso)
+        .map((card) => ({ item: card, dueAt: card.dueAt }))
+      const freshCandidates = allCards.filter((card) => card.isNew)
+      const introducedToday = introduced.count ?? 0
+      const queuedCards = buildReviewQueue(dueCandidates, freshCandidates, introducedToday)
+
+      const futureDueDates = allCards
+        .map((card) => card.dueAt)
+        .filter((dueAt): dueAt is string => dueAt !== null && dueAt > nowIso)
+        .sort()
 
       return actionSuccess({
         accessible: true as const,
@@ -121,11 +134,13 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
           id: row.id,
           body: row.body,
         })),
-        flashcards,
+        flashcards: queuedCards,
         counts: {
-          due: flashcards.filter((card) => card.dueAt && card.dueAt <= nowIso).length,
-          fresh: flashcards.filter((card) => card.isNew).length,
-          newBudget: remainingNewCardBudget(introduced.count ?? 0),
+          due: dueCandidates.length,
+          fresh: freshCandidates.length,
+          newBudget: remainingNewCardBudget(introducedToday),
+          total: allCards.length,
+          nextDueAt: futureDueDates[0] ?? null,
         },
       })
     } catch (error) {
@@ -139,7 +154,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
     const season = await getActiveSeason(context.supabase)
     const nowIso = new Date().toISOString()
 
-    const [dueStates, allCards, introduced] = await Promise.all([
+    const [dueStates, allCards, introduced, units] = await Promise.all([
       context.supabase
         .from('user_card_states')
         .select('card_id, due_at')
@@ -157,9 +172,10 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
         .from('user_card_states')
         .select('card_id, introduced_on')
         .eq('season_id', season.id),
+      context.supabase.from('units').select('id, title_ar').eq('is_deleted', false),
     ])
 
-    for (const result of [dueStates, allCards, introduced]) {
+    for (const result of [dueStates, allCards, introduced, units]) {
       if (result.error) throw toAppError(result.error)
     }
 
@@ -168,40 +184,47 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
       (row) => row.introduced_on === algiersDayKey(),
     ).length
     const cardById = new Map((allCards.data ?? []).map((card) => [card.id, card]))
+    const unitTitleById = new Map((units.data ?? []).map((unit) => [unit.id, unit.title_ar]))
 
-    const dueCards = (dueStates.data ?? []).flatMap((state) => {
+    const dueCandidates = (dueStates.data ?? []).flatMap((state) => {
       const card = cardById.get(state.card_id)
       if (!card) return []
       return [
         {
-          id: card.id,
-          front: card.front,
-          back: card.back,
-          unitId: card.unit_id,
           dueAt: state.due_at,
-          isNew: false,
+          item: {
+            id: card.id,
+            front: card.front,
+            back: card.back,
+            unitId: card.unit_id,
+            unitTitle: unitTitleById.get(card.unit_id) ?? '',
+            dueAt: state.due_at,
+            isNew: false,
+          },
         },
       ]
     })
 
-    const fresh = (allCards.data ?? [])
+    const freshCandidates = (allCards.data ?? [])
       .filter((card) => !seen.has(card.id))
-      .slice(0, remainingNewCardBudget(introducedToday))
       .map((card) => ({
         id: card.id,
         front: card.front,
         back: card.back,
         unitId: card.unit_id,
+        unitTitle: unitTitleById.get(card.unit_id) ?? '',
         dueAt: null as string | null,
         isNew: true,
       }))
 
+    const cards = buildReviewQueue(dueCandidates, freshCandidates, introducedToday)
+
     return actionSuccess({
       season,
-      dueCount: dueCards.length,
-      freshCount: fresh.length,
+      dueCount: dueCandidates.length,
+      freshCount: cards.filter((card) => card.isNew).length,
       newBudget: remainingNewCardBudget(introducedToday),
-      cards: [...dueCards, ...fresh],
+      cards,
     })
   } catch (error) {
     return actionFailure(error)

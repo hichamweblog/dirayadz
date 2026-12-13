@@ -9,6 +9,7 @@ export type ReviewCard = {
   back: string
   dueAt: string | null
   isNew: boolean
+  unitTitle?: string
 }
 
 export function useCardReview(initialCards: ReviewCard[]) {

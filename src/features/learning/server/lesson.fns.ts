@@ -102,6 +102,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
 
       assertAccessible(access)
 
+      const seasonId = access.season?.id ?? '00000000-0000-0000-0000-000000000000'
       const [
         sections,
         blocks,
@@ -112,6 +113,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         rules,
         benefits,
         progress,
+        sectionProgress,
       ] = await Promise.all([
         context.supabase
           .from('unit_sections')
@@ -170,8 +172,13 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .from('user_unit_progress')
           .select('reading_completed_at, last_item_id, last_tab, last_seen_at')
           .eq('unit_id', data.unitId)
-          .eq('season_id', access.season?.id ?? '00000000-0000-0000-0000-000000000000')
+          .eq('season_id', seasonId)
           .maybeSingle(),
+        context.supabase
+          .from('user_section_progress')
+          .select('section_id')
+          .eq('unit_id', data.unitId)
+          .eq('season_id', seasonId),
       ])
 
       for (const result of [
@@ -184,6 +191,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         rules,
         benefits,
         progress,
+        sectionProgress,
       ]) {
         if (result.error) throw toAppError(result.error)
       }
@@ -254,6 +262,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           readingCompletedAt: progress.data?.reading_completed_at ?? null,
           lastItemId: progress.data?.last_item_id ?? null,
           lastSeenAt: progress.data?.last_seen_at ?? null,
+          completedSectionIds: (sectionProgress.data ?? []).map((row) => row.section_id),
         },
       })
     } catch (error) {
