@@ -1,0 +1,623 @@
+{
+ "platform": "دِراية (Diraya)",
+ "subject": "العلوم الإسلامية",
+ "level": "السنة الثالثة ثانوي - جميع الشعب (بكالوريا الجزائر)",
+ "description": "فهرس مصدر الحقيقة الموحد لمنصة دراية — محتوى علمي مدمج (JSON + DOCX) وفق الهيكل v2",
+ "schema_version": "2.0.0",
+ "generated_at": "2026-12-09T19:06:53.704772",
+ "generated_from": {
+  "output_folder": "source_of_truth",
+  "builder": "diraya_source_of_truth_builder",
+  "official_reference": "التدرجات السنوية لمواد التربية الإسلامية مع مؤشرات الأداء والتقويم 2023 (بكالوريا الجزائر)",
+  "inputs": [
+   "diraya_merged_unitNN.json",
+   "Diraya_UnitNN_*.docx",
+   "Diraya_QA_Bank_*.docx",
+   "reference_2023 (official)"
+  ]
+ },
+ "coverage": {
+  "folder_units": 18,
+  "official_units_covered": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24
+  ],
+  "official_units_total": 24,
+  "official_conceptual_elements_total": 235,
+  "official_conceptual_elements_node_covered": 235,
+  "notes_and_guidelines": 101,
+  "explanations_empty_remaining": 0
+ },
+ "totals": {
+  "official_elements": 235,
+  "nodes": 235,
+  "notes": 101,
+  "texts": 715,
+  "practice": 732,
+  "flashcards": 738,
+  "bac": 216,
+  "comprehension": 82,
+  "drills": 28,
+  "qa_bank": 169,
+  "rules": 57,
+  "benefits": 5,
+  "enrichment_notes": 1,
+  "tables": 100,
+  "distinction_tables": 40,
+  "narrative_blocks": 654,
+  "memorization_blocks": 127,
+  "explanations_filled": 148,
+  "explanations_empty": 0,
+  "docx_blocks_recovered": 707
+ },
+ "units": [
+  {
+   "unit_id": "U01",
+   "file": "diraya_source_of_truth_unit01.json",
+   "title": "العقيدة الإسلامية وأثرها على الفرد والمجتمع",
+   "official_unit_numbers": [
+    1
+   ],
+   "stats": {
+    "official_elements": 7,
+    "nodes": 7,
+    "notes": 7,
+    "texts": 36,
+    "practice": 10,
+    "flashcards": 28,
+    "bac": 4,
+    "comprehension": 6,
+    "drills": 1,
+    "qa_bank": 12,
+    "rules": 9,
+    "benefits": 2,
+    "enrichment_notes": 1,
+    "tables": 1,
+    "distinction_tables": 2,
+    "narrative_blocks": 31,
+    "memorization_blocks": 7,
+    "explanations_filled": 0,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 48
+   }
+  },
+  {
+   "unit_id": "U02",
+   "file": "diraya_source_of_truth_unit02.json",
+   "title": "وسائل القرآن الكريم في تثبيت العقيدة الإسلامية",
+   "official_unit_numbers": [
+    2
+   ],
+   "stats": {
+    "official_elements": 11,
+    "nodes": 11,
+    "notes": 4,
+    "texts": 39,
+    "practice": 38,
+    "flashcards": 58,
+    "bac": 9,
+    "comprehension": 5,
+    "drills": 4,
+    "qa_bank": 7,
+    "rules": 4,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 5,
+    "distinction_tables": 0,
+    "narrative_blocks": 53,
+    "memorization_blocks": 11,
+    "explanations_filled": 10,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 45
+   }
+  },
+  {
+   "unit_id": "U03",
+   "file": "diraya_source_of_truth_unit03.json",
+   "title": "الإسلام والرّسالات السّماوية",
+   "official_unit_numbers": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "stats": {
+    "official_elements": 31,
+    "nodes": 31,
+    "notes": 4,
+    "texts": 40,
+    "practice": 42,
+    "flashcards": 38,
+    "bac": 13,
+    "comprehension": 6,
+    "drills": 7,
+    "qa_bank": 9,
+    "rules": 3,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 3,
+    "distinction_tables": 3,
+    "narrative_blocks": 60,
+    "memorization_blocks": 12,
+    "explanations_filled": 10,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 55
+   }
+  },
+  {
+   "unit_id": "U04",
+   "file": "diraya_source_of_truth_unit04.json",
+   "title": "العقل في القرآن الكريم",
+   "official_unit_numbers": [
+    7
+   ],
+   "stats": {
+    "official_elements": 5,
+    "nodes": 5,
+    "notes": 4,
+    "texts": 40,
+    "practice": 39,
+    "flashcards": 37,
+    "bac": 12,
+    "comprehension": 4,
+    "drills": 6,
+    "qa_bank": 9,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 6,
+    "distinction_tables": 0,
+    "narrative_blocks": 42,
+    "memorization_blocks": 5,
+    "explanations_filled": 10,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 47
+   }
+  },
+  {
+   "unit_id": "U05",
+   "file": "diraya_source_of_truth_unit05.json",
+   "title": "مقاصد الشريعة الإسلامية",
+   "official_unit_numbers": [
+    8
+   ],
+   "stats": {
+    "official_elements": 10,
+    "nodes": 10,
+    "notes": 6,
+    "texts": 40,
+    "practice": 40,
+    "flashcards": 39,
+    "bac": 12,
+    "comprehension": 4,
+    "drills": 5,
+    "qa_bank": 10,
+    "rules": 4,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 6,
+    "distinction_tables": 2,
+    "narrative_blocks": 48,
+    "memorization_blocks": 7,
+    "explanations_filled": 8,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 57
+   }
+  },
+  {
+   "unit_id": "U06",
+   "file": "diraya_source_of_truth_unit06.json",
+   "title": "منهج الإسلام في محاربة الانحراف والجريمة",
+   "official_unit_numbers": [
+    9
+   ],
+   "stats": {
+    "official_elements": 19,
+    "nodes": 19,
+    "notes": 7,
+    "texts": 40,
+    "practice": 54,
+    "flashcards": 44,
+    "bac": 13,
+    "comprehension": 5,
+    "drills": 3,
+    "qa_bank": 18,
+    "rules": 6,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 6,
+    "distinction_tables": 3,
+    "narrative_blocks": 34,
+    "memorization_blocks": 5,
+    "explanations_filled": 8,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 28
+   }
+  },
+  {
+   "unit_id": "U07",
+   "file": "diraya_source_of_truth_unit07.json",
+   "title": "المساواة أمام أحكام الشريعة الإسلامية في العقوبات",
+   "official_unit_numbers": [
+    10
+   ],
+   "stats": {
+    "official_elements": 17,
+    "nodes": 17,
+    "notes": 5,
+    "texts": 40,
+    "practice": 39,
+    "flashcards": 35,
+    "bac": 12,
+    "comprehension": 6,
+    "drills": 0,
+    "qa_bank": 8,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 6,
+    "distinction_tables": 4,
+    "narrative_blocks": 35,
+    "memorization_blocks": 5,
+    "explanations_filled": 9,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 55
+   }
+  },
+  {
+   "unit_id": "U08",
+   "file": "diraya_source_of_truth_unit08.json",
+   "title": "الصحة النفسية والجسمية في القرآن الكريم",
+   "official_unit_numbers": [
+    11
+   ],
+   "stats": {
+    "official_elements": 10,
+    "nodes": 10,
+    "notes": 4,
+    "texts": 40,
+    "practice": 48,
+    "flashcards": 46,
+    "bac": 14,
+    "comprehension": 5,
+    "drills": 0,
+    "qa_bank": 11,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 4,
+    "distinction_tables": 0,
+    "narrative_blocks": 39,
+    "memorization_blocks": 5,
+    "explanations_filled": 10,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 50
+   }
+  },
+  {
+   "unit_id": "U09",
+   "file": "diraya_source_of_truth_unit09.json",
+   "title": "من مصادر التشريع الإسلامي: الإجماع، القياس، والمصلحة المرسلة",
+   "official_unit_numbers": [
+    12,
+    13,
+    14
+   ],
+   "stats": {
+    "official_elements": 17,
+    "nodes": 17,
+    "notes": 5,
+    "texts": 40,
+    "practice": 43,
+    "flashcards": 39,
+    "bac": 14,
+    "comprehension": 5,
+    "drills": 2,
+    "qa_bank": 12,
+    "rules": 3,
+    "benefits": 1,
+    "enrichment_notes": 0,
+    "tables": 7,
+    "distinction_tables": 5,
+    "narrative_blocks": 64,
+    "memorization_blocks": 15,
+    "explanations_filled": 9,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 43
+   }
+  },
+  {
+   "unit_id": "U10",
+   "file": "diraya_source_of_truth_unit10.json",
+   "title": "القيم في القرآن الكريم",
+   "official_unit_numbers": [
+    15
+   ],
+   "stats": {
+    "official_elements": 12,
+    "nodes": 12,
+    "notes": 4,
+    "texts": 40,
+    "practice": 47,
+    "flashcards": 44,
+    "bac": 14,
+    "comprehension": 4,
+    "drills": 0,
+    "qa_bank": 10,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 8,
+    "distinction_tables": 3,
+    "narrative_blocks": 48,
+    "memorization_blocks": 10,
+    "explanations_filled": 10,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 41
+   }
+  },
+  {
+   "unit_id": "U11",
+   "file": "diraya_source_of_truth_unit11.json",
+   "title": "الوقف في الإسلام",
+   "official_unit_numbers": [
+    16
+   ],
+   "stats": {
+    "official_elements": 8,
+    "nodes": 8,
+    "notes": 5,
+    "texts": 40,
+    "practice": 39,
+    "flashcards": 36,
+    "bac": 13,
+    "comprehension": 7,
+    "drills": 0,
+    "qa_bank": 8,
+    "rules": 4,
+    "benefits": 1,
+    "enrichment_notes": 0,
+    "tables": 7,
+    "distinction_tables": 5,
+    "narrative_blocks": 44,
+    "memorization_blocks": 9,
+    "explanations_filled": 9,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 43
+   }
+  },
+  {
+   "unit_id": "U12",
+   "file": "diraya_source_of_truth_unit12.json",
+   "title": "مدخل إلى علم الميراث والورثة وطرق ميراثهم",
+   "official_unit_numbers": [
+    17,
+    18
+   ],
+   "stats": {
+    "official_elements": 14,
+    "nodes": 14,
+    "notes": 5,
+    "texts": 40,
+    "practice": 41,
+    "flashcards": 67,
+    "bac": 12,
+    "comprehension": 6,
+    "drills": 0,
+    "qa_bank": 15,
+    "rules": 1,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 12,
+    "distinction_tables": 4,
+    "narrative_blocks": 37,
+    "memorization_blocks": 7,
+    "explanations_filled": 9,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 34
+   }
+  },
+  {
+   "unit_id": "U14",
+   "file": "diraya_source_of_truth_unit14.json",
+   "title": "الربا وأحكامه",
+   "official_unit_numbers": [
+    19
+   ],
+   "stats": {
+    "official_elements": 13,
+    "nodes": 13,
+    "notes": 5,
+    "texts": 40,
+    "practice": 44,
+    "flashcards": 41,
+    "bac": 12,
+    "comprehension": 3,
+    "drills": 0,
+    "qa_bank": 6,
+    "rules": 3,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 9,
+    "distinction_tables": 3,
+    "narrative_blocks": 22,
+    "memorization_blocks": 5,
+    "explanations_filled": 9,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 30
+   }
+  },
+  {
+   "unit_id": "U15",
+   "file": "diraya_source_of_truth_unit15.json",
+   "title": "من المعاملات المالية الجائزة (بيع الصرف، بيع التقسيط، وبيع المرابحة)",
+   "official_unit_numbers": [
+    20
+   ],
+   "stats": {
+    "official_elements": 14,
+    "nodes": 14,
+    "notes": 7,
+    "texts": 40,
+    "practice": 41,
+    "flashcards": 39,
+    "bac": 14,
+    "comprehension": 2,
+    "drills": 0,
+    "qa_bank": 6,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 4,
+    "distinction_tables": 2,
+    "narrative_blocks": 19,
+    "memorization_blocks": 3,
+    "explanations_filled": 7,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 29
+   }
+  },
+  {
+   "unit_id": "U16",
+   "file": "diraya_source_of_truth_unit16.json",
+   "title": "من أحكام الأسرة في الإسلام (النسب، التبني، الكفالة)",
+   "official_unit_numbers": [
+    22
+   ],
+   "stats": {
+    "official_elements": 14,
+    "nodes": 14,
+    "notes": 8,
+    "texts": 40,
+    "practice": 42,
+    "flashcards": 39,
+    "bac": 12,
+    "comprehension": 5,
+    "drills": 0,
+    "qa_bank": 5,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 3,
+    "distinction_tables": 3,
+    "narrative_blocks": 19,
+    "memorization_blocks": 2,
+    "explanations_filled": 6,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 28
+   }
+  },
+  {
+   "unit_id": "U17",
+   "file": "diraya_source_of_truth_unit17.json",
+   "title": "الحُرِّيَّةُ الشَّخْصِيَّةُ وَمَدَى ارْتِبَاطِهَا بِحُقُوقِ الآخَرِينَ",
+   "official_unit_numbers": [
+    21
+   ],
+   "stats": {
+    "official_elements": 9,
+    "nodes": 9,
+    "notes": 6,
+    "texts": 40,
+    "practice": 38,
+    "flashcards": 34,
+    "bac": 12,
+    "comprehension": 3,
+    "drills": 0,
+    "qa_bank": 5,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 4,
+    "distinction_tables": 0,
+    "narrative_blocks": 13,
+    "memorization_blocks": 2,
+    "explanations_filled": 8,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 24
+   }
+  },
+  {
+   "unit_id": "U18",
+   "file": "diraya_source_of_truth_unit18.json",
+   "title": "العَلَاقَاتُ الِاجْتِمَاعِيَّةُ بَيْنَ المُسْلِمِينَ وَغَيْرِهِمْ",
+   "official_unit_numbers": [
+    23
+   ],
+   "stats": {
+    "official_elements": 13,
+    "nodes": 13,
+    "notes": 7,
+    "texts": 40,
+    "practice": 36,
+    "flashcards": 34,
+    "bac": 12,
+    "comprehension": 2,
+    "drills": 0,
+    "qa_bank": 5,
+    "rules": 0,
+    "benefits": 0,
+    "enrichment_notes": 0,
+    "tables": 3,
+    "distinction_tables": 0,
+    "narrative_blocks": 12,
+    "memorization_blocks": 2,
+    "explanations_filled": 7,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 26
+   }
+  },
+  {
+   "unit_id": "U19",
+   "file": "diraya_source_of_truth_unit19.json",
+   "title": "خُطْبَةُ الرَّسُولِ ﷺ فِي حَجَّةِ الوَدَاعِ",
+   "official_unit_numbers": [
+    24
+   ],
+   "stats": {
+    "official_elements": 11,
+    "nodes": 11,
+    "notes": 8,
+    "texts": 40,
+    "practice": 51,
+    "flashcards": 40,
+    "bac": 12,
+    "comprehension": 4,
+    "drills": 0,
+    "qa_bank": 13,
+    "rules": 20,
+    "benefits": 1,
+    "enrichment_notes": 0,
+    "tables": 6,
+    "distinction_tables": 1,
+    "narrative_blocks": 34,
+    "memorization_blocks": 15,
+    "explanations_filled": 9,
+    "explanations_empty": 0,
+    "docx_blocks_recovered": 24
+   }
+  }
+ ]
+}

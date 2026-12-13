@@ -1,0 +1,71 @@
+/* Diraya service worker: cache versioned static assets only, never private pages or API results. */
+const VERSION = 'diraya-v2'
+const STATIC_CACHE = `${VERSION}-static`
+const OFFLINE_HTML =
+  '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دِراية — بلا اتصال</title><body style="font-family:system-ui;padding:24px;text-align:center;color:#122D52"><h1 style="color:#315787">لا يوجد اتصال</h1><p>تحقّق من الإنترنت ثم أعد تحميل الصفحة. لا تُخزَّن بيانات الحساب أو إجاباتك على هذا الجهاز.</p></body></html>'
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting()
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) =>
+        cache.addAll([
+          '/manifest.webmanifest',
+          '/icons/icon-192.png',
+          '/icons/icon-512.png',
+          '/icons/apple-touch-icon.png',
+        ]),
+      ),
+  )
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((key) => !key.startsWith(VERSION)).map((key) => caches.delete(key)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  )
+})
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin) return
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/_serverFn/')) return
+
+  if (request.mode === 'navigate') {
+    // Route HTML may contain authenticated or post-submission content: never persist it.
+    event.respondWith(
+      fetch(request).catch(
+        () =>
+          new Response(OFFLINE_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } }),
+      ),
+    )
+    return
+  }
+
+  const isCacheableStatic =
+    url.pathname.startsWith('/assets/') ||
+    url.pathname.startsWith('/icons/') ||
+    url.pathname === '/manifest.webmanifest'
+  if (!isCacheableStatic) return
+
+  event.respondWith(
+    caches.match(request).then(async (cached) => {
+      if (cached) return cached
+      const response = await fetch(request)
+      if (response.ok) {
+        const copy = response.clone()
+        void caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy))
+      }
+      return response
+    }),
+  )
+})

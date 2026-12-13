@@ -1,15 +1,17 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient } from '@supabase/supabase-js'
 import { getCookies, setCookie } from '@tanstack/react-start/server'
+import { getPublicEnv, getSecretKey } from '#/lib/env'
+import type { Database } from './database.types'
 
+/**
+ * Request-scoped Supabase client carrying the student's cookies (PKCE + SSR).
+ * Never share this instance between requests.
+ */
 export function createSupabaseServerClient() {
-  const url = import.meta.env.VITE_SUPABASE_URL
-  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+  const { url, publishableKey } = getPublicEnv()
 
-  if (!url || !publishableKey) {
-    throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY')
-  }
-
-  return createServerClient(url, publishableKey, {
+  return createServerClient<Database>(url, publishableKey, {
     cookies: {
       getAll() {
         const cookies = getCookies()
@@ -21,5 +23,20 @@ export function createSupabaseServerClient() {
         }
       },
     },
+  })
+}
+
+/**
+ * Privileged client. Only for explicitly authorized server-side operations
+ * (one-time curriculum import, batch voucher generation). Never used to serve
+ * student requests on behalf of a user.
+ */
+export function createSupabaseAdminClient() {
+  const secret = getSecretKey()
+  if (!secret) return null
+  const { url } = getPublicEnv()
+  return createClient<Database>(url, secret, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { 'X-Client-Info': 'diraya-server-admin' } },
   })
 }

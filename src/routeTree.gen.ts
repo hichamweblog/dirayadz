@@ -10,42 +10,260 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppReviewRouteImport } from './routes/_app/review'
+import { Route as AppTodayRouteImport } from './routes/_app/today'
+import { Route as AppUnitsRouteImport } from './routes/_app/units'
+import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAuditRouteImport } from './routes/admin/audit'
+import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
+import { Route as AdminReportsRouteImport } from './routes/admin/reports'
+import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AdminStudentsRouteImport } from './routes/admin/students'
+import { Route as AdminUnitsRouteImport } from './routes/admin/units'
+import { Route as AdminVouchersRouteImport } from './routes/admin/vouchers'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as AppAccountDevicesRouteImport } from './routes/_app/account.devices'
+import { Route as AppAccountSubscriptionRouteImport } from './routes/_app/account.subscription'
+import { Route as AppUnitsUnitIdRouteImport } from './routes/_app/units.$unitId'
+import { Route as AdminUnitsUnitIdRouteImport } from './routes/admin/units.$unitId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppAccountRoute = AppAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReviewRoute = AppReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTodayRoute = AppTodayRouteImport.update({
+  id: '/today',
+  path: '/today',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUnitsRoute = AppUnitsRouteImport.update({
+  id: '/units',
+  path: '/units',
+  getParentRoute: () => AppRoute,
+} as any)
+const AdminIndexRoute = AdminIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrdersRoute = AdminOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminStudentsRoute = AdminStudentsRouteImport.update({
+  id: '/students',
+  path: '/students',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUnitsRoute = AdminUnitsRouteImport.update({
+  id: '/units',
+  path: '/units',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVouchersRoute = AdminVouchersRouteImport.update({
+  id: '/vouchers',
+  path: '/vouchers',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAccountDevicesRoute = AppAccountDevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
+  getParentRoute: () => AppAccountRoute,
+} as any)
+const AppAccountSubscriptionRoute = AppAccountSubscriptionRouteImport.update({
+  id: '/subscription',
+  path: '/subscription',
+  getParentRoute: () => AppAccountRoute,
+} as any)
+const AppUnitsUnitIdRoute = AppUnitsUnitIdRouteImport.update({
+  id: '/$unitId',
+  path: '/$unitId',
+  getParentRoute: () => AppUnitsRoute,
+} as any)
+const AdminUnitsUnitIdRoute = AdminUnitsUnitIdRouteImport.update({
+  id: '/$unitId',
+  path: '/$unitId',
+  getParentRoute: () => AdminUnitsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRouteWithChildren
+  '/account': typeof AppAccountRouteWithChildren
+  '/review': typeof AppReviewRoute
+  '/today': typeof AppTodayRoute
+  '/units': typeof AppUnitsRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/orders': typeof AdminOrdersRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/students': typeof AdminStudentsRoute
+  '/admin/units': typeof AdminUnitsRouteWithChildren
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/admin/': typeof AdminIndexRoute
+  '/account/devices': typeof AppAccountDevicesRoute
+  '/account/subscription': typeof AppAccountSubscriptionRoute
+  '/units/$unitId': typeof AppUnitsUnitIdRoute
+  '/admin/units/$unitId': typeof AdminUnitsUnitIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/account': typeof AppAccountRouteWithChildren
+  '/review': typeof AppReviewRoute
+  '/today': typeof AppTodayRoute
+  '/units': typeof AppUnitsRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/orders': typeof AdminOrdersRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/students': typeof AdminStudentsRoute
+  '/admin/units': typeof AdminUnitsRouteWithChildren
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/admin': typeof AdminIndexRoute
+  '/account/devices': typeof AppAccountDevicesRoute
+  '/account/subscription': typeof AppAccountSubscriptionRoute
+  '/units/$unitId': typeof AppUnitsUnitIdRoute
+  '/admin/units/$unitId': typeof AdminUnitsUnitIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/admin': typeof AdminRouteWithChildren
+  '/_app/account': typeof AppAccountRouteWithChildren
+  '/_app/review': typeof AppReviewRoute
+  '/_app/today': typeof AppTodayRoute
+  '/_app/units': typeof AppUnitsRouteWithChildren
+  '/admin/audit': typeof AdminAuditRoute
+  '/admin/orders': typeof AdminOrdersRoute
+  '/admin/reports': typeof AdminReportsRoute
+  '/admin/settings': typeof AdminSettingsRoute
+  '/admin/students': typeof AdminStudentsRoute
+  '/admin/units': typeof AdminUnitsRouteWithChildren
+  '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/admin/': typeof AdminIndexRoute
+  '/_app/account/devices': typeof AppAccountDevicesRoute
+  '/_app/account/subscription': typeof AppAccountSubscriptionRoute
+  '/_app/units/$unitId': typeof AppUnitsUnitIdRoute
+  '/admin/units/$unitId': typeof AdminUnitsUnitIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth/callback'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/account'
+    | '/review'
+    | '/today'
+    | '/units'
+    | '/admin/audit'
+    | '/admin/orders'
+    | '/admin/reports'
+    | '/admin/settings'
+    | '/admin/students'
+    | '/admin/units'
+    | '/admin/vouchers'
+    | '/auth/callback'
+    | '/admin/'
+    | '/account/devices'
+    | '/account/subscription'
+    | '/units/$unitId'
+    | '/admin/units/$unitId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth/callback'
-  id: '__root__' | '/' | '/auth/callback'
+  to:
+    | '/'
+    | '/account'
+    | '/review'
+    | '/today'
+    | '/units'
+    | '/admin/audit'
+    | '/admin/orders'
+    | '/admin/reports'
+    | '/admin/settings'
+    | '/admin/students'
+    | '/admin/units'
+    | '/admin/vouchers'
+    | '/auth/callback'
+    | '/admin'
+    | '/account/devices'
+    | '/account/subscription'
+    | '/units/$unitId'
+    | '/admin/units/$unitId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/admin'
+    | '/_app/account'
+    | '/_app/review'
+    | '/_app/today'
+    | '/_app/units'
+    | '/admin/audit'
+    | '/admin/orders'
+    | '/admin/reports'
+    | '/admin/settings'
+    | '/admin/students'
+    | '/admin/units'
+    | '/admin/vouchers'
+    | '/auth/callback'
+    | '/admin/'
+    | '/_app/account/devices'
+    | '/_app/account/subscription'
+    | '/_app/units/$unitId'
+    | '/admin/units/$unitId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  AdminRoute: typeof AdminRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
 }
 
@@ -58,6 +276,104 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/account': {
+      id: '/_app/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AppAccountRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/review': {
+      id: '/_app/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof AppReviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/today': {
+      id: '/_app/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof AppTodayRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/units': {
+      id: '/_app/units'
+      path: '/units'
+      fullPath: '/units'
+      preLoaderRoute: typeof AppUnitsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/admin/': {
+      id: '/admin/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/orders': {
+      id: '/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AdminOrdersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/students': {
+      id: '/admin/students'
+      path: '/students'
+      fullPath: '/admin/students'
+      preLoaderRoute: typeof AdminStudentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/units': {
+      id: '/admin/units'
+      path: '/units'
+      fullPath: '/admin/units'
+      preLoaderRoute: typeof AdminUnitsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/vouchers': {
+      id: '/admin/vouchers'
+      path: '/vouchers'
+      fullPath: '/admin/vouchers'
+      preLoaderRoute: typeof AdminVouchersRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -65,11 +381,119 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/account/devices': {
+      id: '/_app/account/devices'
+      path: '/devices'
+      fullPath: '/account/devices'
+      preLoaderRoute: typeof AppAccountDevicesRouteImport
+      parentRoute: typeof AppAccountRoute
+    }
+    '/_app/account/subscription': {
+      id: '/_app/account/subscription'
+      path: '/subscription'
+      fullPath: '/account/subscription'
+      preLoaderRoute: typeof AppAccountSubscriptionRouteImport
+      parentRoute: typeof AppAccountRoute
+    }
+    '/_app/units/$unitId': {
+      id: '/_app/units/$unitId'
+      path: '/$unitId'
+      fullPath: '/units/$unitId'
+      preLoaderRoute: typeof AppUnitsUnitIdRouteImport
+      parentRoute: typeof AppUnitsRoute
+    }
+    '/admin/units/$unitId': {
+      id: '/admin/units/$unitId'
+      path: '/$unitId'
+      fullPath: '/admin/units/$unitId'
+      preLoaderRoute: typeof AdminUnitsUnitIdRouteImport
+      parentRoute: typeof AdminUnitsRoute
+    }
   }
 }
 
+interface AppAccountRouteChildren {
+  AppAccountDevicesRoute: typeof AppAccountDevicesRoute
+  AppAccountSubscriptionRoute: typeof AppAccountSubscriptionRoute
+}
+
+const AppAccountRouteChildren: AppAccountRouteChildren = {
+  AppAccountDevicesRoute: AppAccountDevicesRoute,
+  AppAccountSubscriptionRoute: AppAccountSubscriptionRoute,
+}
+
+const AppAccountRouteWithChildren = AppAccountRoute._addFileChildren(
+  AppAccountRouteChildren,
+)
+
+interface AppUnitsRouteChildren {
+  AppUnitsUnitIdRoute: typeof AppUnitsUnitIdRoute
+}
+
+const AppUnitsRouteChildren: AppUnitsRouteChildren = {
+  AppUnitsUnitIdRoute: AppUnitsUnitIdRoute,
+}
+
+const AppUnitsRouteWithChildren = AppUnitsRoute._addFileChildren(
+  AppUnitsRouteChildren,
+)
+
+interface AppRouteChildren {
+  AppAccountRoute: typeof AppAccountRouteWithChildren
+  AppReviewRoute: typeof AppReviewRoute
+  AppTodayRoute: typeof AppTodayRoute
+  AppUnitsRoute: typeof AppUnitsRouteWithChildren
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppAccountRoute: AppAccountRouteWithChildren,
+  AppReviewRoute: AppReviewRoute,
+  AppTodayRoute: AppTodayRoute,
+  AppUnitsRoute: AppUnitsRouteWithChildren,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+interface AdminUnitsRouteChildren {
+  AdminUnitsUnitIdRoute: typeof AdminUnitsUnitIdRoute
+}
+
+const AdminUnitsRouteChildren: AdminUnitsRouteChildren = {
+  AdminUnitsUnitIdRoute: AdminUnitsUnitIdRoute,
+}
+
+const AdminUnitsRouteWithChildren = AdminUnitsRoute._addFileChildren(
+  AdminUnitsRouteChildren,
+)
+
+interface AdminRouteChildren {
+  AdminAuditRoute: typeof AdminAuditRoute
+  AdminOrdersRoute: typeof AdminOrdersRoute
+  AdminReportsRoute: typeof AdminReportsRoute
+  AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminStudentsRoute: typeof AdminStudentsRoute
+  AdminUnitsRoute: typeof AdminUnitsRouteWithChildren
+  AdminVouchersRoute: typeof AdminVouchersRoute
+  AdminIndexRoute: typeof AdminIndexRoute
+}
+
+const AdminRouteChildren: AdminRouteChildren = {
+  AdminAuditRoute: AdminAuditRoute,
+  AdminOrdersRoute: AdminOrdersRoute,
+  AdminReportsRoute: AdminReportsRoute,
+  AdminSettingsRoute: AdminSettingsRoute,
+  AdminStudentsRoute: AdminStudentsRoute,
+  AdminUnitsRoute: AdminUnitsRouteWithChildren,
+  AdminVouchersRoute: AdminVouchersRoute,
+  AdminIndexRoute: AdminIndexRoute,
+}
+
+const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  AdminRoute: AdminRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
 }
 export const routeTree = rootRouteImport

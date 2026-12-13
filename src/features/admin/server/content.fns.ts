@@ -1,0 +1,904 @@
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { requireAdmin } from './guard'
+
+const unitSchema = z.string().min(2).max(16)
+const idSchema = z.string().min(2).max(64)
+
+const blockValues = z.object({
+  kind: z.enum(['narrative', 'memorization', 'introduction', 'methodology']).default('narrative'),
+  sectionId: z.string().max(64).nullable().default(null),
+  body: z.string().trim().min(3).max(20000),
+  position: z.number().int().min(0).max(100000).default(0),
+  status: z.enum(['draft', 'published', 'archived']).default('published'),
+})
+
+const memorizationValues = z.object({
+  body: z.string().trim().min(3).max(20000),
+  sectionId: z.string().max(64).nullable().default(null),
+  position: z.number().int().min(0).max(100000).default(0),
+  status: z.enum(['draft', 'published', 'archived']).default('published'),
+})
+
+const flashcardValues = z.object({
+  front: z.string().trim().min(3).max(2000),
+  back: z.string().trim().min(1).max(4000),
+  cardType: z.string().trim().max(40).nullable().default(null),
+  position: z.number().int().min(0).max(100000).default(0),
+  status: z.enum(['draft', 'published', 'archived']).default('published'),
+})
+
+const choiceSchema = z.object({
+  id: z.string().trim().min(1).max(4),
+  body: z.string().trim().min(1).max(1000),
+})
+
+const practiceValues = z
+  .object({
+    kind: z.enum(['practice', 'comprehension', 'drill']).default('practice'),
+    prompt: z.string().trim().min(3).max(4000),
+    skill: z.string().trim().max(60).nullable().default(null),
+    difficulty: z.number().int().min(1).max(5).default(2),
+    position: z.number().int().min(0).max(100000).default(0),
+    status: z.enum(['draft', 'published', 'archived']).default('published'),
+    selectionMode: z.enum(['single', 'multiple', 'open']).default('single'),
+    choices: z.array(choiceSchema).max(6).default([]),
+    correctChoiceIds: z.array(z.string().trim().min(1).max(4)).max(6).default([]),
+    modelAnswer: z.string().trim().max(8000).default(''),
+    selfCheckCriteria: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
+    explanation: z.string().trim().max(4000).default(''),
+    primaryNodeId: z.string().trim().max(64).nullable().default(null),
+    secondaryNodeIds: z.array(z.string().trim().max(64)).max(40).default([]),
+    textId: z.string().trim().max(64).nullable().default(null),
+    countsForMastery: z.boolean().default(true),
+    source: z.string().trim().max(240).nullable().default(null),
+  })
+  .superRefine((values, context) => {
+    if (new Set(values.choices.map((choice) => choice.id)).size !== values.choices.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['choices'],
+        message: 'معرّفات الخيارات يجب أن تكون فريدة',
+      })
+    }
+    if (new Set(values.correctChoiceIds).size !== values.correctChoiceIds.length) {
+      context.addIssue({
+        code: 'custom',
+        path: ['correctChoiceIds'],
+        message: 'لا تكرر الإجابة الصحيحة',
+      })
+    }
+    if (values.status !== 'published') return
+    if (values.selectionMode === 'open') {
+      if (!values.modelAnswer.trim()) {
+        context.addIssue({
+          code: 'custom',
+          path: ['modelAnswer'],
+          message: 'النموذج مطلوب قبل النشر',
+        })
+      }
+      return
+    }
+    if (values.choices.length < 2) {
+      context.addIssue({ code: 'custom', path: ['choices'], message: 'أضف خيارين على الأقل' })
+    }
+    if (values.correctChoiceIds.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        path: ['correctChoiceIds'],
+        message: 'حدّد الإجابة الصحيحة',
+      })
+    }
+    if (values.selectionMode === 'single' && values.correctChoiceIds.length !== 1) {
+      context.addIssue({
+        code: 'custom',
+        path: ['correctChoiceIds'],
+        message: 'اختر إجابة صحيحة واحدة فقط',
+      })
+    }
+    if (values.correctChoiceIds.some((id) => !values.choices.some((choice) => choice.id === id))) {
+      context.addIssue({
+        code: 'custom',
+        path: ['correctChoiceIds'],
+        message: 'كل الإجابات المحددة يجب أن تطابق خياراً موجوداً',
+      })
+    }
+  })
+
+const subQuestionSchema = z.object({
+  label: z.string().trim().max(4).nullable().default(null),
+  prompt: z.string().trim().min(3).max(4000),
+  commandVerb: z.string().trim().max(40).nullable().default(null),
+  modelAnswer: z.string().trim().min(1).max(8000),
+  criteria: z.array(z.string().trim().min(1).max(300)).max(10).default([]),
+  position: z.number().int().min(0).max(100).default(0),
+})
+
+const examValues = z.object({
+  kind: z.enum(['bac', 'suggested', 'extraction']).default('bac'),
+  year: z.number().int().min(1990).max(2100).nullable().default(null),
+  topic: z.string().trim().max(120).nullable().default(null),
+  passage: z.string().trim().max(8000).nullable().default(null),
+  prompt: z.string().trim().min(3).max(8000),
+  methodologyTip: z.string().trim().max(2000).nullable().default(null),
+  position: z.number().int().min(0).max(100000).default(0),
+  status: z.enum(['draft', 'published', 'archived']).default('published'),
+  subQuestions: z.array(subQuestionSchema).min(1).max(8),
+})
+
+const textValues = z.object({
+  kind: z.enum(['quran', 'hadith', 'athar', 'figh_text', 'historical_document']),
+  body: z.string().trim().min(3).max(10000),
+  reference: z.string().trim().max(160).nullable().default(null),
+  surah: z.string().trim().max(80).nullable().default(null),
+  ayah: z.string().trim().max(20).nullable().default(null),
+  sourceKind: z.string().trim().max(60).default(''),
+  position: z.number().int().min(0).max(100000).default(0),
+})
+
+const stringMatrix = z.array(z.array(z.string().max(3000))).max(60)
+
+const tableValues = z.object({
+  title: z.string().trim().min(3).max(200),
+  header: z.array(z.string().max(500)).min(1).max(8),
+  rows: stringMatrix,
+  isComparison: z.boolean().default(false),
+  position: z.number().int().min(0).max(100000).default(0),
+  status: z.enum(['draft', 'published', 'archived']).default('published'),
+})
+
+const distinctionValues = z.object({
+  title: z.string().trim().min(3).max(200),
+  columns: z.array(z.string().max(500)).min(1).max(8),
+  rows: stringMatrix,
+  goldenRule: z.string().trim().max(2000).nullable().default(null),
+  position: z.number().int().min(0).max(100000).default(0),
+  status: z.enum(['draft', 'published', 'archived']).default('published'),
+})
+
+const enrichmentValues = z.object({
+  title: z.string().trim().min(2).max(300),
+  body: z.string().trim().min(3).max(8000),
+  position: z.number().int().min(0).max(100000).default(0),
+})
+
+export const CONTENT_ENTITIES = [
+  'lesson_block',
+  'memorization',
+  'flashcard',
+  'practice',
+  'exam_question',
+  'religious_text',
+  'content_table',
+  'distinction_table',
+  'rule',
+  'benefit',
+] as const
+
+const entitySchema = z.enum(CONTENT_ENTITIES)
+
+/**
+ * Dynamic table names cannot be typed statically. The allow-list in TABLE_MAP plus the admin
+ * guard confine every write to known content tables.
+ */
+type DynamicWriter = {
+  upsert: (values: Record<string, unknown>) => PromiseLike<{ error: { message: string } | null }>
+  update: (values: Record<string, unknown>) => {
+    eq: (column: string, value: string) => PromiseLike<{ error: { message: string } | null }>
+  }
+}
+
+function writer(supabase: Awaited<ReturnType<typeof requireAdmin>>['supabase'], table: string) {
+  return supabase.from(table) as unknown as DynamicWriter
+}
+
+const TABLE_MAP: Record<(typeof CONTENT_ENTITIES)[number], string> = {
+  lesson_block: 'lesson_blocks',
+  memorization: 'memorization_summaries',
+  flashcard: 'flashcards',
+  practice: 'practice_items',
+  exam_question: 'exam_questions',
+  religious_text: 'religious_texts',
+  content_table: 'content_tables',
+  distinction_table: 'distinction_tables',
+  rule: 'unit_rules',
+  benefit: 'unit_benefits',
+}
+
+async function saveRevision(
+  supabase: Awaited<ReturnType<typeof requireAdmin>>['supabase'],
+  actorId: string,
+  table: string,
+  entityId: string,
+  action: 'create' | 'update' | 'delete' | 'restore',
+  snapshot: unknown,
+  unitId: string,
+) {
+  const { error } = await supabase.from('content_revisions').insert({
+    unit_id: unitId,
+    entity_table: table,
+    entity_id: entityId,
+    action,
+    snapshot: snapshot as never,
+    created_by: actorId,
+  })
+  if (error) throw toAppError(error)
+
+  const audit = await supabase.from('admin_audit_logs').insert({
+    actor_id: actorId,
+    action: `content.${action}`,
+    entity_table: table,
+    entity_id: entityId,
+    metadata: { revision_action: action },
+  })
+  if (audit.error) throw toAppError(audit.error)
+}
+
+function parseValues(entity: (typeof CONTENT_ENTITIES)[number], raw: unknown) {
+  switch (entity) {
+    case 'lesson_block':
+      return blockValues.parse(raw)
+    case 'memorization':
+      return memorizationValues.parse(raw)
+    case 'flashcard':
+      return flashcardValues.parse(raw)
+    case 'practice':
+      return practiceValues.parse(raw)
+    case 'exam_question':
+      return examValues.parse(raw)
+    case 'religious_text':
+      return textValues.parse(raw)
+    case 'content_table':
+      return tableValues.parse(raw)
+    case 'distinction_table':
+      return distinctionValues.parse(raw)
+    case 'rule':
+    case 'benefit':
+      return enrichmentValues.parse(raw)
+  }
+}
+
+const saveSchema = z.object({
+  entity: entitySchema,
+  unitId: unitSchema,
+  id: idSchema.nullable(),
+  values: z.unknown(),
+})
+
+export const saveContentFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => saveSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin({ mfa: true })
+      const table = TABLE_MAP[data.entity]
+
+      if (data.entity === 'practice') {
+        const values = practiceValues.parse(data.values)
+        const practiceId = data.id ?? `${data.unitId}-P-${Date.now().toString(36)}`
+        const { error } = await admin.supabase.from('practice_items').upsert({
+          id: practiceId,
+          unit_id: data.unitId,
+          kind: values.kind,
+          prompt: values.prompt,
+          skill: values.skill,
+          difficulty: values.difficulty,
+          selection_mode: values.selectionMode,
+          primary_node_id: values.primaryNodeId,
+          secondary_node_ids: values.secondaryNodeIds,
+          text_id: values.textId,
+          counts_for_mastery: values.countsForMastery,
+          source: values.source,
+          position: values.position,
+          status: values.status,
+          is_deleted: false,
+        })
+        if (error) throw toAppError(error)
+
+        const { error: deleteChoicesError } = await admin.supabase
+          .from('practice_choices')
+          .delete()
+          .eq('practice_id', practiceId)
+        if (deleteChoicesError) throw toAppError(deleteChoicesError)
+
+        const choiceRows = values.selectionMode === 'open' ? [] : values.choices
+        if (choiceRows.length > 0) {
+          const { error: choicesError } = await admin.supabase.from('practice_choices').insert(
+            choiceRows.map((choice, index) => ({
+              practice_id: practiceId,
+              choice_id: choice.id,
+              body: choice.body,
+              position: index,
+            })),
+          )
+          if (choicesError) throw toAppError(choicesError)
+        }
+
+        const hasAnswerKey =
+          values.selectionMode === 'open'
+            ? Boolean(values.modelAnswer.trim())
+            : values.correctChoiceIds.length > 0 &&
+              values.correctChoiceIds.every((id) => choiceRows.some((choice) => choice.id === id))
+
+        if (hasAnswerKey) {
+          const { error: keyError } = await admin.supabase.from('practice_answer_keys').upsert({
+            practice_id: practiceId,
+            correct_choice_ids: values.selectionMode === 'open' ? [] : values.correctChoiceIds,
+            model_answer: values.modelAnswer.trim() || null,
+            self_check_criteria: values.selfCheckCriteria,
+            explanation: values.explanation,
+          })
+          if (keyError) throw toAppError(keyError)
+        } else {
+          const { error: keyError } = await admin.supabase
+            .from('practice_answer_keys')
+            .delete()
+            .eq('practice_id', practiceId)
+          if (keyError) throw toAppError(keyError)
+        }
+
+        await saveRevision(
+          admin.supabase,
+          admin.userId,
+          table,
+          practiceId,
+          data.id ? 'update' : 'create',
+          {
+            ...values,
+            id: practiceId,
+          },
+          data.unitId,
+        )
+        return actionSuccess({ id: practiceId })
+      }
+
+      if (data.entity === 'exam_question') {
+        const values = examValues.parse(data.values)
+        const questionId = data.id ?? `${data.unitId}-X-${Date.now().toString(36)}`
+
+        const { error } = await admin.supabase.from('exam_questions').upsert({
+          id: questionId,
+          unit_id: data.unitId,
+          kind: values.kind,
+          year: values.year,
+          topic: values.topic,
+          passage: values.passage,
+          prompt: values.prompt,
+          methodology_tip: values.methodologyTip,
+          position: values.position,
+          status: values.status,
+          is_deleted: false,
+        })
+        if (error) throw toAppError(error)
+
+        const { data: existingSubs, error: existingError } = await admin.supabase
+          .from('exam_sub_questions')
+          .select('id')
+          .eq('question_id', questionId)
+          .order('position', { ascending: true })
+        if (existingError) throw toAppError(existingError)
+
+        for (const [index, sub] of values.subQuestions.entries()) {
+          const subId =
+            existingSubs?.[index]?.id ?? `${questionId}-S${String(index + 1).padStart(2, '0')}`
+          const { error: subError } = await admin.supabase.from('exam_sub_questions').upsert({
+            id: subId,
+            question_id: questionId,
+            label: sub.label,
+            prompt: sub.prompt,
+            command_verb: sub.commandVerb,
+            position: index,
+            is_deleted: false,
+          })
+          if (subError) throw toAppError(subError)
+
+          const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
+            sub_question_id: subId,
+            model_answer: sub.modelAnswer,
+            self_check_criteria: sub.criteria,
+          })
+          if (answerError) throw toAppError(answerError)
+        }
+
+        const keep = values.subQuestions.length
+        for (const stale of (existingSubs ?? []).slice(keep)) {
+          await admin.supabase
+            .from('exam_sub_questions')
+            .update({ is_deleted: true })
+            .eq('id', stale.id)
+        }
+
+        await saveRevision(
+          admin.supabase,
+          admin.userId,
+          table,
+          questionId,
+          data.id ? 'update' : 'create',
+          {
+            ...values,
+            id: questionId,
+          },
+          data.unitId,
+        )
+        return actionSuccess({ id: questionId })
+      }
+
+      const values = parseValues(data.entity, data.values) as Record<string, unknown>
+      const id = data.id ?? `${data.unitId}-${data.entity}-${Date.now().toString(36)}`
+
+      const row: Record<string, unknown> = { id, unit_id: data.unitId, is_deleted: false }
+      if (data.entity === 'lesson_block') {
+        Object.assign(row, {
+          kind: values.kind,
+          section_id: values.sectionId,
+          body: values.body,
+          position: values.position,
+          status: values.status,
+        })
+      } else if (data.entity === 'memorization') {
+        Object.assign(row, {
+          body: values.body,
+          section_id: values.sectionId,
+          position: values.position,
+          status: values.status,
+        })
+      } else if (data.entity === 'flashcard') {
+        Object.assign(row, {
+          front: values.front,
+          back: values.back,
+          card_type: values.cardType,
+          position: values.position,
+          status: values.status,
+        })
+      } else if (data.entity === 'religious_text') {
+        Object.assign(row, {
+          kind: values.kind,
+          body: values.body,
+          reference: values.reference,
+          surah: values.surah,
+          ayah: values.ayah,
+          source_kind: values.sourceKind || values.kind,
+          position: values.position,
+        })
+      } else if (data.entity === 'content_table') {
+        Object.assign(row, {
+          title: values.title,
+          header: values.header,
+          rows: values.rows,
+          is_comparison_matrix: values.isComparison,
+          position: values.position,
+          status: values.status,
+        })
+      } else if (data.entity === 'distinction_table') {
+        const rows = (values.rows as string[][]).map((cells) => {
+          const record: Record<string, string> = {}
+          cells.forEach((cell, index) => {
+            record[`col_${index + 1}`] = cell
+          })
+          return record
+        })
+        Object.assign(row, {
+          title: values.title,
+          columns: values.columns,
+          rows,
+          golden_rule: values.goldenRule,
+          position: values.position,
+          status: values.status,
+        })
+      } else {
+        Object.assign(row, {
+          title: values.title,
+          body: values.body,
+          position: values.position,
+        })
+      }
+
+      const { error } = await writer(admin.supabase, table).upsert(row)
+      if (error) throw toAppError(error)
+
+      await saveRevision(
+        admin.supabase,
+        admin.userId,
+        table,
+        id,
+        data.id ? 'update' : 'create',
+        row,
+        data.unitId,
+      )
+      return actionSuccess({ id })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+const deleteSchema = z.object({ entity: entitySchema, id: idSchema })
+
+export const deleteContentFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => deleteSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin({ mfa: true })
+      const table = TABLE_MAP[data.entity]
+
+      const { data: existing, error: readError } = await admin.supabase
+        .from(table)
+        .select('*')
+        .eq('id', data.id)
+        .maybeSingle()
+      if (readError) throw toAppError(readError)
+      if (!existing) throw new AppError('VALIDATION_FAILED', 'العنصر غير موجود')
+
+      const existingRow = existing as unknown as Record<string, unknown>
+      if (typeof existingRow.unit_id !== 'string') {
+        throw new AppError('VALIDATION_FAILED', 'تعذر تحديد الوحدة المرتبطة بهذا المحتوى')
+      }
+
+      const { error } = await writer(admin.supabase, table)
+        .update({ is_deleted: true })
+        .eq('id', data.id)
+      if (error) throw toAppError(error)
+      await saveRevision(
+        admin.supabase,
+        admin.userId,
+        table,
+        data.id,
+        'delete',
+        existing,
+        existingRow.unit_id,
+      )
+      return actionSuccess({ ok: true })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+const restoreSchema = z.object({ revisionId: z.string().uuid() })
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+export const restoreRevisionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => restoreSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin({ mfa: true })
+      const { data: revision, error } = await admin.supabase
+        .from('content_revisions')
+        .select('unit_id, entity_table, entity_id, snapshot')
+        .eq('id', data.revisionId)
+        .maybeSingle()
+      if (error) throw toAppError(error)
+      if (!revision) throw new AppError('VALIDATION_FAILED', 'النسخة غير موجودة')
+      if (!(Object.values(TABLE_MAP) as string[]).includes(revision.entity_table)) {
+        throw new AppError('VALIDATION_FAILED', 'نوع المحتوى غير صالح للاستعادة')
+      }
+
+      const table = revision.entity_table
+      const snapshot = asRecord(revision.snapshot)
+      if (!snapshot || snapshot.id !== revision.entity_id) {
+        throw new AppError('VALIDATION_FAILED', 'بيانات النسخة غير صالحة')
+      }
+      if (typeof snapshot.unit_id === 'string' && snapshot.unit_id !== revision.unit_id) {
+        throw new AppError('VALIDATION_FAILED', 'الوحدة المرتبطة بالنسخة غير متطابقة')
+      }
+
+      if (table === 'practice_items' && 'selectionMode' in snapshot) {
+        const values = practiceValues.parse(snapshot)
+        const practiceRow = {
+          id: revision.entity_id,
+          unit_id: revision.unit_id,
+          kind: values.kind,
+          prompt: values.prompt,
+          skill: values.skill,
+          difficulty: values.difficulty,
+          selection_mode: values.selectionMode,
+          primary_node_id: values.primaryNodeId,
+          secondary_node_ids: values.secondaryNodeIds,
+          text_id: values.textId,
+          counts_for_mastery: values.countsForMastery,
+          source: values.source,
+          position: values.position,
+          status: values.status,
+          is_deleted: false,
+        }
+        const { error: itemError } = await admin.supabase.from('practice_items').upsert(practiceRow)
+        if (itemError) throw toAppError(itemError)
+
+        const { error: deleteChoicesError } = await admin.supabase
+          .from('practice_choices')
+          .delete()
+          .eq('practice_id', revision.entity_id)
+        if (deleteChoicesError) throw toAppError(deleteChoicesError)
+
+        const choiceRows =
+          values.selectionMode === 'open'
+            ? []
+            : values.choices.map((choice, position) => ({
+                practice_id: revision.entity_id,
+                choice_id: choice.id,
+                body: choice.body,
+                position,
+              }))
+        if (choiceRows.length) {
+          const { error: choicesError } = await admin.supabase
+            .from('practice_choices')
+            .insert(choiceRows)
+          if (choicesError) throw toAppError(choicesError)
+        }
+
+        const hasAnswerKey =
+          values.selectionMode === 'open'
+            ? Boolean(values.modelAnswer.trim())
+            : values.correctChoiceIds.length > 0 &&
+              values.correctChoiceIds.every((id) =>
+                values.choices.some((choice) => choice.id === id),
+              )
+        if (hasAnswerKey) {
+          const { error: keyError } = await admin.supabase.from('practice_answer_keys').upsert({
+            practice_id: revision.entity_id,
+            correct_choice_ids: values.selectionMode === 'open' ? [] : values.correctChoiceIds,
+            model_answer: values.modelAnswer.trim() || null,
+            self_check_criteria: values.selfCheckCriteria,
+            explanation: values.explanation,
+          })
+          if (keyError) throw toAppError(keyError)
+        } else {
+          const { error: keyError } = await admin.supabase
+            .from('practice_answer_keys')
+            .delete()
+            .eq('practice_id', revision.entity_id)
+          if (keyError) throw toAppError(keyError)
+        }
+      } else if (table === 'exam_questions' && Array.isArray(snapshot.subQuestions)) {
+        const values = examValues.parse(snapshot)
+        const questionId = revision.entity_id
+        const questionRow = {
+          id: questionId,
+          unit_id: revision.unit_id,
+          kind: values.kind,
+          year: values.year,
+          topic: values.topic,
+          passage: values.passage,
+          prompt: values.prompt,
+          methodology_tip: values.methodologyTip,
+          position: values.position,
+          status: values.status,
+          is_deleted: false,
+        }
+        const { error: questionError } = await admin.supabase
+          .from('exam_questions')
+          .upsert(questionRow)
+        if (questionError) throw toAppError(questionError)
+
+        const { data: existingSubs, error: subsError } = await admin.supabase
+          .from('exam_sub_questions')
+          .select('id')
+          .eq('question_id', questionId)
+          .order('position', { ascending: true })
+        if (subsError) throw toAppError(subsError)
+
+        for (const [index, sub] of values.subQuestions.entries()) {
+          const subId =
+            existingSubs?.[index]?.id ?? `${questionId}-S${String(index + 1).padStart(2, '0')}`
+          const { error: subError } = await admin.supabase.from('exam_sub_questions').upsert({
+            id: subId,
+            question_id: questionId,
+            label: sub.label,
+            prompt: sub.prompt,
+            command_verb: sub.commandVerb,
+            position: index,
+            is_deleted: false,
+          })
+          if (subError) throw toAppError(subError)
+
+          const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
+            sub_question_id: subId,
+            model_answer: sub.modelAnswer,
+            self_check_criteria: sub.criteria,
+          })
+          if (answerError) throw toAppError(answerError)
+        }
+
+        const staleIds = (existingSubs ?? []).slice(values.subQuestions.length).map((sub) => sub.id)
+        if (staleIds.length) {
+          const { error: staleError } = await admin.supabase
+            .from('exam_sub_questions')
+            .update({ is_deleted: true })
+            .in('id', staleIds)
+          if (staleError) throw toAppError(staleError)
+        }
+      } else {
+        const { error: restoreError } = await writer(admin.supabase, table).upsert({
+          ...snapshot,
+          is_deleted: false,
+        })
+        if (restoreError) throw toAppError(restoreError)
+      }
+
+      await saveRevision(
+        admin.supabase,
+        admin.userId,
+        table,
+        revision.entity_id,
+        'restore',
+        snapshot,
+        revision.unit_id,
+      )
+      return actionSuccess({ ok: true })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => z.object({ unitId: unitSchema }).parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin()
+      const supabase = admin.supabase
+
+      const [
+        unit,
+        sections,
+        blocks,
+        memorization,
+        flashcards,
+        practice,
+        questions,
+        texts,
+        tables,
+        distinctions,
+        rules,
+        benefits,
+      ] = await Promise.all([
+        supabase.from('units').select('*').eq('id', data.unitId).maybeSingle(),
+        supabase.from('unit_sections').select('*').eq('unit_id', data.unitId).order('position'),
+        supabase
+          .from('lesson_blocks')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('memorization_summaries')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('flashcards')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('practice_items')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('exam_questions')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('religious_texts')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('content_tables')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('distinction_tables')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('unit_rules')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+        supabase
+          .from('unit_benefits')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
+      ])
+
+      for (const result of [
+        unit,
+        sections,
+        blocks,
+        memorization,
+        flashcards,
+        practice,
+        questions,
+        texts,
+        tables,
+        distinctions,
+        rules,
+        benefits,
+      ]) {
+        if (result.error) throw toAppError(result.error)
+      }
+
+      const practiceIds = (practice.data ?? []).map((item) => item.id)
+      const questionIds = (questions.data ?? []).map((question) => question.id)
+
+      const [choices, keys, subs] = await Promise.all([
+        practiceIds.length
+          ? supabase
+              .from('practice_choices')
+              .select('*')
+              .in('practice_id', practiceIds)
+              .order('position')
+          : Promise.resolve({ data: [], error: null }),
+        practiceIds.length
+          ? supabase.from('practice_answer_keys').select('*').in('practice_id', practiceIds)
+          : Promise.resolve({ data: [], error: null }),
+        questionIds.length
+          ? supabase
+              .from('exam_sub_questions')
+              .select('*')
+              .in('question_id', questionIds)
+              .eq('is_deleted', false)
+              .order('position')
+          : Promise.resolve({ data: [], error: null }),
+      ])
+
+      for (const result of [choices, keys, subs]) {
+        if (result.error) throw toAppError(result.error)
+      }
+
+      const subIds = (subs.data ?? []).map((sub) => sub.id)
+      const answers = subIds.length
+        ? await supabase.from('exam_model_answers').select('*').in('sub_question_id', subIds)
+        : { data: [], error: null }
+
+      if (answers.error) throw toAppError(answers.error)
+
+      const revisions = await supabase
+        .from('content_revisions')
+        .select('id, unit_id, entity_table, entity_id, action, created_at')
+        .eq('unit_id', data.unitId)
+        .in('entity_table', Object.values(TABLE_MAP))
+        .order('created_at', { ascending: false })
+        .limit(100)
+      if (revisions.error) throw toAppError(revisions.error)
+
+      return actionSuccess({
+        unit: unit.data,
+        sections: sections.data ?? [],
+        blocks: blocks.data ?? [],
+        memorization: memorization.data ?? [],
+        flashcards: flashcards.data ?? [],
+        practice: practice.data ?? [],
+        choices: choices.data ?? [],
+        answerKeys: keys.data ?? [],
+        examQuestions: questions.data ?? [],
+        examSubQuestions: subs.data ?? [],
+        modelAnswers: answers.data ?? [],
+        texts: texts.data ?? [],
+        tables: tables.data ?? [],
+        distinctionTables: distinctions.data ?? [],
+        rules: rules.data ?? [],
+        benefits: benefits.data ?? [],
+        revisions: revisions.data ?? [],
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })

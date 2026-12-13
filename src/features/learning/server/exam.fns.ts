@@ -1,0 +1,188 @@
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { requireUser } from '#/features/auth/server/session'
+import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { assertAccessible, loadUnitAccess } from './access'
+
+const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
+const attemptSchema = z.object({
+  subQuestionId: z.string().min(2).max(64),
+  studentAnswer: z.string().max(4000).optional().default(''),
+  idempotencyKey: z.string().uuid(),
+})
+
+const selfAssessmentSchema = z.enum(['precise', 'incomplete', 'needs_review'])
+
+export type ExamSubQuestionView = {
+  id: string
+  label: string | null
+  prompt: string
+  commandVerb: string | null
+}
+export type ExamQuestionView = {
+  id: string
+  kind: 'bac' | 'suggested' | 'extraction'
+  year: number | null
+  topic: string | null
+  passage: string | null
+  prompt: string
+  methodologyTip: string | null
+  subQuestions: ExamSubQuestionView[]
+}
+export type ExamAttemptView = {
+  attemptId: string
+  subQuestionId: string
+  revealed: boolean
+  selfAssessment: 'precise' | 'incomplete' | 'needs_review' | null
+  studentAnswer: string | null
+}
+
+export const getUnitExamFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => unitInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const access = await loadUnitAccess(context.supabase, context.userId, data.unitId)
+      if (!access.accessible || !access.season) {
+        return actionSuccess({
+          accessible: false as const,
+          reason: access.reason,
+          unitTitle: access.unit.title_ar,
+          unitId: access.unit.id,
+        })
+      }
+      assertAccessible(access)
+
+      const [questions, attempts] = await Promise.all([
+        context.supabase
+          .from('exam_questions')
+          .select('id, kind, year, topic, passage, prompt, methodology_tip, position')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .eq('status', 'published')
+          .order('position', { ascending: true }),
+        context.supabase
+          .from('exam_attempts')
+          .select(
+            'id, sub_question_id, model_answer_revealed_at, self_assessment, student_answer, attempted_at',
+          )
+          .eq('season_id', access.season.id)
+          .eq('unit_id', data.unitId)
+          .order('attempted_at', { ascending: false }),
+      ])
+
+      for (const result of [questions, attempts]) {
+        if (result.error) throw toAppError(result.error)
+      }
+
+      const questionIds = (questions.data ?? []).map((question) => question.id)
+      const subQuestions = questionIds.length
+        ? await context.supabase
+            .from('exam_sub_questions')
+            .select('id, question_id, label, prompt, command_verb, position')
+            .in('question_id', questionIds)
+            .eq('is_deleted', false)
+            .order('position', { ascending: true })
+        : { data: [], error: null }
+
+      if (subQuestions.error) throw toAppError(subQuestions.error)
+
+      return actionSuccess({
+        accessible: true as const,
+        unitId: access.unit.id,
+        unitTitle: access.unit.title_ar,
+        questions: (questions.data ?? []).map<ExamQuestionView>((question) => ({
+          id: question.id,
+          kind: question.kind,
+          year: question.year,
+          topic: question.topic,
+          passage: question.passage,
+          prompt: question.prompt,
+          methodologyTip: question.methodology_tip,
+          subQuestions: (subQuestions.data ?? [])
+            .filter((sub) => sub.question_id === question.id)
+            .map<ExamSubQuestionView>((sub) => ({
+              id: sub.id,
+              label: sub.label,
+              prompt: sub.prompt,
+              commandVerb: sub.command_verb,
+            })),
+        })),
+        attempts: (attempts.data ?? []).map<ExamAttemptView>((attempt) => ({
+          attemptId: attempt.id,
+          subQuestionId: attempt.sub_question_id,
+          revealed: Boolean(attempt.model_answer_revealed_at),
+          selfAssessment: attempt.self_assessment,
+          studentAnswer: attempt.student_answer,
+        })),
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export const recordExamAttemptFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => attemptSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const { data: result, error } = await context.supabase.rpc('record_exam_attempt', {
+        p_sub_question_id: data.subQuestionId,
+        p_student_answer: data.studentAnswer,
+        p_idempotency_key: data.idempotencyKey,
+      })
+      if (error) throw toAppError(error)
+
+      const payload = result as Record<string, unknown> | null
+      const attemptId =
+        payload && typeof payload.attempt_id === 'string' ? payload.attempt_id : null
+      if (!attemptId) throw toAppError('UNKNOWN')
+      return actionSuccess({ attemptId })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export const revealExamAnswerFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => z.object({ attemptId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const { data: result, error } = await context.supabase.rpc('reveal_exam_model_answer', {
+        p_attempt_id: data.attemptId,
+      })
+      if (error) throw toAppError(error)
+
+      const payload = result as Record<string, unknown> | null
+      const rawCriteria = payload?.self_check_criteria
+      const criteria = Array.isArray(rawCriteria)
+        ? rawCriteria.filter((entry): entry is string => typeof entry === 'string')
+        : []
+
+      return actionSuccess({
+        modelAnswer: typeof payload?.model_answer === 'string' ? payload.model_answer : '',
+        criteria,
+        studentAnswer: typeof payload?.student_answer === 'string' ? payload.student_answer : '',
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export const assessExamAttemptFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) =>
+    z.object({ attemptId: z.string().uuid(), assessment: selfAssessmentSchema }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const { error } = await context.supabase.rpc('assess_exam_attempt', {
+        p_attempt_id: data.attemptId,
+        p_assessment: data.assessment,
+      })
+      if (error) throw toAppError(error)
+      return actionSuccess({ ok: true })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })

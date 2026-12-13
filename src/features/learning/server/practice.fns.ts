@@ -1,0 +1,207 @@
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { practiceAccuracy } from '#/features/access/logic/entitlement'
+import { requireUser } from '#/features/auth/server/session'
+import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { assertAccessible, loadUnitAccess } from './access'
+
+const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
+const submitSchema = z.object({
+  practiceId: z.string().min(2).max(32),
+  choiceIds: z.array(z.string().min(1).max(8)).max(6).default([]),
+  studentAnswer: z.string().max(4000).default(''),
+  idempotencyKey: z.string().uuid(),
+})
+const assessmentSchema = z.object({
+  attemptId: z.string().uuid(),
+  assessment: z.enum(['precise', 'incomplete', 'needs_review']),
+})
+
+export type PracticeSelectionMode = 'single' | 'multiple' | 'open'
+
+export type PracticeItemView = {
+  id: string
+  kind: 'practice' | 'comprehension' | 'drill'
+  skill: string | null
+  prompt: string
+  difficulty: number
+  selectionMode: PracticeSelectionMode
+  choices: { id: string; body: string }[]
+}
+
+export const getUnitPracticeFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => unitInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const access = await loadUnitAccess(context.supabase, context.userId, data.unitId)
+      if (!access.accessible || !access.season) {
+        return actionSuccess({
+          accessible: false as const,
+          reason: access.reason,
+          unitTitle: access.unit.title_ar,
+          unitId: access.unit.id,
+        })
+      }
+      assertAccessible(access)
+
+      const [items, choices, attempts] = await Promise.all([
+        context.supabase
+          .from('practice_items')
+          .select('id, kind, skill, prompt, difficulty, selection_mode, position')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .eq('status', 'published')
+          .order('position', { ascending: true }),
+        context.supabase
+          .from('practice_choices')
+          .select('practice_id, choice_id, body, position')
+          .order('position', { ascending: true }),
+        context.supabase
+          .from('practice_attempts')
+          .select('practice_item_id, is_correct')
+          .eq('season_id', access.season.id)
+          .eq('unit_id', data.unitId)
+          .not('is_correct', 'is', null),
+      ])
+
+      for (const result of [items, choices, attempts]) {
+        if (result.error) throw toAppError(result.error)
+      }
+
+      const choicesByItem = new Map<string, { id: string; body: string }[]>()
+      for (const choice of choices.data ?? []) {
+        const list = choicesByItem.get(choice.practice_id) ?? []
+        list.push({ id: choice.choice_id, body: choice.body })
+        choicesByItem.set(choice.practice_id, list)
+      }
+
+      const attempted = (attempts.data ?? []).length
+      const correct = (attempts.data ?? []).filter((row) => row.is_correct === true).length
+
+      return actionSuccess({
+        accessible: true as const,
+        unitId: access.unit.id,
+        unitTitle: access.unit.title_ar,
+        items: (items.data ?? []).map<PracticeItemView>((item) => ({
+          id: item.id,
+          kind: item.kind,
+          skill: item.skill,
+          prompt: item.prompt,
+          difficulty: item.difficulty,
+          selectionMode:
+            item.selection_mode === 'multiple' || item.selection_mode === 'open'
+              ? item.selection_mode
+              : 'single',
+          choices: choicesByItem.get(item.id) ?? [],
+        })),
+        stats: { attempts: attempted, correct, accuracy: practiceAccuracy(correct, attempted) },
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export type PracticeAssessment = 'precise' | 'incomplete' | 'needs_review'
+
+export type SubmitPracticeResult = {
+  attemptId: string
+  isCorrect: boolean | null
+  correctChoiceIds: string[]
+  explanation: string
+  modelAnswer: string | null
+  selfCheckCriteria: string[]
+  selectedChoiceIds: string[]
+  studentAnswer: string | null
+  selfAssessment: PracticeAssessment | null
+  alreadySubmitted: boolean
+  relatedPracticeId: string | null
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string')
+    : []
+}
+
+export const submitPracticeFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => submitSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const { data: result, error } = await context.supabase.rpc('submit_practice_attempt', {
+        p_practice_id: data.practiceId,
+        p_choice_ids: data.choiceIds,
+        p_student_answer: data.studentAnswer,
+        p_idempotency_key: data.idempotencyKey,
+      })
+
+      if (error) throw toAppError(error)
+      if (!result || typeof result !== 'object') throw toAppError('UNKNOWN')
+
+      const payload = result as Record<string, unknown>
+      const correctChoiceIds = stringArray(payload.correct_choice_ids)
+      const selectedChoiceIds = stringArray(payload.selected_choice_ids)
+      const selfAssessment =
+        payload.self_assessment === 'precise' ||
+        payload.self_assessment === 'incomplete' ||
+        payload.self_assessment === 'needs_review'
+          ? payload.self_assessment
+          : null
+      const isCorrect = typeof payload.is_correct === 'boolean' ? payload.is_correct : null
+
+      let relatedPracticeId: string | null = null
+      if (isCorrect === false) {
+        const { data: item } = await context.supabase
+          .from('practice_items')
+          .select('primary_node_id, id')
+          .eq('id', data.practiceId)
+          .maybeSingle()
+
+        if (item?.primary_node_id) {
+          const { data: related } = await context.supabase
+            .from('practice_items')
+            .select('id')
+            .eq('primary_node_id', item.primary_node_id)
+            .neq('id', item.id)
+            .eq('is_deleted', false)
+            .eq('status', 'published')
+            .limit(1)
+
+          relatedPracticeId = related?.[0]?.id ?? null
+        }
+      }
+
+      return actionSuccess<SubmitPracticeResult>({
+        attemptId: typeof payload.attempt_id === 'string' ? payload.attempt_id : '',
+        isCorrect,
+        correctChoiceIds,
+        explanation: typeof payload.explanation === 'string' ? payload.explanation : '',
+        modelAnswer: typeof payload.model_answer === 'string' ? payload.model_answer : null,
+        selfCheckCriteria: stringArray(payload.self_check_criteria),
+        selectedChoiceIds,
+        studentAnswer: typeof payload.student_answer === 'string' ? payload.student_answer : null,
+        selfAssessment,
+        alreadySubmitted: payload.already_submitted === true,
+        relatedPracticeId,
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export const assessPracticeAttemptFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => assessmentSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const { error } = await context.supabase.rpc('assess_practice_attempt', {
+        p_attempt_id: data.attemptId,
+        p_assessment: data.assessment,
+      })
+      if (error) throw toAppError(error)
+      return actionSuccess({ ok: true })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
