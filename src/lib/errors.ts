@@ -1,0 +1,111 @@
+export type AppErrorCode =
+  | 'AUTH_REQUIRED'
+  | 'DEVICE_NOT_REGISTERED'
+  | 'DEVICE_REVOKED'
+  | 'DEVICE_LIMIT_REACHED'
+  | 'ACCOUNT_SUSPENDED'
+  | 'ADMIN_REQUIRED'
+  | 'ADMIN_AAL2_REQUIRED'
+  | 'UNIT_LOCKED'
+  | 'UNIT_NOT_FOUND'
+  | 'NO_ACTIVE_SEASON'
+  | 'INVALID_CODE'
+  | 'CODE_NOT_ACTIVE'
+  | 'ALREADY_SUBSCRIBED'
+  | 'NO_ACTIVE_VOUCHER'
+  | 'ANSWER_KEY_MISSING'
+  | 'MODEL_ANSWER_MISSING'
+  | 'ATTEMPT_NOT_FOUND'
+  | 'REVEAL_REQUIRED'
+  | 'QUESTION_NOT_FOUND'
+  | 'CARD_NOT_FOUND'
+  | 'NEW_CARD_LIMIT_REACHED'
+  | 'ORDER_NOT_FOUND'
+  | 'ORDER_NOT_REVIEWABLE'
+  | 'VOUCHER_NOT_FOUND'
+  | 'VOUCHER_NOT_AVAILABLE'
+  | 'NO_RESERVED_VOUCHER'
+  | 'CONFIGURATION_MISSING'
+  | 'DATABASE_UNAVAILABLE'
+  | 'VALIDATION_FAILED'
+  | 'UNKNOWN'
+
+const MESSAGES: Record<AppErrorCode, string> = {
+  AUTH_REQUIRED: 'يجب تسجيل الدخول للمتابعة.',
+  DEVICE_NOT_REGISTERED: 'هذا الجهاز غير مسجّل في حسابك. سجّله من صفحة الأجهزة.',
+  DEVICE_REVOKED: 'تم إلغاء تسجيل هذا الجهاز. سجّل الدخول من جديد أو أضف جهازاً آخر.',
+  DEVICE_LIMIT_REACHED:
+    'بلغت الحد الأقصى لأربعة أجهزة. اختر جهازاً قديماً لإزالته قبل إضافة هذا الجهاز.',
+  ACCOUNT_SUSPENDED: 'هذا الحساب موقوف مؤقتاً. تواصل مع الدعم.',
+  ADMIN_REQUIRED: 'هذه العملية متاحة لإدارة المنصة فقط.',
+  ADMIN_AAL2_REQUIRED: 'يجب التحقق بخطوتين (TOTP) لتنفيذ عملية إدارية حساسة.',
+  UNIT_LOCKED: 'هذه الوحدة تتطلب اشتراك موسم البكالوريا.',
+  UNIT_NOT_FOUND: 'الوحدة المطلوبة غير متاحة.',
+  NO_ACTIVE_SEASON: 'لا يوجد موسم نشط حالياً.',
+  INVALID_CODE: 'الكود غير صحيح. تحقق من الرموز وأعد المحاولة.',
+  CODE_NOT_ACTIVE: 'هذا الكود غير قابل للتفعيل بعد أو تم استعماله.',
+  ALREADY_SUBSCRIBED: 'لديك اشتراك نشط في هذا الموسم بالفعل.',
+  NO_ACTIVE_VOUCHER: 'لا يوجد كود جاهز لهذا الطلب بعد. انتظر مراجعة الدفع.',
+  ANSWER_KEY_MISSING: 'لا يمكن تصحيح هذا السؤال حالياً. أبلغ عن المشكلة.',
+  MODEL_ANSWER_MISSING: 'لا تتوفر إجابة نموذجية لهذا السؤال بعد.',
+  ATTEMPT_NOT_FOUND: 'لم نجد محاولتك. أعد إرسال إجابتك.',
+  REVEAL_REQUIRED: 'اكشف الإجابة النموذجية قبل التقييم الذاتي.',
+  QUESTION_NOT_FOUND: 'السؤال غير متاح حالياً.',
+  CARD_NOT_FOUND: 'البطاقة غير متاحة حالياً.',
+  NEW_CARD_LIMIT_REACHED: 'بلغت حصة البطاقات الجديدة لهذا اليوم. أكمل البطاقات المستحقة أولاً.',
+  ORDER_NOT_FOUND: 'الطلب غير موجود.',
+  ORDER_NOT_REVIEWABLE: 'لا يمكن اتخاذ هذا الإجراء على حالة الطلب الحالية.',
+  VOUCHER_NOT_FOUND: 'الكود غير موجود.',
+  VOUCHER_NOT_AVAILABLE: 'هذا الكود محجوز أو مستعمل.',
+  NO_RESERVED_VOUCHER: 'احجز كود البطاقة المطبوعة قبل تأكيد التسليم.',
+  CONFIGURATION_MISSING: 'إعدادات الخادم غير مكتملة. تواصل مع الدعم.',
+  DATABASE_UNAVAILABLE: 'تعذّر الاتصال بالخادم حالياً. تحقق من الشبكة وأعد المحاولة.',
+  VALIDATION_FAILED: 'المدخلات غير صحيحة. راجع الحقول وأعد المحاولة.',
+  UNKNOWN: 'حدث خطأ غير متوقع. أعد المحاولة.',
+}
+
+export class AppError extends Error {
+  readonly code: AppErrorCode
+
+  constructor(code: AppErrorCode, detail?: string) {
+    super(detail ? `${code}: ${detail}` : code)
+    this.name = 'AppError'
+    this.code = code
+  }
+}
+
+export function appErrorMessage(code: AppErrorCode): string {
+  return MESSAGES[code] ?? MESSAGES.UNKNOWN
+}
+
+const KNOWN_CODES = new Set(Object.keys(MESSAGES) as AppErrorCode[])
+
+/** Maps thrown values (Supabase/Postgres errors included) to a stable app code. */
+export function toAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error
+  const raw = error instanceof Error ? error.message : String(error)
+  for (const code of KNOWN_CODES) {
+    if (raw.includes(code)) return new AppError(code)
+  }
+  if (
+    raw.includes('Failed to fetch') ||
+    raw.includes('fetch failed') ||
+    raw.includes('ENOTFOUND')
+  ) {
+    return new AppError('DATABASE_UNAVAILABLE')
+  }
+  return new AppError('UNKNOWN', raw)
+}
+
+export type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; code: AppErrorCode; message: string }
+
+export function actionFailure(error: unknown): ActionResult<never> {
+  const appError = toAppError(error)
+  return { ok: false, code: appError.code, message: appErrorMessage(appError.code) }
+}
+
+export function actionSuccess<T>(data: T): ActionResult<T> {
+  return { ok: true, data }
+}

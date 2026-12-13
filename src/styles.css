@@ -1,15 +1,123 @@
+@import url("https://fonts.googleapis.com/css2?family=Tajawal:wght@700;800&family=Readex+Pro:wght@400;500;600&family=Amiri:wght@400;700&family=Amiri+Quran&display=swap");
 @import "tailwindcss";
 
-* {
-  box-sizing: border-box;
+@theme {
+  --color-canvas: #ffffff;
+  --color-surface-soft: #eef3ff;
+  --color-primary: #315787;
+  --color-on-primary: #ffffff;
+  --color-link: #00316f;
+  --color-text: #122d52;
+  --color-muted: #52647f;
+  --color-secondary: #006575;
+  --color-accent-cyan: #39d5dc;
+  --color-accent-yellow: #ffd34d;
+  --color-control-border: #71849f;
+  --color-border: #d6dfed;
+  --color-success: #137a50;
+  --color-success-soft: #eaf7f0;
+  --color-danger: #b82f3d;
+  --color-danger-soft: #fff1f2;
+  --color-warning: #775400;
+  --color-warning-soft: #fff8dc;
+
+  --font-heading: "Tajawal", "Readex Pro", system-ui, sans-serif;
+  --font-body: "Readex Pro", "Tajawal", system-ui, sans-serif;
+  --font-quran: "Amiri Quran", "Amiri", serif;
+  --font-hadith: "Amiri", "Amiri Quran", serif;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
 }
 
-html,
-body,
-#app {
-  min-height: 100%;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 18px;
+    line-height: 1.75;
+    font-weight: 400;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    font-weight: 800;
+    line-height: 1.35;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-secondary);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-accent-yellow);
+    color: var(--color-text);
+  }
 }
 
-body {
-  margin: 0;
+@layer components {
+  .lesson-prose {
+    font-family: var(--font-body);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 2;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+
+  .quran-text {
+    font-family: var(--font-quran);
+    font-size: 31px;
+    line-height: 2.4;
+    color: var(--color-text);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .hadith-text {
+    font-family: var(--font-hadith);
+    font-size: 27px;
+    line-height: 2.1;
+    color: var(--color-text);
+    overflow-wrap: anywhere;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

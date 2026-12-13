@@ -14,7 +14,10 @@
       "!!**/worker-configuration.d.ts",
       "!!**/docs",
       "!!**/.agents",
-      "!!**/supabase/config.jsonc"
+      "!!**/supabase/config.jsonc",
+      "!!**/source_of_truth",
+      "!!**/supabase/migrations",
+      "!!**/src/lib/supabase/database.types.ts"
     ]
   },
   "formatter": {
@@ -50,5 +53,17 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/styles.css"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noImportantStyles": "off"
+          }
+        }
+      }
+    }
+  ]
 }

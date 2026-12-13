@@ -43,7 +43,7 @@ function AuthCallbackPage() {
       {errorMessage ? (
         <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-800">
           <p className="font-semibold">فشل تسجيل الدخول</p>
-          <p className="mt-1 text-sm">{errorMessage}</p>
+          <p className="mt-1 text-[15px]">{errorMessage}</p>
         </div>
       ) : (
         <p className="text-slate-700">جارٍ إتمام تسجيل الدخول...</p>

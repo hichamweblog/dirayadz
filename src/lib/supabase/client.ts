@@ -1,12 +1,12 @@
 import { createBrowserClient } from '@supabase/ssr'
+import { getPublicEnv } from '#/lib/env'
+import type { Database } from './database.types'
+
+let browserClient: ReturnType<typeof createBrowserClient<Database>> | null = null
 
 export function createSupabaseBrowserClient() {
-  const url = import.meta.env.VITE_SUPABASE_URL
-  const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-
-  if (!url || !publishableKey) {
-    throw new Error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY')
-  }
-
-  return createBrowserClient(url, publishableKey)
+  if (browserClient) return browserClient
+  const { url, publishableKey } = getPublicEnv()
+  browserClient = createBrowserClient<Database>(url, publishableKey)
+  return browserClient
 }
