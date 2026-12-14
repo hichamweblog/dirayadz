@@ -1,0 +1,80 @@
+import { useState } from 'react'
+import { Button, Field, inputClass } from '#/components/ui/primitives'
+import {
+  InlineFormattedText,
+  ScripturalSourceCard,
+} from '#/features/learning/components/lesson/BookSegments'
+import type { ReligiousText } from '#/features/learning/server/lesson.fns'
+import { type FormState, text } from './form-state'
+import { PracticeForm } from './PracticeAndExamForms'
+
+export function PracticeInlineEditor({
+  editingId,
+  initialValues,
+  texts,
+  busy,
+  onSave,
+  onDelete,
+  onCancel,
+}: {
+  editingId: string | null
+  initialValues: FormState
+  texts: ReligiousText[]
+  busy: boolean
+  onSave: (values: FormState) => Promise<void>
+  onDelete?: () => Promise<void>
+  onCancel: () => void
+}) {
+  const [values, setValues] = useState<FormState>(initialValues)
+  const selectedTextId = text(values, 'textId')
+  const matchedText = selectedTextId ? texts.find((t) => t.id === selectedTextId) : null
+  const promptText = text(values, 'prompt')
+
+  return (
+    <div className="space-y-4">
+      <Field label="السند الشرعي المرتبط بالسؤال (اختياري — يظهر في بطاقة السند فوق السؤال)">
+        <select
+          className={inputClass}
+          value={selectedTextId}
+          onChange={(event) => setValues({ ...values, textId: event.target.value || null })}
+        >
+          <option value="">بدون سند شرعي مرفق</option>
+          {texts.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.kind} — {item.body.slice(0, 70)}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      {matchedText ? <ScripturalSourceCard source={matchedText} /> : null}
+
+      {promptText.trim() ? (
+        <div className="rounded-[10px] border border-border bg-surface-soft/50 p-3">
+          <p className="mb-1 text-[13px] font-bold text-secondary">معاينة عرض السؤال للطالب</p>
+          <p className="lesson-prose text-[18px]">
+            <InlineFormattedText text={promptText} />
+          </p>
+        </div>
+      ) : null}
+
+      <PracticeForm values={values} setValues={setValues} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <div className="flex gap-2">
+          <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
+            {busy ? 'جارٍ الحفظ…' : 'حفظ السؤال'}
+          </Button>
+          <Button size="sm" tone="ghost" disabled={busy} onClick={onCancel}>
+            إلغاء
+          </Button>
+        </div>
+        {editingId && onDelete ? (
+          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
+            حذف السؤال
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  )
+}

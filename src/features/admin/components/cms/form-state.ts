@@ -64,6 +64,8 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
         passage: null,
         prompt: '',
         methodologyTip: null,
+        textId: null,
+        source: null,
         position,
         status: 'published',
         subQuestions: [
@@ -89,9 +91,26 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
         position,
       }
     case 'content_table':
-      return { title: '', header: [], rows: [], isComparison: false, position, status: 'published' }
+      return {
+        title: '',
+        sectionId,
+        tableType: 'structured_content',
+        header: ['العمود 1', 'العمود 2'],
+        rows: [''],
+        isComparison: false,
+        position,
+        status: 'published',
+      }
     case 'distinction_table':
-      return { title: '', columns: [], rows: [], goldenRule: null, position, status: 'published' }
+      return {
+        title: '',
+        sectionId,
+        columns: ['العنصر', 'الوصف'],
+        rows: [''],
+        goldenRule: null,
+        position,
+        status: 'published',
+      }
     case 'rule':
     case 'benefit':
       return { title: '', body: '', position }
@@ -202,6 +221,8 @@ export function fromRow(
     case 'content_table':
       return {
         title: row.title,
+        sectionId: row.section_id ?? null,
+        tableType: row.table_type ?? 'structured_content',
         header: row.header ?? [],
         rows: tableRowsToLines(row.rows),
         isComparison: row.is_comparison_matrix ?? false,
@@ -212,6 +233,7 @@ export function fromRow(
       const columns = Array.isArray(row.columns) ? (row.columns as string[]) : []
       return {
         title: row.title,
+        sectionId: row.section_id ?? null,
         columns,
         rows: tableRowsToLines(row.rows, columns.length),
         goldenRule: row.golden_rule ?? null,

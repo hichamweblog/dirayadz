@@ -1,0 +1,273 @@
+import { useEffect, useRef, useState } from 'react'
+import { CheckIcon } from '#/components/layout/icons'
+import { Alert, Badge, Button, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
+import type { CmsEntity } from '#/features/admin/logic/cms'
+import {
+  STATUS_LABELS,
+  STATUS_TONES,
+  sortCmsRows,
+  toReligiousTexts,
+} from '#/features/admin/logic/wysiwyg'
+import {
+  InlineFormattedText,
+  ScripturalSourceCard,
+} from '#/features/learning/components/lesson/BookSegments'
+import { blank, type CmsRow, type FormState, fromRow } from './form-state'
+import { PracticeInlineEditor } from './PracticeInlineEditor'
+
+const KIND_LABELS: Record<string, string> = {
+  practice: 'تدريب',
+  comprehension: 'فهم واستنتاج',
+  drill: 'تمرين سريع',
+}
+
+export function PracticeWysiwygTab({
+  practice,
+  choices,
+  answerKeys,
+  texts,
+  busy,
+  focusItemId,
+  onSave,
+  onDelete,
+}: {
+  practice: CmsRow[]
+  choices: CmsRow[]
+  answerKeys: CmsRow[]
+  texts: CmsRow[]
+  busy: boolean
+  focusItemId: string | null
+  onSave: (entity: CmsEntity, id: string | null, values: FormState) => Promise<string | null>
+  onDelete: (entity: CmsEntity, id: string) => Promise<boolean>
+}) {
+  const sorted = sortCmsRows(practice)
+  const textViews = toReligiousTexts(texts)
+  const [kindFilter, setKindFilter] = useState<'all' | 'practice' | 'comprehension' | 'drill'>(
+    'all',
+  )
+  const [index, setIndex] = useState(0)
+  const [editing, setEditing] = useState<string | null | undefined>(undefined)
+  const appliedFocusRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!focusItemId) {
+      appliedFocusRef.current = null
+      return
+    }
+    if (appliedFocusRef.current === focusItemId) return
+    const idx = sorted.findIndex((item) => String(item.id) === focusItemId)
+    if (idx >= 0) {
+      appliedFocusRef.current = focusItemId
+      setKindFilter('all')
+      setIndex(idx)
+      setEditing(focusItemId)
+    }
+  }, [focusItemId, sorted])
+
+  const filtered =
+    kindFilter === 'all' ? sorted : sorted.filter((item) => String(item.kind) === kindFilter)
+  const safeIndex = Math.min(index, Math.max(filtered.length - 1, 0))
+  const current = filtered[safeIndex]
+
+  if (sorted.length === 0 && editing === undefined) {
+    return (
+      <div className="mx-auto max-w-[780px] space-y-4">
+        <EmptyState
+          title="لا توجد تدريبات في هذه الوحدة"
+          description="أضف أول سؤال تدريب تفاعلي يظهر للطالب مباشرة بعد الدرس."
+          action={<Button onClick={() => setEditing(null)}>+ سؤال تدريب جديد</Button>}
+        />
+      </div>
+    )
+  }
+
+  const rowChoices = current
+    ? sortCmsRows(choices.filter((c) => String(c.practice_id) === String(current.id)))
+    : []
+  const rowKey = current
+    ? answerKeys.find((k) => String(k.practice_id) === String(current.id))
+    : undefined
+  const correctIds = Array.isArray(rowKey?.correct_choice_ids)
+    ? (rowKey.correct_choice_ids as string[])
+    : []
+  const sourceText =
+    current && typeof current.text_id === 'string'
+      ? (textViews.find((t) => t.id === current.text_id) ?? null)
+      : null
+
+  return (
+    <div className="mx-auto max-w-[780px] space-y-5">
+      <SectionTitle
+        title="التدريب"
+        hint="تعديل مباشر على بطاقة السؤال كما يراها الطالب (اختيارات، إجابة نموذجية، وسند شرعي)."
+        action={
+          <Button size="sm" tone="secondary" onClick={() => setEditing(null)}>
+            + سؤال تدريب جديد
+          </Button>
+        }
+      />
+
+      {sorted.length > 0 ? (
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="sr-only">تصفية نوع أسئلة التدريب</legend>
+          {(['all', 'practice', 'comprehension', 'drill'] as const).map((kind) => {
+            const count =
+              kind === 'all' ? sorted.length : sorted.filter((q) => String(q.kind) === kind).length
+            if (kind !== 'all' && count === 0) return null
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => {
+                  setKindFilter(kind)
+                  setIndex(0)
+                  setEditing(undefined)
+                }}
+                className={`min-h-10 rounded-[8px] border px-3 text-[14px] font-semibold ${
+                  kindFilter === kind
+                    ? 'border-primary bg-primary text-on-primary'
+                    : 'border-border bg-canvas text-text'
+                }`}
+              >
+                {kind === 'all' ? 'الكل' : (KIND_LABELS[kind] ?? kind)} ({count})
+              </button>
+            )
+          })}
+        </fieldset>
+      ) : null}
+
+      {filtered.length > 1 ? (
+        <nav aria-label="أرقام أسئلة التدريب" className="flex flex-wrap gap-1.5">
+          {filtered.map((item, idx) => (
+            <button
+              key={String(item.id)}
+              type="button"
+              onClick={() => {
+                setIndex(idx)
+                setEditing(undefined)
+              }}
+              className={`inline-flex h-10 min-w-10 items-center justify-center rounded-[8px] border px-2.5 text-[14px] font-bold tabular ${
+                idx === safeIndex
+                  ? 'border-primary bg-primary text-on-primary'
+                  : 'border-border bg-canvas text-text hover:bg-surface-soft'
+              }`}
+            >
+              {idx + 1}
+            </button>
+          ))}
+        </nav>
+      ) : null}
+
+      {editing !== undefined ? (
+        <Card className="border-2 border-primary">
+          <PracticeInlineEditor
+            key={editing ?? 'new-practice'}
+            editingId={editing}
+            initialValues={
+              editing && current
+                ? fromRow('practice', current, rowChoices, rowKey, [], [])
+                : blank('practice', null, sorted.length)
+            }
+            texts={textViews}
+            busy={busy}
+            onSave={async (vals) => {
+              const savedId = await onSave('practice', editing, vals)
+              if (savedId) setEditing(undefined)
+            }}
+            onDelete={
+              editing
+                ? async () => {
+                    if (await onDelete('practice', editing)) setEditing(undefined)
+                  }
+                : undefined
+            }
+            onCancel={() => setEditing(undefined)}
+          />
+        </Card>
+      ) : current ? (
+        <Card className="space-y-4 border-2 border-primary/15">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="info">{KIND_LABELS[String(current.kind)] ?? String(current.kind)}</Badge>
+              {current.skill ? <Badge>{String(current.skill)}</Badge> : null}
+              <Badge tone={STATUS_TONES[String(current.status)] ?? 'neutral'}>
+                {STATUS_LABELS[String(current.status)] ?? String(current.status)}
+              </Badge>
+            </div>
+            <Button size="sm" tone="secondary" onClick={() => setEditing(String(current.id))}>
+              تعديل السؤال مباشرة
+            </Button>
+          </div>
+
+          {sourceText && !String(current.prompt ?? '').includes(sourceText.body.slice(0, 24)) ? (
+            <ScripturalSourceCard source={sourceText} />
+          ) : null}
+
+          <p className="lesson-prose text-[19px]">
+            <InlineFormattedText text={String(current.prompt ?? '')} />
+          </p>
+
+          {current.selection_mode === 'open' ? (
+            <div className="space-y-2 rounded-[10px] border border-border bg-surface-soft p-3.5">
+              <p className="text-[14px] font-bold text-secondary">
+                الإجابة النموذجية (سرية قبل تسليم الطالب)
+              </p>
+              <p className="whitespace-pre-line text-[16px] leading-8">
+                <InlineFormattedText text={String(rowKey?.model_answer ?? '—')} />
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {rowChoices.map((choice) => {
+                const choiceId = String(choice.choice_id ?? '')
+                const isCorrect = correctIds.includes(choiceId)
+                return (
+                  <li
+                    key={choiceId}
+                    className={`flex min-h-12 items-center gap-2.5 rounded-[10px] border-2 px-3.5 py-2 text-[17px] ${
+                      isCorrect
+                        ? 'border-success bg-success-soft/75 font-semibold text-success'
+                        : 'border-border bg-canvas text-text'
+                    }`}
+                  >
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-[14px] font-bold">
+                      {isCorrect ? <CheckIcon className="h-4 w-4" /> : choiceId}
+                    </span>
+                    <span className="flex-1">{String(choice.body ?? '')}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+
+          {rowKey?.explanation ? (
+            <Alert tone="info" title="التفسير والتوجيه المنهجي">
+              <InlineFormattedText text={String(rowKey.explanation)} />
+            </Alert>
+          ) : null}
+
+          {filtered.length > 1 ? (
+            <div className="flex justify-between border-t border-border pt-3">
+              <Button
+                size="sm"
+                tone="ghost"
+                disabled={safeIndex === 0}
+                onClick={() => setIndex(safeIndex - 1)}
+              >
+                السؤال السابق
+              </Button>
+              <Button
+                size="sm"
+                tone="ghost"
+                disabled={safeIndex >= filtered.length - 1}
+                onClick={() => setIndex(safeIndex + 1)}
+              >
+                السؤال التالي
+              </Button>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+    </div>
+  )
+}

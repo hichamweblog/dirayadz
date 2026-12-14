@@ -1,273 +1,283 @@
-import { useRouter } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
-import { Alert, Button, Card } from '#/components/ui/primitives'
-import { CMS_ENTITY_LABELS, CMS_TABLE_BY_ENTITY, type CmsEntity } from '#/features/admin/logic/cms'
+import { Link } from '@tanstack/react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Alert, Badge, Button, Card } from '#/components/ui/primitives'
+import { useUnitCmsMutations } from '#/features/admin/hooks/useUnitCmsMutations'
+import type { CmsEntity } from '#/features/admin/logic/cms'
 import {
-  deleteContentFn,
-  restoreRevisionFn,
-  saveContentFn,
-} from '#/features/admin/server/content.fns'
-import { EntityForm } from './cms/EntityForm'
-import { blank, type CmsRow, type FormState, fromRow, listFor, tableValues } from './cms/form-state'
-import { ItemPreview } from './cms/ItemPreview'
-import { ItemsSidebar } from './cms/ItemsSidebar'
+  entityToWorkspaceTab,
+  STATUS_LABELS,
+  STATUS_TONES,
+  WORKSPACE_TABS,
+  type WorkspaceTab,
+} from '#/features/admin/logic/wysiwyg'
+import { ExamWysiwygTab } from './cms/ExamWysiwygTab'
+import type { CmsRow } from './cms/form-state'
+import { LessonWysiwygTab } from './cms/LessonWysiwygTab'
+import { PracticeWysiwygTab } from './cms/PracticeWysiwygTab'
+import { ReviewWysiwygTab } from './cms/ReviewWysiwygTab'
+import { RevisionsDrawer } from './cms/RevisionsDrawer'
 import { UnitMetaCard } from './cms/UnitMetaCard'
+
+type UnitHeader = {
+  id: string
+  title_ar: string
+  subtitle_ar: string | null
+  learning_objective?: string | null
+  official_unit_numbers?: number[] | null
+  is_free: boolean
+  status: string
+  position: number
+}
+
+type Payload = {
+  sections: CmsRow[]
+  blocks: CmsRow[]
+  memorization: CmsRow[]
+  flashcards: CmsRow[]
+  practice: CmsRow[]
+  examQuestions: CmsRow[]
+  texts: CmsRow[]
+  tables: CmsRow[]
+  distinctionTables: CmsRow[]
+  rules: CmsRow[]
+  benefits: CmsRow[]
+  choices: CmsRow[]
+  answerKeys: CmsRow[]
+  examSubQuestions: CmsRow[]
+  modelAnswers: CmsRow[]
+  mindmap: CmsRow | null
+  mindmapNodes: CmsRow[]
+  revisions: CmsRow[]
+}
 
 export function UnitContentEditor({
   unit,
   sections,
   payload,
-  initialEntity = 'lesson_block',
-  initialItemId = null,
+  initialEntity,
+  initialItemId,
 }: {
-  unit: {
-    id: string
-    title_ar: string
-    subtitle_ar: string | null
-    learning_objective?: string | null
-    official_unit_numbers?: number[] | null
-    is_free: boolean
-    status: string
-    position: number
-  }
-  sections: unknown[]
-  payload: Record<string, unknown>
-  initialEntity?: CmsEntity
+  unit: UnitHeader
+  sections: CmsRow[]
+  payload: Payload
+  initialEntity?: CmsEntity | null
   initialItemId?: string | null
 }) {
-  const sectionRows = sections as CmsRow[]
-  const router = useRouter()
-  const [entity, setEntity] = useState<CmsEntity>(initialEntity)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [values, setValues] = useState<FormState>(() =>
-    blank(initialEntity, sectionRows[0]?.id ? String(sectionRows[0].id) : null, 0),
+  const [tab, setTab] = useState<WorkspaceTab>(() =>
+    initialEntity ? entityToWorkspaceTab(initialEntity) : 'lesson',
   )
-  const [showPreview, setShowPreview] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const openRow = useCallback(
-    (targetEntity: CmsEntity, row: CmsRow) => {
-      setEditingId(String(row.id))
-      const choiceRows = (payload.choices ?? []) as CmsRow[]
-      const keyRows = (payload.answerKeys ?? []) as CmsRow[]
-      const subRows = (payload.examSubQuestions ?? []) as CmsRow[]
-      const answerRows = (payload.modelAnswers ?? []) as CmsRow[]
-      const practiceChoices = choiceRows.filter((choice) => choice.practice_id === row.id)
-      const key = keyRows.find((item) => item.practice_id === row.id)
-      const subs = subRows.filter((sub) => sub.question_id === row.id)
-      setValues(fromRow(targetEntity, row, practiceChoices, key, subs, answerRows))
-      setError(null)
-      setNotice(null)
-    },
-    [payload],
-  )
+  const [showMeta, setShowMeta] = useState(false)
+  const [showRevisions, setShowRevisions] = useState(false)
+  const lastDeepLinkRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!initialItemId) return
-    const targetRow = listFor(payload, initialEntity).find(
-      (item) => String(item.id) === initialItemId,
-    )
-    if (targetRow) {
-      setEntity(initialEntity)
-      openRow(initialEntity, targetRow)
-    }
-  }, [initialEntity, initialItemId, payload, openRow])
-
-  function startCreate() {
-    setEditingId(null)
-    setValues(
-      blank(
-        entity,
-        sectionRows[0]?.id ? String(sectionRows[0].id) : null,
-        listFor(payload, entity).length,
-      ),
-    )
-    setError(null)
-    setNotice(null)
-  }
-
-  async function handleActionResult(
-    result: { ok: boolean; message?: string },
-    successMessage?: string,
-  ) {
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message ?? 'فشلت العملية')
+    const token = `${initialEntity ?? ''}:${initialItemId ?? ''}`
+    if (!initialEntity && !initialItemId) {
+      lastDeepLinkRef.current = null
       return
     }
-    if (successMessage) setNotice(successMessage)
-    await router.invalidate()
-  }
+    if (lastDeepLinkRef.current === token) return
+    lastDeepLinkRef.current = token
+    if (initialEntity) setTab(entityToWorkspaceTab(initialEntity))
+  }, [initialEntity, initialItemId])
 
-  async function save() {
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    const prepared =
-      entity === 'content_table' || entity === 'distinction_table' ? tableValues(values) : values
-    const result = await saveContentFn({
-      data: { entity, unitId: unit.id, id: editingId, values: prepared },
-    })
-    setBusy(false)
-    if (!result.ok) {
-      setError(result.message)
-      return
-    }
-    setNotice('تم الحفظ وإنشاء نسخة من هذا الإصدار.')
-    setEditingId(result.data.id)
-    await router.invalidate()
-  }
-
-  async function remove(row: CmsRow) {
-    if (!window.confirm('سيتم حذف العنصر (مع إمكانية استرجاعه من النسخ). متابعة؟')) return
-    setBusy(true)
-    const removedId = String(row.id)
-    const result = await deleteContentFn({ data: { entity, id: removedId } })
-    if (result.ok && editingId === removedId) {
-      startCreate()
-    }
-    await handleActionResult(result, 'تم الحذف الناعم.')
-  }
-
-  async function restoreRevision(revisionId: string) {
-    if (!window.confirm('ستُستعاد هذه النسخة للمحتوى المحدد. متابعة؟')) return
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const result = await restoreRevisionFn({ data: { revisionId } })
-      if (!result.ok) {
-        setError(result.message)
-        return
-      }
-      setNotice('تمت استعادة النسخة.')
-      setEditingId(null)
-      setValues(
-        blank(
-          entity,
-          sectionRows[0]?.id ? String(sectionRows[0].id) : null,
-          listFor(payload, entity).length,
-        ),
-      )
-      await router.invalidate()
-    } catch {
-      setError('تعذرت استعادة النسخة الآن. حاول مرة أخرى.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const rows = listFor(payload, entity)
-  const revisions = ((payload.revisions ?? []) as CmsRow[]).filter(
-    (revision) =>
-      revision.entity_table === CMS_TABLE_BY_ENTITY[entity] ||
-      (entity === 'mindmap' && revision.entity_table === 'mindmaps'),
+  const focusTarget = useMemo(
+    () =>
+      initialItemId
+        ? { entity: initialEntity ?? ('lesson_block' as CmsEntity), itemId: initialItemId }
+        : null,
+    [initialEntity, initialItemId],
   )
 
+  const mutations = useUnitCmsMutations(unit.id)
+
+  const tabCounts: Record<WorkspaceTab, number> = {
+    lesson: sections.length + payload.blocks.length + payload.tables.length,
+    review: payload.flashcards.length + payload.mindmapNodes.length,
+    practice: payload.practice.length,
+    exam: payload.examQuestions.length,
+  }
+
   return (
-    <div className="space-y-4">
-      {error ? <Alert tone="danger">{error}</Alert> : null}
-      {notice ? <Alert tone="success">{notice}</Alert> : null}
-
-      <UnitMetaCard
-        unit={unit}
-        busy={busy}
-        onStart={() => {
-          setBusy(true)
-          setError(null)
-          setNotice(null)
-        }}
-        onResult={handleActionResult}
-      />
-
-      <div className="flex flex-wrap gap-2">
-        {CMS_ENTITY_LABELS.map((item) => (
-          <button
-            key={item.entity}
-            type="button"
-            onClick={() => {
-              setEntity(item.entity)
-              setEditingId(null)
-              setValues(
-                blank(
-                  item.entity,
-                  sectionRows[0]?.id ? String(sectionRows[0].id) : null,
-                  listFor(payload, item.entity).length,
-                ),
-              )
-              setNotice(null)
-              setError(null)
-            }}
-            className={`min-h-12 rounded-[8px] border-2 px-3 text-[15px] font-semibold ${
-              entity === item.entity
-                ? 'border-primary bg-surface-soft text-primary'
-                : 'border-border text-muted'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
-          <Card className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[20px]">{editingId ? 'تحرير عنصر' : 'عنصر جديد'}</h2>
-              <div className="flex gap-2">
-                <Button
-                  tone="ghost"
-                  size="sm"
-                  aria-pressed={showPreview}
-                  onClick={() => setShowPreview((value) => !value)}
-                >
-                  {showPreview ? 'إخفاء المعاينة' : 'معاينة'}
-                </Button>
-                <Button tone="secondary" size="sm" onClick={startCreate}>
-                  عنصر جديد
-                </Button>
-              </div>
+    <div className="space-y-6">
+      <Card className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <Link to="/admin/units" className="text-[14px] font-semibold text-link underline">
+              ← كل الوحدات
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[24px] font-extrabold text-primary sm:text-[28px]">
+                <bdi dir="ltr">{unit.id}</bdi> — {unit.title_ar}
+              </h1>
+              <Badge tone={STATUS_TONES[unit.status] ?? 'neutral'}>
+                {STATUS_LABELS[unit.status] ?? unit.status}
+              </Badge>
+              {unit.is_free ? <Badge tone="info">مجانية</Badge> : null}
             </div>
-            <EntityForm
-              entity={entity}
-              unitId={unit.id}
-              editingId={editingId}
-              values={values}
-              setValues={setValues}
-              sections={sectionRows}
-              mindmap={(payload.mindmap as CmsRow | null) ?? null}
-              mindmapNodes={(payload.mindmapNodes as CmsRow[]) ?? []}
-              busy={busy}
-              onMetaSaved={handleActionResult}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void save()} disabled={busy}>
-                {busy ? 'جارٍ الحفظ…' : 'حفظ'}
-              </Button>
-              {editingId ? (
-                <Button tone="secondary" onClick={startCreate} disabled={busy}>
-                  إلغاء التحرير
-                </Button>
-              ) : null}
-            </div>
-          </Card>
+            {unit.subtitle_ar ? <p className="text-[15px] text-muted">{unit.subtitle_ar}</p> : null}
+          </div>
 
-          {showPreview ? <ItemPreview entity={entity} values={values} /> : null}
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/units/$unitId"
+              params={{ unitId: unit.id }}
+              search={{ tab }}
+              className="inline-flex min-h-11 items-center justify-center rounded-[8px] border border-border bg-canvas px-3.5 text-[14px] font-bold text-link hover:bg-surface-soft"
+            >
+              معاينة كطالب
+            </Link>
+            <Button
+              size="sm"
+              tone={showMeta ? 'primary' : 'secondary'}
+              onClick={() => setShowMeta((prev) => !prev)}
+            >
+              بيانات الوحدة والنشر
+            </Button>
+            <Button
+              size="sm"
+              tone={showRevisions ? 'primary' : 'secondary'}
+              onClick={() => setShowRevisions((prev) => !prev)}
+            >
+              سجل النسخ ({payload.revisions.length})
+            </Button>
+          </div>
         </div>
 
-        <ItemsSidebar
-          entity={entity}
-          rows={rows}
-          revisions={revisions}
-          editingId={editingId}
-          busy={busy}
-          onEdit={(row) => openRow(entity, row)}
-          onRemove={(row) => void remove(row)}
-          onRestore={(revisionId) => void restoreRevision(revisionId)}
+        <nav aria-label="تبويبات محرر الوحدة المرئي" className="border-t border-border pt-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {WORKSPACE_TABS.map((item) => {
+              const active = tab === item.tab
+              return (
+                <button
+                  key={item.tab}
+                  type="button"
+                  onClick={() => setTab(item.tab)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-12 items-center justify-center gap-2 rounded-[10px] border-2 px-3 text-[16px] font-bold transition-colors ${
+                    active
+                      ? 'border-primary bg-primary text-on-primary'
+                      : 'border-border bg-canvas text-text hover:border-primary/40 hover:bg-surface-soft'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[13px] tabular ${
+                      active ? 'bg-canvas/20 text-on-primary' : 'bg-surface-soft text-muted'
+                    }`}
+                  >
+                    {tabCounts[item.tab]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </nav>
+      </Card>
+
+      {mutations.error ? <Alert tone="danger">{mutations.error}</Alert> : null}
+      {mutations.notice ? <Alert tone="success">{mutations.notice}</Alert> : null}
+
+      {showMeta ? (
+        <UnitMetaCard
+          unit={unit}
+          busy={mutations.busy}
+          onStart={() => {
+            mutations.setBusy(true)
+            mutations.clearMessages()
+          }}
+          onResult={async (result, notice) => {
+            await mutations.reportActionResult(result, notice)
+          }}
         />
-      </div>
+      ) : null}
+
+      {showRevisions ? (
+        <RevisionsDrawer
+          revisions={payload.revisions}
+          busy={mutations.busy}
+          onRestore={async (revisionId) => {
+            await mutations.restoreRevision(revisionId)
+          }}
+          onClose={() => setShowRevisions(false)}
+        />
+      ) : null}
+
+      {tab === 'lesson' ? (
+        <LessonWysiwygTab
+          unit={unit}
+          sections={sections}
+          blocks={payload.blocks}
+          memorization={payload.memorization}
+          tables={payload.tables}
+          distinctionTables={payload.distinctionTables}
+          texts={payload.texts}
+          rules={payload.rules}
+          benefits={payload.benefits}
+          busy={mutations.busy}
+          focusTarget={
+            focusTarget && entityToWorkspaceTab(focusTarget.entity) === 'lesson'
+              ? focusTarget
+              : null
+          }
+          onSave={mutations.saveEntity}
+          onDelete={mutations.deleteEntity}
+        />
+      ) : null}
+
+      {tab === 'review' ? (
+        <ReviewWysiwygTab
+          unitTitle={unit.title_ar}
+          sections={sections}
+          mindmap={payload.mindmap}
+          mindmapNodes={payload.mindmapNodes}
+          memorization={payload.memorization}
+          flashcards={payload.flashcards}
+          busy={mutations.busy}
+          focusTarget={
+            focusTarget && entityToWorkspaceTab(focusTarget.entity) === 'review'
+              ? focusTarget
+              : null
+          }
+          onSaveMeta={mutations.saveMindmapMeta}
+          onSave={mutations.saveEntity}
+          onDelete={mutations.deleteEntity}
+        />
+      ) : null}
+
+      {tab === 'practice' ? (
+        <PracticeWysiwygTab
+          practice={payload.practice}
+          choices={payload.choices}
+          answerKeys={payload.answerKeys}
+          texts={payload.texts}
+          busy={mutations.busy}
+          focusItemId={
+            focusTarget && entityToWorkspaceTab(focusTarget.entity) === 'practice'
+              ? focusTarget.itemId
+              : null
+          }
+          onSave={mutations.saveEntity}
+          onDelete={mutations.deleteEntity}
+        />
+      ) : null}
+
+      {tab === 'exam' ? (
+        <ExamWysiwygTab
+          examQuestions={payload.examQuestions}
+          examSubQuestions={payload.examSubQuestions}
+          modelAnswers={payload.modelAnswers}
+          texts={payload.texts}
+          busy={mutations.busy}
+          focusItemId={
+            focusTarget && entityToWorkspaceTab(focusTarget.entity) === 'exam'
+              ? focusTarget.itemId
+              : null
+          }
+          onSave={mutations.saveEntity}
+          onDelete={mutations.deleteEntity}
+        />
+      ) : null}
     </div>
   )
 }

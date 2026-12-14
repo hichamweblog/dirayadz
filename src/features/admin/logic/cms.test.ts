@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { linesToStringMatrix, pctRatio, reportTabToCmsEntity, tableRowsToLines } from './cms'
+import {
+  applyBookSnippet,
+  entityToWorkspaceTab,
+  gridToRowLines,
+  normalizeEditableGrid,
+  toDistinctionTables,
+} from './wysiwyg'
 
 describe('admin cms helpers', () => {
   it('converts both string matrices and col_N distinction objects into editable lines', () => {
@@ -37,5 +44,68 @@ describe('admin cms helpers', () => {
   it('computes safe analytics ratios', () => {
     expect(pctRatio(0, 0)).toBe(0)
     expect(pctRatio(25, 200)).toBe(12.5)
+  })
+})
+
+describe('admin wysiwyg helpers', () => {
+  it('maps all CMS entities to the corresponding student workspace tab', () => {
+    expect(entityToWorkspaceTab('section')).toBe('lesson')
+    expect(entityToWorkspaceTab('lesson_block')).toBe('lesson')
+    expect(entityToWorkspaceTab('content_table')).toBe('lesson')
+    expect(entityToWorkspaceTab('distinction_table')).toBe('lesson')
+    expect(entityToWorkspaceTab('religious_text')).toBe('lesson')
+    expect(entityToWorkspaceTab('rule')).toBe('lesson')
+    expect(entityToWorkspaceTab('benefit')).toBe('lesson')
+    expect(entityToWorkspaceTab('memorization')).toBe('lesson')
+    expect(entityToWorkspaceTab('flashcard')).toBe('review')
+    expect(entityToWorkspaceTab('mindmap')).toBe('review')
+    expect(entityToWorkspaceTab('practice')).toBe('practice')
+    expect(entityToWorkspaceTab('exam_question')).toBe('exam')
+  })
+
+  it('inserts formatted book snippets inline and wraps selections accurately', () => {
+    const wrappedQuran = applyBookSnippet('قال تعالى: والله عليم حكيم.', 'quran', 11, 26)
+    expect(wrappedQuran.nextText).toBe('قال تعالى: ﴿والله عليم حكيم﴾ [السورة: 0].')
+
+    const newlineHeading = applyBookSnippet('سطر تمهيدي', 'heading', 10, 10)
+    expect(newlineHeading.nextText).toBe('سطر تمهيدي\nأولاً: عنوان العنصر')
+  })
+
+  it('normalizes uneven editable table grids and serializes pipe cells safely', () => {
+    const normalized = normalizeEditableGrid(['الوجه'], ['ألف | باء | جيم', 'دال'])
+    expect(normalized.columns).toEqual(['الوجه', 'العمود 2', 'العمود 3'])
+    expect(normalized.grid).toEqual([
+      ['ألف', 'باء', 'جيم'],
+      ['دال', '', ''],
+    ])
+
+    expect(
+      gridToRowLines([
+        ['قيمة 1', 'نص | فيه فاصل'],
+        ['قيمة 2', 'سليم'],
+      ]),
+    ).toEqual(['قيمة 1 | نص / فيه فاصل', 'قيمة 2 | سليم'])
+  })
+
+  it('projects CMS distinction tables into student col_N view models', () => {
+    const projected = toDistinctionTables([
+      {
+        id: 'DT1',
+        section_id: 'S1',
+        title: 'الفرق بين التوحيد والشرك',
+        columns: ['التوحيد', 'الشرك'],
+        rows: [{ col_1: 'إفراد الله', col_2: 'صرف العبادة لغيره' }],
+        golden_rule: 'العبادة حق خالص لله',
+        position: 1,
+      },
+    ])
+    expect(projected[0]).toEqual({
+      id: 'DT1',
+      sectionId: 'S1',
+      title: 'الفرق بين التوحيد والشرك',
+      columns: ['التوحيد', 'الشرك'],
+      rows: [{ col_1: 'إفراد الله', col_2: 'صرف العبادة لغيره' }],
+      goldenRule: 'العبادة حق خالص لله',
+    })
   })
 })

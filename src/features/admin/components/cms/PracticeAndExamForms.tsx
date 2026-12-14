@@ -227,9 +227,11 @@ type SubQuestion = {
 export function ExamForm({
   values,
   setValues,
+  hidePassage = false,
 }: {
   values: FormState
   setValues: (next: FormState) => void
+  hidePassage?: boolean
 }) {
   const subs = (field(values, 'subQuestions') as SubQuestion[]) ?? []
   const update = (key: string, value: unknown) => setValues({ ...values, [key]: value })
@@ -280,13 +282,15 @@ export function ExamForm({
           />
         </Field>
       </div>
-      <Field label="النص المقترح">
-        <textarea
-          className={`${inputClass} min-h-24`}
-          value={text(values, 'passage')}
-          onChange={(event) => update('passage', event.target.value || null)}
-        />
-      </Field>
+      {hidePassage ? null : (
+        <Field label="النص المقترح">
+          <textarea
+            className={`${inputClass} min-h-24`}
+            value={text(values, 'passage')}
+            onChange={(event) => update('passage', event.target.value || null)}
+          />
+        </Field>
+      )}
       <Field label="تعليمة الامتحان">
         <textarea
           className={`${inputClass} min-h-24`}

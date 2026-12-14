@@ -177,7 +177,17 @@ const textValues = z.object({
 const stringMatrix = z.array(z.array(z.string().max(3000))).max(60)
 
 const tableValues = z.object({
-  title: z.string().trim().min(3).max(200),
+  title: z.string().trim().min(2).max(200),
+  sectionId: z.string().max(64).nullable().default(null),
+  tableType: z
+    .enum([
+      'structured_content',
+      'comparison_matrix',
+      'memory_summary',
+      'memorization_summary',
+      'evidence_bank',
+    ])
+    .default('structured_content'),
   header: z.array(z.string().max(500)).min(1).max(8),
   rows: stringMatrix,
   isComparison: z.boolean().default(false),
@@ -186,7 +196,8 @@ const tableValues = z.object({
 })
 
 const distinctionValues = z.object({
-  title: z.string().trim().min(3).max(200),
+  title: z.string().trim().min(2).max(200),
+  sectionId: z.string().max(64).nullable().default(null),
   columns: z.array(z.string().max(500)).min(1).max(8),
   rows: stringMatrix,
   goldenRule: z.string().trim().max(2000).nullable().default(null),
@@ -606,6 +617,8 @@ export const saveContentFn = createServerFn({ method: 'POST' })
       } else if (entity === 'content_table') {
         Object.assign(row, {
           title: values.title,
+          section_id: values.sectionId ?? null,
+          table_type: values.tableType ?? 'structured_content',
           header: values.header,
           rows: values.rows,
           is_comparison_matrix: values.isComparison,
@@ -622,6 +635,7 @@ export const saveContentFn = createServerFn({ method: 'POST' })
         })
         Object.assign(row, {
           title: values.title,
+          section_id: values.sectionId ?? null,
           columns: values.columns,
           rows,
           golden_rule: values.goldenRule,
