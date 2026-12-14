@@ -129,7 +129,7 @@ export function ReviewWysiwygTab({
                 )
               }
               return (
-                <li key={id} className="rounded-[12px] border border-border bg-canvas p-4">
+                <li key={id} className="rounded-[12px] border border-border bg-surface p-4">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="tabular text-[15px] font-semibold text-secondary">
                       {idx + 1}
@@ -162,7 +162,7 @@ export function ReviewWysiwygTab({
         />
 
         {editingCardId !== undefined ? (
-          <Card className="space-y-3 border-2 border-primary bg-canvas">
+          <Card className="space-y-3 border-2 border-primary bg-surface">
             <h3 className="text-[18px] font-bold text-primary">
               {editingCardId ? 'تعديل البطاقة مباشرة' : 'إضافة بطاقة جديدة'}
             </h3>
@@ -302,7 +302,7 @@ export function ReviewWysiwygTab({
                 className={`inline-flex h-10 min-w-10 items-center justify-center rounded-[8px] border px-2.5 text-[14px] font-bold tabular ${
                   idx === safeCardIdx
                     ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-canvas text-text hover:bg-surface-soft'
+                    : 'border-border bg-surface text-text hover:bg-surface-soft'
                 }`}
               >
                 {idx + 1}

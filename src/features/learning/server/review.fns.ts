@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
+import { collectAllPages } from '#/features/learning/logic/review-cards'
 import { algiersDayKey } from '#/lib/dates'
 import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import {
@@ -21,6 +22,7 @@ import {
 } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
+const REVIEW_CARDS_PAGE_SIZE = 500
 
 export type MindmapNodeView = { id: string; parentId: string | null; title: string }
 export type FlashcardView = {
@@ -154,6 +156,100 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
       return actionFailure(error)
     }
   })
+
+export const getAllUnitFlashcardsFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => unitInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const access = await loadUnitAccess(context.supabase, context.userId, data.unitId)
+      if (!access.accessible || !access.season) {
+        return actionSuccess({
+          accessible: false as const,
+          reason: access.reason,
+          unitTitle: access.unit.title_ar,
+          unitId: access.unit.id,
+        })
+      }
+      assertAccessible(access)
+
+      const cards = await collectAllPages(async (offset, pageSize) => {
+        const { data: pageData, error } = await context.supabase
+          .from('flashcards')
+          .select('id, front, back')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', visibleStatuses(access.isOwner))
+          .order('position', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1)
+
+        if (error) throw toAppError(error)
+        return pageData ?? []
+      }, REVIEW_CARDS_PAGE_SIZE)
+
+      return actionSuccess({
+        accessible: true as const,
+        cards: cards.map((card) => ({
+          id: card.id,
+          front: card.front,
+          back: card.back,
+        })),
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+export type AllReviewFlashcard = {
+  id: string
+  front: string
+  back: string
+  unitId: string
+  unitTitle: string
+}
+
+export const getAllReviewFlashcardsFn = createServerFn({ method: 'GET' }).handler(async () => {
+  try {
+    const context = await requireUser()
+    const isOwner = await isOwnerAccount(context.supabase, context.userId)
+    const statuses = visibleStatuses(isOwner)
+
+    const [cards, units] = await Promise.all([
+      collectAllPages(async (offset, pageSize) => {
+        const { data, error } = await context.supabase
+          .from('flashcards')
+          .select('id, front, back, unit_id')
+          .eq('is_deleted', false)
+          .in('status', statuses)
+          .order('unit_id', { ascending: true })
+          .order('position', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1)
+
+        if (error) throw toAppError(error)
+        return data ?? []
+      }, REVIEW_CARDS_PAGE_SIZE),
+      context.supabase.from('units').select('id, title_ar').eq('is_deleted', false),
+    ])
+
+    if (units.error) throw toAppError(units.error)
+
+    const unitTitleById = new Map((units.data ?? []).map((unit) => [unit.id, unit.title_ar]))
+
+    return actionSuccess({
+      cards: cards.map<AllReviewFlashcard>((card) => ({
+        id: card.id,
+        front: card.front,
+        back: card.back,
+        unitId: card.unit_id,
+        unitTitle: unitTitleById.get(card.unit_id) ?? '',
+      })),
+    })
+  } catch (error) {
+    return actionFailure(error)
+  }
+})
 
 export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async () => {
   try {

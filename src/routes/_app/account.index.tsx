@@ -123,18 +123,30 @@ function AccountPage() {
           <Card className="space-y-3">
             <SectionTitle title="الدعم" hint="لأي مشكلة في الدفع أو التفعيل." />
             <div className="flex flex-wrap gap-2">
-              <a
-                href={SUPPORT_LINKS.whatsapp}
-                className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
-              >
-                واتساب
-              </a>
-              <a
-                href={SUPPORT_LINKS.telegram}
-                className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
-              >
-                تلغرام
-              </a>
+              {SUPPORT_LINKS.whatsapp ? (
+                <a
+                  href={SUPPORT_LINKS.whatsapp}
+                  className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
+                >
+                  واتساب
+                </a>
+              ) : null}
+              {SUPPORT_LINKS.telegram ? (
+                <a
+                  href={SUPPORT_LINKS.telegram}
+                  className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
+                >
+                  تلغرام
+                </a>
+              ) : null}
+              {SUPPORT_LINKS.email ? (
+                <a
+                  href={`mailto:${SUPPORT_LINKS.email}`}
+                  className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
+                >
+                  البريد الإلكتروني
+                </a>
+              ) : null}
             </div>
             <button
               type="button"
@@ -143,9 +155,6 @@ function AccountPage() {
             >
               تسجيل الخروج من هذا الجهاز
             </button>
-            <p className="text-[15px] text-muted">
-              تسجيل الخروج المحلي لا ينهي جلسات أجهزتك الأخرى. استخدم صفحة الأجهزة لإنهاء الجميع.
-            </p>
           </Card>
         </>
       )}

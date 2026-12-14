@@ -8,6 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "qa": "bunx biome check . && bun run typecheck && vp test --run",
+    "launch:check": "bun scripts/launch-check.ts",
     "deploy": "vp build && wrangler deploy",
     "cf-typegen": "wrangler types"
   },

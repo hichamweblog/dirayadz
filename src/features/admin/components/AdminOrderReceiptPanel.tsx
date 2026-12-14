@@ -114,7 +114,7 @@ export function AdminOrderReceiptPanel({
       ) : null}
 
       {status === 'pending_review' ? (
-        <label className="flex min-h-12 cursor-pointer items-start gap-2 rounded-[8px] bg-canvas p-2.5 text-[15px] font-semibold text-text">
+        <label className="flex min-h-12 cursor-pointer items-start gap-2 rounded-[8px] bg-surface p-2.5 text-[15px] font-semibold text-text">
           <input
             type="checkbox"
             checked={reconciled}

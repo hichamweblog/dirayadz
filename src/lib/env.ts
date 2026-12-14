@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { normalizeExternalSupportUrl, normalizeSupportEmail } from './support-links'
 
 /**
  * Environment access for Workers + local dev.
@@ -61,7 +62,7 @@ export function getVoucherSecrets(): {
 }
 
 export const SUPPORT_LINKS = {
-  whatsapp: 'https://wa.me/213000000000',
-  telegram: 'https://t.me/dirayadz',
-  email: 'support@dirayadz.com',
+  whatsapp: normalizeExternalSupportUrl(read('VITE_SUPPORT_WHATSAPP_URL')),
+  telegram: normalizeExternalSupportUrl(read('VITE_SUPPORT_TELEGRAM_URL')),
+  email: normalizeSupportEmail(read('VITE_SUPPORT_EMAIL')),
 } as const

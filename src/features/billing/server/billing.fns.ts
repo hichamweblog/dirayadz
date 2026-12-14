@@ -216,6 +216,29 @@ export const createOrderFn = createServerFn({ method: 'POST' })
     }
   })
 
+export const cancelOrderFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => z.object({ orderId: z.string().uuid() }).parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const { data: result, error } = await context.supabase.rpc('cancel_unpaid_order', {
+        p_order_id: data.orderId,
+      })
+      if (error) throw toAppError(error)
+      const payload = z
+        .object({ ok: z.literal(true), already_cancelled: z.boolean() })
+        .safeParse(result)
+      if (!payload.success) throw new AppError('UNKNOWN')
+
+      return actionSuccess({
+        cancelled: true,
+        alreadyCancelled: payload.data.already_cancelled,
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
 const receiptSchema = z.object({
   orderId: z.string().uuid(),
   receiptPath: z.string().min(5).max(300),

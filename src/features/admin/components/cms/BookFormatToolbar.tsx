@@ -47,7 +47,7 @@ export function BookFormatToolbar({
             key={item.kind}
             type="button"
             onClick={() => insert(item.kind)}
-            className="min-h-9 rounded-[8px] border border-border bg-canvas px-2.5 text-[14px] font-semibold text-text hover:border-primary hover:text-primary"
+            className="min-h-9 rounded-[8px] border border-border bg-surface px-2.5 text-[14px] font-semibold text-text hover:border-primary hover:text-primary"
           >
             {item.label}
           </button>
@@ -60,7 +60,7 @@ export function BookFormatToolbar({
         className={`min-h-9 rounded-[8px] border px-3 text-[14px] font-bold ${
           showPreview
             ? 'border-primary bg-primary text-on-primary'
-            : 'border-border bg-canvas text-secondary'
+            : 'border-border bg-surface text-secondary'
         }`}
       >
         {showPreview ? 'إخفاء المعاينة الحية' : 'عرض المعاينة الحية'}

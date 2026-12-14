@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { CheckIcon } from '#/components/layout/icons'
 import {
   Badge,
   Button,
@@ -8,9 +7,11 @@ import {
   ProgressBar,
   SectionTitle,
 } from '#/components/ui/primitives'
+import { hasAttemptedSubQuestion } from '#/features/learning/logic/exam-presentation'
 import type { ExamAttemptView, ExamQuestionView } from '#/features/learning/server/exam.fns'
-import { ExamSubQuestion } from './ExamSubQuestion'
-import { BookSegments, InlineFormattedText, ScripturalSourceCard } from './lesson/BookSegments'
+import { ExamQuestionContent } from './ExamQuestionContent'
+import { ExamQuestionNavigation } from './ExamQuestionNavigation'
+import { InlineFormattedText } from './lesson/BookSegments'
 
 const KIND_LABELS: Record<string, string> = {
   bac: 'بكالوريا سابقة',
@@ -31,6 +32,9 @@ export function ExamRunner({
 }) {
   const [kindFilter, setKindFilter] = useState<KindFilter>('all')
   const [index, setIndex] = useState(0)
+  const [locallyAttemptedSubQuestionIds, setLocallyAttemptedSubQuestionIds] = useState<Set<string>>(
+    new Set(),
+  )
 
   if (questions.length === 0) {
     return (
@@ -49,7 +53,10 @@ export function ExamRunner({
   const safeIndex = Math.min(index, Math.max(filtered.length - 1, 0))
   const question = filtered[safeIndex] ?? filtered[0]
 
-  const attemptedSubIds = new Set(attempts.map((attempt) => attempt.subQuestionId))
+  const attemptedSubIds = new Set([
+    ...attempts.map((attempt) => attempt.subQuestionId),
+    ...locallyAttemptedSubQuestionIds,
+  ])
   const completedCount = filtered.filter((item) =>
     item.subQuestions.every((sub) => attemptedSubIds.has(sub.id)),
   ).length
@@ -69,17 +76,15 @@ export function ExamRunner({
 
   if (!question) return null
 
-  const showSeparatePassage =
-    Boolean(question.passage) &&
-    (!question.sourceText || !question.passage?.includes(question.sourceText.body.slice(0, 24)))
-  const showMainPrompt =
-    question.subQuestions.length !== 1 || question.subQuestions[0]?.prompt !== question.prompt
+  const questionHasAttempt = hasAttemptedSubQuestion(
+    question.subQuestions.map((sub) => sub.id),
+    attemptedSubIds,
+  )
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-5">
+    <div className="mx-auto max-w-[1080px] space-y-5">
       <SectionTitle
         title="الامتحان"
-        hint="سؤال واحد في كل مرة — أجب عن المطلوب ثم اكشف الإجابة النموذجية، دون سلم تنقيط رقمي."
         action={
           <Badge>
             {safeIndex + 1} / {filtered.length}
@@ -94,10 +99,10 @@ export function ExamRunner({
             type="button"
             onClick={() => selectKind('all')}
             aria-pressed={kindFilter === 'all'}
-            className={`min-h-[44px] rounded-[8px] border px-3 text-[15px] font-semibold ${
+            className={`min-h-12 rounded-[8px] border px-3 text-[15px] font-semibold ${
               kindFilter === 'all'
                 ? 'border-primary bg-primary text-on-primary'
-                : 'border-border bg-canvas text-text'
+                : 'border-border bg-surface text-text'
             }`}
           >
             الكل ({questions.length})
@@ -110,10 +115,10 @@ export function ExamRunner({
                 type="button"
                 onClick={() => selectKind(kind)}
                 aria-pressed={kindFilter === kind}
-                className={`min-h-[44px] rounded-[8px] border px-3 text-[15px] font-semibold ${
+                className={`min-h-12 rounded-[8px] border px-3 text-[15px] font-semibold ${
                   kindFilter === kind
                     ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-canvas text-text'
+                    : 'border-border bg-surface text-text'
                 }`}
               >
                 {KIND_LABELS[kind] ?? kind} ({count})
@@ -123,101 +128,82 @@ export function ExamRunner({
         </fieldset>
       ) : null}
 
-      <ProgressBar
-        value={pct}
-        label={`التقدّم في هذه السلسلة (${completedCount} من ${filtered.length})`}
-      />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <div className="min-w-0 space-y-4">
+          <div className="space-y-4 lg:hidden">
+            <ProgressBar
+              value={pct}
+              label={`التقدّم في هذه السلسلة (${completedCount} من ${filtered.length})`}
+            />
+            {filtered.length > 1 ? (
+              <ExamQuestionNavigation
+                questions={filtered}
+                activeIndex={safeIndex}
+                attemptedSubQuestionIds={attemptedSubIds}
+                variant="mobile"
+                onSelect={selectIndex}
+              />
+            ) : null}
+          </div>
 
-      {filtered.length > 1 ? (
-        <nav aria-label="ترقيم أسئلة الامتحان" className="flex flex-wrap gap-1.5">
-          {filtered.map((item, idx) => {
-            const isCurrent = idx === safeIndex
-            const isDone = item.subQuestions.every((sub) => attemptedSubIds.has(sub.id))
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => selectIndex(idx)}
-                aria-current={isCurrent ? 'step' : undefined}
-                aria-label={`السؤال ${idx + 1}`}
-                className={`inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-[8px] border px-2.5 text-[15px] font-bold tabular ${
-                  isCurrent
-                    ? 'border-primary bg-primary text-on-primary'
-                    : isDone
-                      ? 'border-success/50 bg-success-soft text-success'
-                      : 'border-border bg-canvas text-text hover:bg-surface-soft'
-                }`}
-              >
-                {isDone && !isCurrent ? <CheckIcon className="h-3.5 w-3.5" /> : null}
-                <span>{idx + 1}</span>
-              </button>
-            )
-          })}
-        </nav>
-      ) : null}
+          <Card key={question.id} className="space-y-4 border-2 border-primary/15">
+            <ExamQuestionContent
+              question={question}
+              attempts={attempts}
+              onAttemptSaved={(subQuestionId) =>
+                setLocallyAttemptedSubQuestionIds((current) => new Set(current).add(subQuestionId))
+              }
+              onFocusItem={() => onActiveItemChange?.(question.id)}
+            />
 
-      <Card key={question.id} className="space-y-4 border-2 border-primary/15">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="info">{KIND_LABELS[question.kind] ?? question.kind}</Badge>
-          {question.year ? <Badge>{question.year}</Badge> : null}
-          {question.topic ? <Badge tone="success">{question.topic}</Badge> : null}
+            {questionHasAttempt && question.methodologyTip ? (
+              <p className="rounded-[8px] border-s-4 border-[#c98a00] bg-warning-soft/70 px-3.5 py-2.5 text-[16px] leading-7 text-text">
+                <strong className="font-bold text-warning">نصيحة التصحيح: </strong>
+                <InlineFormattedText text={question.methodologyTip} />
+              </p>
+            ) : null}
+
+            {filtered.length > 1 ? (
+              <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+                <Button
+                  size="sm"
+                  tone="ghost"
+                  disabled={safeIndex === 0}
+                  onClick={() => selectIndex(safeIndex - 1)}
+                >
+                  السؤال السابق
+                </Button>
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  disabled={safeIndex >= filtered.length - 1}
+                  onClick={() => selectIndex(safeIndex + 1)}
+                >
+                  السؤال التالي
+                </Button>
+              </div>
+            ) : null}
+          </Card>
         </div>
 
-        {question.sourceText ? <ScripturalSourceCard source={question.sourceText} /> : null}
-
-        {showSeparatePassage && question.passage ? (
-          <div className="rounded-[10px] border border-border bg-surface-soft p-4">
-            <p className="mb-1.5 text-[14px] font-bold text-primary">السند والسياق</p>
-            <BookSegments body={question.passage} />
-          </div>
-        ) : null}
-
-        {showMainPrompt ? (
-          <p className="text-[19px] leading-8 font-medium text-text">
-            <InlineFormattedText text={question.prompt} />
-          </p>
-        ) : null}
-
-        {question.methodologyTip ? (
-          <p className="rounded-[8px] border-s-4 border-[#c98a00] bg-warning-soft/70 px-3.5 py-2.5 text-[16px] leading-7 text-text">
-            <strong className="font-bold text-warning">نصيحة التصحيح: </strong>
-            <InlineFormattedText text={question.methodologyTip} />
-          </p>
-        ) : null}
-
-        <ol className="space-y-3">
-          {question.subQuestions.map((sub) => (
-            <li key={sub.id}>
-              <ExamSubQuestion
-                subQuestion={sub}
-                attempt={attempts.find((attempt) => attempt.subQuestionId === sub.id) ?? null}
-                onFocusItem={() => onActiveItemChange?.(question.id)}
+        <aside className="hidden space-y-4 lg:block">
+          <Card className="space-y-4 p-4">
+            <ProgressBar
+              value={pct}
+              label={`التقدّم في هذه السلسلة (${completedCount} من ${filtered.length})`}
+            />
+            {filtered.length > 1 ? (
+              <ExamQuestionNavigation
+                questions={filtered}
+                activeIndex={safeIndex}
+                attemptedSubQuestionIds={attemptedSubIds}
+                variant="sidebar"
+                onSelect={selectIndex}
               />
-            </li>
-          ))}
-        </ol>
-
-        {filtered.length > 1 ? (
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
-            <Button
-              size="sm"
-              tone="ghost"
-              disabled={safeIndex === 0}
-              onClick={() => selectIndex(safeIndex - 1)}
-            >
-              السؤال السابق
-            </Button>
-            <Button
-              size="sm"
-              tone="secondary"
-              disabled={safeIndex >= filtered.length - 1}
-              onClick={() => selectIndex(safeIndex + 1)}
-            >
-              السؤال التالي
-            </Button>
-          </div>
-        ) : null}
-      </Card>
+            ) : null}
+          </Card>
+        </aside>
+      </div>
     </div>
   )
 }

@@ -8,6 +8,9 @@
 | --- | --- |
 | `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | مفتاح `sb_publishable_…` (آمن للمتصفح) |
+| `VITE_SUPPORT_WHATSAPP_URL` | رابط واتساب HTTPS موثّق؛ اختياري |
+| `VITE_SUPPORT_TELEGRAM_URL` | رابط تلغرام HTTPS موثّق؛ اختياري |
+| `VITE_SUPPORT_EMAIL` | بريد دعم صحيح؛ اختياري |
 
 ضعها في `.env` محلياً وفي إعدادات البناء في Cloudflare.
 

@@ -57,7 +57,7 @@ export function UnitsGrid({ units }: { units: UnitOverview[] }) {
 
 function UnitCard({ unit }: { unit: UnitOverview }) {
   const body = (
-    <div className="flex h-full flex-col justify-between gap-3 rounded-[12px] border border-border p-4 transition-colors hover:border-control-border">
+    <div className="flex h-full flex-col justify-between gap-3 rounded-[12px] border border-border bg-surface p-4 transition-colors hover:border-control-border">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="tabular text-[15px] font-semibold text-muted">

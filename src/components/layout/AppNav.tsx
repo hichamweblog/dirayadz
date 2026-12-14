@@ -13,7 +13,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="التنقل الرئيسي"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-canvas pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto flex max-w-[1248px] items-stretch">
         {NAV_ITEMS.map(({ to, label, Icon }) => (
@@ -45,7 +45,7 @@ export function AppHeader({
   isAdmin: boolean
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-canvas/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
       <div className="mx-auto flex max-w-[1248px] items-center justify-between gap-3 px-4 py-3">
         <Brand subtitle="العلوم الإسلامية — بكالوريا" />
         <div className="flex items-center gap-2">

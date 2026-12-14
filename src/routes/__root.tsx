@@ -13,19 +13,19 @@ export const Route = createRootRoute({
       },
       {
         name: 'theme-color',
-        content: '#315787',
+        content: '#3157B7',
       },
       {
         name: 'description',
         content:
-          'دِراية — منصة العلوم الإسلامية لتلاميذ السنة الثالثة ثانوي المقبلين على بكالوريا الجزائر. افهمها. أجب بثقة.',
+          'دِراية: من الحفظ إلى الإجابة المنهجية. دروس العلوم الإسلامية للبكالوريا: تفهم المعنى، تحفظ الدرس، وتتعلّم منهجية الإجابة خطوة بخطوة.',
       },
-      { title: 'دِراية — العلوم الإسلامية للبكالوريا' },
+      { title: 'دِراية — من الحفظ إلى الإجابة المنهجية' },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
       { rel: 'manifest', href: '/manifest.webmanifest' },
-      { rel: 'icon', type: 'image/png', href: '/favicon.png' },
+      { rel: 'icon', type: 'image/svg+xml', href: '/brand-mark.svg' },
       { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' },
     ],
   }),
@@ -78,20 +78,13 @@ function NotFound() {
   )
 }
 
-function RootError({ error, reset }: { error: unknown; reset: () => void }) {
-  const message = error instanceof Error ? error.message : 'UNKNOWN'
+function RootError({ reset }: { error: unknown; reset: () => void }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-lg flex-col items-center justify-center px-6 text-center">
       <BrandMark size={56} />
       <h1 className="mt-6 text-[26px]">حدث خطأ غير متوقع</h1>
       <p className="mt-2 text-[17px] text-muted">
         تعذّر إكمال العملية. تحقّق من اتصالك بالإنترنت ثم أعد المحاولة.
-      </p>
-      <p
-        dir="ltr"
-        className="mt-3 max-w-full overflow-x-auto rounded-[8px] bg-surface-soft p-3 text-[15px] text-muted"
-      >
-        <bdi>{message}</bdi>
       </p>
       <div className="mt-6 flex gap-3">
         <button

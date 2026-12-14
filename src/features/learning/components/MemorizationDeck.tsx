@@ -61,7 +61,7 @@ export function MemorizationDeck({ items }: { items: { id: string; body: string 
                     <button
                       type="button"
                       onClick={() => toggleItem(item.id)}
-                      className="min-h-10 rounded-[8px] border border-border bg-canvas px-3 text-[14px] font-bold text-secondary hover:border-primary hover:text-primary"
+                      className="min-h-10 rounded-[8px] border border-border bg-surface px-3 text-[14px] font-bold text-secondary hover:border-primary hover:text-primary"
                     >
                       {isHidden ? 'اكشف للمراجعة' : 'أخفِ مجدداً'}
                     </button>

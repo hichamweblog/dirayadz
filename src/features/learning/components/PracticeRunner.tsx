@@ -1,7 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckIcon } from '#/components/layout/icons'
-import { Alert, Badge, Button, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ProgressBar,
+  SectionTitle,
+} from '#/components/ui/primitives'
 import { practiceAccuracy } from '#/features/access/logic/entitlement'
+import { shufflePracticeChoices } from '#/features/learning/logic/practice-choices'
 import {
   assessPracticeAttemptFn,
   type PracticeAssessment,
@@ -17,12 +26,6 @@ const SELF_ASSESSMENT: { value: PracticeAssessment; label: string }[] = [
   { value: 'incomplete', label: 'إجابتي ناقصة' },
   { value: 'needs_review', label: 'أحتاج إلى مراجعة' },
 ]
-
-const KIND_LABELS: Record<PracticeItemView['kind'], string> = {
-  practice: 'تدريب',
-  comprehension: 'فهم',
-  drill: 'تمرين سريع',
-}
 
 export function PracticeRunner({
   items,
@@ -44,6 +47,7 @@ export function PracticeRunner({
   const keys = useRef(new Map<string, string>())
 
   const item = !completed ? (items[index] ?? null) : null
+  const shuffledChoices = useMemo(() => (item ? shufflePracticeChoices(item.choices) : []), [item])
 
   useEffect(() => {
     onActiveItemChange?.(item?.id ?? null)
@@ -187,194 +191,209 @@ export function PracticeRunner({
   }
 
   const canSubmit = item.selectionMode === 'open' ? answer.trim().length > 0 : selected.length > 0
+  const completedItems = index + (result ? 1 : 0)
 
   return (
-    <div className="mx-auto max-w-[720px] space-y-4">
-      <SectionTitle
-        title="التدريب"
-        hint={`سؤال واحد في كل مرة — دقتك ${liveStats.accuracy}% من ${liveStats.attempts} إجابة مصححة.`}
-        action={
-          <Badge>
-            {index + 1} / {items.length}
-          </Badge>
-        }
-      />
+    <div className="mx-auto max-w-[1080px] gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+      <div className="min-w-0 space-y-4">
+        <SectionTitle
+          title="التدريب"
+          hint={`سؤال واحد في كل مرة — دقتك ${liveStats.accuracy}% من ${liveStats.attempts} إجابة مصححة.`}
+          action={
+            <Badge>
+              {index + 1} / {items.length}
+            </Badge>
+          }
+        />
 
-      <Card className="space-y-4">
-        <div className="flex flex-wrap gap-2">
-          <Badge tone="info">{KIND_LABELS[item.kind] ?? item.kind}</Badge>
-          {item.skill ? <Badge>{item.skill}</Badge> : null}
-        </div>
+        <Card className="space-y-4">
+          {item.sourceText && !item.prompt.includes(item.sourceText.body) ? (
+            <ScripturalSourceCard source={item.sourceText} />
+          ) : null}
 
-        {item.sourceText && !item.prompt.includes(item.sourceText.body.slice(0, 24)) ? (
-          <ScripturalSourceCard source={item.sourceText} />
-        ) : null}
+          <p className="lesson-prose text-[19px]">
+            <InlineFormattedText text={item.prompt} />
+          </p>
 
-        <p className="lesson-prose text-[19px]">
-          <InlineFormattedText text={item.prompt} />
-        </p>
-
-        {item.selectionMode === 'open' ? (
-          <label className="block">
-            <span className="mb-1 block text-[16px] font-semibold text-text">إجابتك</span>
-            <textarea
-              value={answer}
-              onChange={(event) => setAnswer(event.target.value)}
-              rows={5}
-              maxLength={4000}
-              disabled={result !== null || submitting}
-              placeholder="اكتب إجابتك قبل الاطلاع على النموذج."
-              className="w-full rounded-[8px] border-2 border-control-border px-3 py-2 text-[17px] leading-8 disabled:bg-surface-soft"
-            />
-          </label>
-        ) : (
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-[15px] font-semibold text-muted">
-              {item.selectionMode === 'multiple' ? 'اختر كل الإجابات الصحيحة' : 'اختر إجابة واحدة'}
-            </legend>
-            <ul className="space-y-2">
-              {item.choices.map((choice) => {
-                const isSelected = selected.includes(choice.id)
-                const isCorrect = result?.correctChoiceIds.includes(choice.id) ?? false
-                const isWrongPick = result !== null && isSelected && !isCorrect
-                return (
-                  <li key={choice.id}>
-                    <button
-                      type="button"
-                      disabled={result !== null || submitting}
-                      onClick={() => toggleChoice(choice.id)}
-                      aria-pressed={isSelected}
-                      className={`flex min-h-[56px] w-full items-center gap-3 rounded-[8px] border-2 px-4 py-3 text-start text-[17px] ${
-                        isCorrect
-                          ? 'border-success bg-success-soft'
-                          : isWrongPick
-                            ? 'border-danger bg-danger-soft'
-                            : isSelected
-                              ? 'border-primary bg-surface-soft'
-                              : 'border-border'
-                      }`}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-control-border text-[15px] font-semibold"
+          {item.selectionMode === 'open' ? (
+            <label className="block">
+              <span className="mb-1 block text-[16px] font-semibold text-text">إجابتك</span>
+              <textarea
+                value={answer}
+                onChange={(event) => setAnswer(event.target.value)}
+                rows={5}
+                maxLength={4000}
+                disabled={result !== null || submitting}
+                placeholder="اكتب إجابتك قبل الاطلاع على النموذج."
+                className="w-full rounded-[8px] border-2 border-control-border px-3 py-2 text-[17px] leading-8 disabled:bg-surface-soft"
+              />
+            </label>
+          ) : (
+            <fieldset className="space-y-2">
+              <legend className="mb-1 text-[15px] font-semibold text-muted">
+                {item.selectionMode === 'multiple'
+                  ? 'اختر كل الإجابات الصحيحة'
+                  : 'اختر إجابة واحدة'}
+              </legend>
+              <ul className="space-y-2">
+                {shuffledChoices.map((choice, choiceIndex) => {
+                  const isSelected = selected.includes(choice.id)
+                  const isCorrect = result?.correctChoiceIds.includes(choice.id) ?? false
+                  const isWrongPick = result !== null && isSelected && !isCorrect
+                  return (
+                    <li key={choice.id}>
+                      <button
+                        type="button"
+                        disabled={result !== null || submitting}
+                        onClick={() => toggleChoice(choice.id)}
+                        aria-pressed={isSelected}
+                        className={`flex min-h-[56px] w-full items-center gap-3 rounded-[8px] border-2 px-4 py-3 text-start text-[17px] ${
+                          isCorrect
+                            ? 'border-success bg-success-soft'
+                            : isWrongPick
+                              ? 'border-danger bg-danger-soft'
+                              : isSelected
+                                ? 'border-primary bg-surface-soft'
+                                : 'border-border'
+                        }`}
                       >
-                        {isCorrect ? <CheckIcon className="text-success" /> : choice.id}
-                      </span>
-                      <span>{choice.body}</span>
-                      {isSelected && !isCorrect ? (
-                        <span className="ms-auto text-[15px] text-danger">اختيارك</span>
-                      ) : null}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </fieldset>
-        )}
+                        <span
+                          aria-hidden="true"
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-control-border text-[15px] font-semibold"
+                        >
+                          {isCorrect ? <CheckIcon className="text-success" /> : choiceIndex + 1}
+                        </span>
+                        <span>{choice.body}</span>
+                        {isSelected && !isCorrect ? (
+                          <span className="ms-auto text-[15px] text-danger">اختيارك</span>
+                        ) : null}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </fieldset>
+          )}
 
-        {result === null ? (
-          <button
-            type="button"
-            onClick={() => void submit()}
-            disabled={!canSubmit || submitting}
-            className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary disabled:opacity-60"
-          >
-            {submitting
-              ? 'جارٍ التصحيح…'
-              : item.selectionMode === 'open'
-                ? 'أرسل إجابتي'
-                : 'تحقق من الإجابة'}
-          </button>
-        ) : item.selectionMode === 'open' ? (
-          <div className="space-y-3">
-            <Alert tone="info" title="تم حفظ إجابتك">
-              قارن محاولتك بالنموذج، ثم قيّم إجابتك بصدق.
-            </Alert>
-            {result.modelAnswer ? (
-              <div className="rounded-[8px] bg-surface-soft p-3">
-                <p className="text-[15px] font-semibold text-secondary">الإجابة النموذجية</p>
-                <p className="mt-1 whitespace-pre-line text-[17px] leading-8">
-                  {result.modelAnswer}
-                </p>
-              </div>
-            ) : null}
-            {result.selfCheckCriteria.length > 0 ? (
-              <div>
-                <p className="text-[15px] font-semibold text-muted">عناصر التحقق</p>
-                <ul className="mt-1 list-inside list-disc text-[15px] leading-7 text-muted">
-                  {result.selfCheckCriteria.map((criterion) => (
-                    <li key={criterion}>{criterion}</li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {result.explanation ? (
-              <p className="text-[15px] leading-7 text-muted">{result.explanation}</p>
-            ) : null}
-            <div>
-              <p className="mb-1 text-[16px] font-semibold">قيّم إجابتك</p>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                {SELF_ASSESSMENT.map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void assess(option.value)}
-                    aria-pressed={result.selfAssessment === option.value}
-                    className={`min-h-[52px] flex-1 rounded-[8px] border-2 px-3 text-[16px] font-semibold ${
-                      result.selfAssessment === option.value
-                        ? 'border-primary bg-surface-soft text-primary'
-                        : 'border-border text-text'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {result === null ? (
             <button
               type="button"
-              onClick={() => next()}
-              className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary"
+              onClick={() => void submit()}
+              disabled={!canSubmit || submitting}
+              className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary disabled:opacity-60"
             >
-              {index + 1 >= items.length ? 'إنهاء الجولة' : 'السؤال التالي'}
+              {submitting
+                ? 'جارٍ التصحيح…'
+                : item.selectionMode === 'open'
+                  ? 'أرسل إجابتي'
+                  : 'تحقق من الإجابة'}
             </button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <Alert
-              tone={result.isCorrect ? 'success' : 'danger'}
-              title={result.isCorrect ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}
-            >
-              <p className="leading-8">{result.explanation}</p>
-            </Alert>
-            <div className="flex flex-col gap-2 sm:flex-row">
+          ) : item.selectionMode === 'open' ? (
+            <div className="space-y-3">
+              <Button type="button" size="lg" disabled className="w-full">
+                تم حفظ المحاولة
+              </Button>
+              <Alert tone="info" title="تم حفظ إجابتك">
+                قارن محاولتك بالنموذج، ثم قيّم إجابتك بصدق.
+              </Alert>
+              {result.modelAnswer ? (
+                <div className="rounded-[8px] bg-surface-soft p-3">
+                  <p className="text-[15px] font-semibold text-secondary">الإجابة النموذجية</p>
+                  <p className="mt-1 whitespace-pre-line text-[17px] leading-8">
+                    {result.modelAnswer}
+                  </p>
+                </div>
+              ) : null}
+              {result.selfCheckCriteria.length > 0 ? (
+                <div>
+                  <p className="text-[15px] font-semibold text-muted">عناصر التحقق</p>
+                  <ul className="mt-1 list-inside list-disc text-[15px] leading-7 text-muted">
+                    {result.selfCheckCriteria.map((criterion) => (
+                      <li key={criterion}>{criterion}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {result.explanation ? (
+                <p className="text-[15px] leading-7 text-muted">{result.explanation}</p>
+              ) : null}
+              <div>
+                <p className="mb-1 text-[16px] font-semibold">قيّم إجابتك</p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {SELF_ASSESSMENT.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void assess(option.value)}
+                      aria-pressed={result.selfAssessment === option.value}
+                      className={`min-h-[52px] flex-1 rounded-[8px] border-2 px-3 text-[16px] font-semibold ${
+                        result.selfAssessment === option.value
+                          ? 'border-primary bg-surface-soft text-primary'
+                          : 'border-border text-text'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => next()}
-                className="inline-flex h-[52px] flex-1 items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary"
+                className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary"
               >
                 {index + 1 >= items.length ? 'إنهاء الجولة' : 'السؤال التالي'}
               </button>
-              {result.relatedPracticeId ? (
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <Button type="button" size="lg" disabled className="w-full">
+                تم إرسال الإجابة
+              </Button>
+              <Alert
+                tone={result.isCorrect ? 'success' : 'danger'}
+                title={result.isCorrect ? 'إجابة صحيحة' : 'إجابة غير صحيحة'}
+              >
+                <p className="leading-8">{result.explanation}</p>
+              </Alert>
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <button
                   type="button"
-                  onClick={() => next(result.relatedPracticeId ?? undefined)}
-                  className="inline-flex h-[52px] flex-1 items-center justify-center rounded-[8px] border-2 border-control-border px-5 text-[17px] font-semibold text-link"
+                  onClick={() => next()}
+                  className="inline-flex h-[52px] flex-1 items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary"
                 >
-                  تدريب بديل على نفس المفهوم
+                  {index + 1 >= items.length ? 'إنهاء الجولة' : 'السؤال التالي'}
                 </button>
-              ) : null}
+                {result.relatedPracticeId ? (
+                  <button
+                    type="button"
+                    onClick={() => next(result.relatedPracticeId ?? undefined)}
+                    className="inline-flex h-[52px] flex-1 items-center justify-center rounded-[8px] border-2 border-control-border px-5 text-[17px] font-semibold text-link"
+                  >
+                    تدريب بديل على نفس المفهوم
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {error ? <Alert tone="danger">{error}</Alert> : null}
-      </Card>
+          {error ? <Alert tone="danger">{error}</Alert> : null}
+        </Card>
+      </div>
 
-      <p className="text-center text-[15px] text-muted">
-        التصحيح يتم على الخادم، ولا تُرسل الإجابة الصحيحة أو النموذج قبل تسليم إجابتك.
-      </p>
+      <aside className="hidden lg:block">
+        <Card className="space-y-4 p-4">
+          <SectionTitle title="تقدّم الجولة" />
+          <ProgressBar
+            value={Math.round((completedItems / items.length) * 100)}
+            label={`أُنجز ${completedItems} من ${items.length} أسئلة`}
+          />
+          <p className="text-[16px] leading-7 text-muted">السؤال الحالي: {index + 1}</p>
+          <p className="text-[16px] leading-7 text-muted">إجابات مصححة: {liveStats.attempts}</p>
+          <p className="text-[16px] leading-7 text-muted">الدقة: {liveStats.accuracy}%</p>
+        </Card>
+      </aside>
     </div>
   )
 }

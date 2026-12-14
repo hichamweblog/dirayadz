@@ -60,7 +60,7 @@ export function ReportDialog({
       </button>
 
       {open ? (
-        <div className="mt-3 space-y-3 rounded-[12px] border border-border bg-canvas p-4">
+        <div className="mt-3 space-y-3 rounded-[12px] border border-border bg-surface p-4">
           <p className="text-[15px] text-muted">
             يُرفق البلاغ تلقائياً بالوحدة والتبويب الحالي حتى يصل إلى لوحة المراجعة.
           </p>

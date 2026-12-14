@@ -177,7 +177,7 @@ function SegmentBlock({ segment }: { segment: BookSegment }) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border bg-canvas">
+          <tbody className="divide-y divide-border bg-surface">
             {keyedRows.map((row, rowIndex) => (
               <tr key={row.key} className={rowIndex % 2 === 1 ? 'bg-surface-soft/45' : ''}>
                 {withUniqueKeys(row.value, (cell) => `${row.key}-${cell}`).map((cell) => (

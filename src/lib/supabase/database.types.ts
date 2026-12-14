@@ -1742,6 +1742,12 @@ p_unit_id: string
         }
         Returns: boolean
       }
+      cancel_unpaid_order: {
+        Args: {
+p_order_id: string
+        }
+        Returns: Json
+      }
       confirm_cod_delivery: {
         Args: {
 p_order_id: string

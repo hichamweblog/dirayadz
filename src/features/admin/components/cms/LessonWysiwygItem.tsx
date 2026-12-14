@@ -36,7 +36,7 @@ export function InlineTextBlockEditor({
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
 
   return (
-    <div className="space-y-3 rounded-[12px] border-2 border-primary bg-canvas p-4 shadow-sm">
+    <div className="space-y-3 rounded-[12px] border-2 border-primary bg-surface p-4 shadow-sm">
       <BookFormatToolbar
         textareaRef={textareaRef}
         value={body}
@@ -231,7 +231,7 @@ export function InlineSimpleItemCard({
 
   if (isEditing) {
     return (
-      <div className="space-y-3 rounded-[10px] border-2 border-primary bg-canvas p-3.5">
+      <div className="space-y-3 rounded-[10px] border-2 border-primary bg-surface p-3.5">
         {entity === 'religious_text' ? (
           <div className="grid gap-2 md:grid-cols-4">
             <Field label="النوع">
@@ -306,12 +306,12 @@ export function InlineSimpleItemCard({
   }
 
   return (
-    <div className="group relative rounded-[10px] border border-transparent p-2 transition hover:border-primary/40 hover:bg-canvas/70">
+    <div className="group relative rounded-[10px] border border-transparent p-2 transition hover:border-primary/40 hover:bg-surface/70">
       <div className="mb-1 flex justify-end">
         <button
           type="button"
           onClick={onStartEdit}
-          className="min-h-8 rounded-[6px] border border-border bg-canvas px-2.5 text-[13px] font-semibold text-primary hover:border-primary"
+          className="min-h-8 rounded-[6px] border border-border bg-surface px-2.5 text-[13px] font-semibold text-primary hover:border-primary"
         >
           تعديل
         </button>
@@ -337,7 +337,7 @@ export function EditableStatusRibbon({ status, onEdit }: { status?: string; onEd
       <button
         type="button"
         onClick={onEdit}
-        className="min-h-8 rounded-[6px] border border-border bg-canvas px-2.5 text-[13px] font-bold text-primary hover:border-primary hover:bg-surface-soft"
+        className="min-h-8 rounded-[6px] border border-border bg-surface px-2.5 text-[13px] font-bold text-primary hover:border-primary hover:bg-surface-soft"
       >
         تعديل مباشر
       </button>

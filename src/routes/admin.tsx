@@ -59,7 +59,7 @@ function AdminLayout() {
 
   return (
     <div className="min-h-dvh bg-surface-soft/40">
-      <header className="border-b border-border bg-canvas">
+      <header className="border-b border-border bg-surface">
         <div className="mx-auto flex max-w-[1100px] flex-wrap items-center justify-between gap-2 px-4 py-3">
           <div className="flex items-center gap-3">
             <BrandMark size={36} />

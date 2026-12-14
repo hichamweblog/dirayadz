@@ -1,11 +1,12 @@
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, SectionTitle } from '#/components/ui/primitives'
-import { ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
+import { canCancelUnpaidOrder, ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
 import type { PaymentInfo } from '#/features/billing/logic/receipt'
 import { activateOrderFn, getOrderVoucherCodeFn } from '#/features/billing/server/billing.fns'
 import { formatArabicDate } from '#/lib/dates'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
+import { CancelOrderButton } from './CancelOrderButton'
 import { ReceiptUploadForm } from './ReceiptUploadForm'
 
 export type StudentOrderView = {
@@ -43,12 +44,14 @@ export function OrderListCard({
 }) {
   const router = useRouter()
   const [uploadOrderId, setUploadOrderId] = useState<string | null>(null)
+  const [cancelNotice, setCancelNotice] = useState<string | null>(null)
 
   if (orders.length === 0) return null
 
   return (
     <Card>
       <SectionTitle title="طلباتك" />
+      {cancelNotice ? <Alert tone="success">{cancelNotice}</Alert> : null}
       <ul className="divide-y divide-border">
         {orders.map((order) => {
           const canUpload =
@@ -92,7 +95,9 @@ export function OrderListCard({
                         ? 'success'
                         : order.status === 'rejected'
                           ? 'danger'
-                          : 'warning'
+                          : order.status === 'cancelled'
+                            ? 'neutral'
+                            : 'warning'
                     }
                   >
                     {ORDER_STATUS_LABELS[order.status] ?? order.status}
@@ -112,6 +117,14 @@ export function OrderListCard({
 
                   {canActivateOrGift && !hasActiveSubscription ? (
                     <ActivateButton orderId={order.id} />
+                  ) : null}
+                  {canCancelUnpaidOrder(order.status, order.hasReceipt) ? (
+                    <CancelOrderButton
+                      orderId={order.id}
+                      onCancelled={() =>
+                        setCancelNotice('أُلغي الطلب. يمكنك الآن اختيار طريقة دفع أخرى.')
+                      }
+                    />
                   ) : null}
                 </div>
               </div>

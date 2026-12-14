@@ -11,6 +11,9 @@ const attemptSchema = z.object({
   studentAnswer: z.string().max(4000).optional().default(''),
   idempotencyKey: z.string().uuid(),
 })
+const attemptBatchSchema = z.object({
+  attempts: z.array(attemptSchema).min(1).max(50),
+})
 
 const selfAssessmentSchema = z.enum(['precise', 'incomplete', 'needs_review'])
 
@@ -160,23 +163,32 @@ export const getUnitExamFn = createServerFn({ method: 'GET' })
     }
   })
 
-export const recordExamAttemptFn = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => attemptSchema.parse(input))
+export const recordExamAttemptBatchFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => attemptBatchSchema.parse(input))
   .handler(async ({ data }) => {
     try {
       const context = await requireUser()
-      const { data: result, error } = await context.supabase.rpc('record_exam_attempt', {
-        p_sub_question_id: data.subQuestionId,
-        p_student_answer: data.studentAnswer,
-        p_idempotency_key: data.idempotencyKey,
-      })
-      if (error) throw toAppError(error)
+      const savedAttempts = await Promise.all(
+        data.attempts.map(async (attempt) => {
+          const { data: result, error } = await context.supabase.rpc('record_exam_attempt', {
+            p_sub_question_id: attempt.subQuestionId,
+            p_student_answer: attempt.studentAnswer,
+            p_idempotency_key: attempt.idempotencyKey,
+          })
+          if (error) throw toAppError(error)
 
-      const payload = result as Record<string, unknown> | null
-      const attemptId =
-        payload && typeof payload.attempt_id === 'string' ? payload.attempt_id : null
-      if (!attemptId) throw toAppError('UNKNOWN')
-      return actionSuccess({ attemptId })
+          const payload = result as Record<string, unknown> | null
+          const attemptId =
+            payload && typeof payload.attempt_id === 'string' ? payload.attempt_id : null
+          if (!attemptId) throw toAppError('UNKNOWN')
+          return {
+            attemptId,
+            subQuestionId: attempt.subQuestionId,
+            studentAnswer: attempt.studentAnswer,
+          }
+        }),
+      )
+      return actionSuccess({ attempts: savedAttempts })
     } catch (error) {
       return actionFailure(error)
     }

@@ -123,7 +123,7 @@ function UnitPage() {
 
       <nav
         aria-label="تبويبات الوحدة"
-        className="sticky top-[68px] z-20 -mx-1 bg-canvas/95 px-1 py-1 backdrop-blur md:top-[104px]"
+        className="sticky top-[68px] z-20 -mx-1 bg-surface/95 px-1 py-1 backdrop-blur md:top-[104px]"
       >
         <ul className="flex gap-1 overflow-x-auto">
           {TABS.map((item) => (
@@ -175,6 +175,7 @@ function UnitPage() {
       {tab === 'review' && 'flashcards' in payload ? (
         <ReviewPanel
           key={unitId}
+          unitId={unitId}
           mindmap={payload.mindmap}
           memorization={payload.memorization}
           flashcards={payload.flashcards}

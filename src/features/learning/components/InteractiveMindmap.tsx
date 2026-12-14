@@ -91,7 +91,7 @@ export function InteractiveMindmap({
                 className={`min-h-11 rounded-[8px] border px-3 text-[14px] font-bold transition-colors ${
                   viewMode === 'interactive'
                     ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-canvas text-text hover:bg-surface-soft'
+                    : 'border-border bg-surface text-text hover:bg-surface-soft'
                 }`}
               >
                 تركيز تفاعلي
@@ -103,7 +103,7 @@ export function InteractiveMindmap({
                 className={`min-h-11 rounded-[8px] border px-3 text-[14px] font-bold transition-colors ${
                   viewMode === 'full'
                     ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-canvas text-text hover:bg-surface-soft'
+                    : 'border-border bg-surface text-text hover:bg-surface-soft'
                 }`}
               >
                 الشجرة كاملة
@@ -144,7 +144,7 @@ export function InteractiveMindmap({
                   return (
                     <li
                       key={branch.id}
-                      className={`rounded-[14px] border-2 bg-canvas transition-all ${
+                      className={`rounded-[14px] border-2 bg-surface transition-all ${
                         selected
                           ? 'border-primary shadow-md ring-2 ring-primary/15'
                           : 'border-border hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-sm'
@@ -195,7 +195,7 @@ export function InteractiveMindmap({
               {activeBranch ? (
                 <div
                   aria-live="polite"
-                  className="mt-5 space-y-4 rounded-[16px] border border-border bg-canvas p-4 shadow-sm sm:p-5"
+                  className="mt-5 space-y-4 rounded-[16px] border border-border bg-surface p-4 shadow-sm sm:p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
                     <div className="flex items-center gap-3">
@@ -247,7 +247,7 @@ export function InteractiveMindmap({
               {roots.map((branch, idx) => (
                 <div
                   key={branch.id}
-                  className="space-y-3 rounded-[14px] border border-border bg-canvas p-4 shadow-sm"
+                  className="space-y-3 rounded-[14px] border border-border bg-surface p-4 shadow-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
                     <div className="flex items-center gap-2.5">

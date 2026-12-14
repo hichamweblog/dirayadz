@@ -32,7 +32,7 @@ export function LessonElementStepper({
           <span className="text-secondary">
             كتاب دِراية المساعد · السنة الثالثة ثانوي — جميع الشعب
           </span>
-          <span className="rounded-full bg-canvas px-3 py-0.5 text-primary">
+          <span className="rounded-full bg-surface px-3 py-0.5 text-primary">
             01 افهم · 02 حلّل · 03 طبّق
           </span>
         </div>
@@ -43,7 +43,7 @@ export function LessonElementStepper({
           </p>
         ) : null}
         {objective ? (
-          <div className="rounded-[8px] border border-border bg-canvas px-3.5 py-2.5 text-[17px] leading-8 text-text">
+          <div className="rounded-[8px] border border-border bg-surface px-3.5 py-2.5 text-[17px] leading-8 text-text">
             <span className="font-bold text-primary">هدف الوحدة: </span>
             {objective}
           </div>
@@ -73,7 +73,7 @@ export function LessonElementStepper({
                         ? 'border-primary bg-surface-soft text-primary'
                         : step.isDone
                           ? 'border-success/40 bg-success-soft/50 text-text'
-                          : 'border-border bg-canvas text-text hover:bg-surface-soft/50'
+                          : 'border-border bg-surface text-text hover:bg-surface-soft/50'
                     }`}
                   >
                     <span

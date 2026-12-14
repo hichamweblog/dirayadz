@@ -62,7 +62,7 @@ export function RevisionsDrawer({
             return (
               <li
                 key={revId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-canvas px-3 py-2 text-[15px]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-surface px-3 py-2 text-[15px]"
               >
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">

@@ -17,7 +17,9 @@ function AuthCallbackPage() {
   const { code, error_description } = Route.useSearch()
   const router = useRouter()
   const startedRef = useRef(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(error_description ?? null)
+  const [errorMessage, setErrorMessage] = useState<string | null>(
+    error_description ? 'تعذّر تسجيل الدخول. أعد المحاولة من الصفحة الرئيسية.' : null,
+  )
 
   useEffect(() => {
     if (startedRef.current || !code) return
@@ -30,8 +32,8 @@ function AuthCallbackPage() {
           replace: true,
         }),
       )
-      .catch((error: unknown) => {
-        setErrorMessage(error instanceof Error ? error.message : 'تعذّر إتمام تسجيل الدخول')
+      .catch(() => {
+        setErrorMessage('تعذّر إتمام تسجيل الدخول. أعد المحاولة من الصفحة الرئيسية.')
       })
   }, [code, router])
 

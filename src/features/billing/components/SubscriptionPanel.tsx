@@ -1,6 +1,10 @@
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
+import {
+  ALGERIAN_WILAYAS,
+  getCommunesForWilaya,
+} from '#/features/billing/data/algerian-administrative-divisions'
 import { CONTRACT_SUMMARY_AR, deliverySchema, orderTotal } from '#/features/billing/logic/order'
 import type { PaymentInfo } from '#/features/billing/logic/receipt'
 import { createOrderFn } from '#/features/billing/server/billing.fns'
@@ -94,12 +98,16 @@ export function SubscriptionPanel({
   return (
     <div className="space-y-5">
       <Card className="space-y-3">
-        <SectionTitle title="اشتراك موسم البكالوريا" hint={plan.name} />
-        <div className="flex flex-wrap items-end gap-2">
-          <span className="font-heading text-[34px] font-extrabold text-primary tabular">
-            {plan.priceDzd.toLocaleString('en-US')}
-          </span>
-          <span className="pb-1 text-[16px] text-muted">دج — حتى 30 جوان</span>
+        <SectionTitle title="الاشتراك والدفع وتفعيل الموسم" hint={plan.name} />
+        <div className="rounded-[12px] border-2 border-primary/20 bg-surface-soft p-4">
+          <p className="text-[16px] font-semibold text-muted">قيمة الاشتراك لهذا الموسم</p>
+          <div className="mt-1 flex flex-wrap items-end gap-2">
+            <span className="font-heading text-[38px] font-extrabold text-primary tabular">
+              {plan.priceDzd.toLocaleString('en-US')}
+            </span>
+            <span className="pb-1 text-[18px] font-bold text-text">دج فقط</span>
+          </div>
+          <p className="mt-1 text-[16px] text-muted">تفعيل الموسم حتى 30 جوان</p>
         </div>
         {plan.deliveryFeeDzd > 0 ? (
           <p className="text-[15px] text-muted">
@@ -167,20 +175,39 @@ export function SubscriptionPanel({
                   />
                 </Field>
                 <Field label="الولاية">
-                  <input
+                  <select
                     name="wilaya"
                     className={inputClass}
                     value={delivery.wilaya}
-                    onChange={(event) => setDelivery({ ...delivery, wilaya: event.target.value })}
-                  />
+                    required
+                    onChange={(event) =>
+                      setDelivery({ ...delivery, wilaya: event.target.value, commune: '' })
+                    }
+                  >
+                    <option value="">اختر الولاية</option>
+                    {ALGERIAN_WILAYAS.map((wilaya) => (
+                      <option key={wilaya.id} value={wilaya.name}>
+                        {wilaya.name}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="البلدية">
-                  <input
+                  <select
                     name="commune"
                     className={inputClass}
                     value={delivery.commune}
+                    required
+                    disabled={!delivery.wilaya}
                     onChange={(event) => setDelivery({ ...delivery, commune: event.target.value })}
-                  />
+                  >
+                    <option value="">اختر البلدية</option>
+                    {getCommunesForWilaya(delivery.wilaya).map((commune) => (
+                      <option key={commune} value={commune}>
+                        {commune}
+                      </option>
+                    ))}
+                  </select>
                 </Field>
                 <Field label="نوع التوصيل">
                   <select

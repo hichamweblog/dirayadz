@@ -10,6 +10,17 @@ export type LandingUnit = {
   officialUnitNumbers: number[]
 }
 
+export type LandingData = {
+  units: LandingUnit[]
+  season: {
+    nameAr: string
+    endsOn: string
+    enrollmentOpen: boolean
+    messageAr: string | null
+  } | null
+  priceDzd: number | null
+}
+
 /**
  * Public marketing payload: published unit catalogue, active season and price.
  * No lesson, flashcard, practice or exam content is included.

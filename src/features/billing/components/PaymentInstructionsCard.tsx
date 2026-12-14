@@ -29,7 +29,7 @@ function CopyableFieldRow({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-canvas px-3 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-[8px] border border-border bg-surface px-3 py-2.5">
       <div className="min-w-0">
         <p className="text-[15px] text-muted">{label}</p>
         <p className="mt-0.5 break-all font-mono text-[18px] font-bold text-text" dir="ltr">
@@ -60,7 +60,7 @@ function StaticInfoRow({
   ltr?: boolean
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-canvas px-3 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface px-3 py-2.5">
       <span className="text-[15px] text-muted">{label}</span>
       <span className="text-[17px] font-bold text-text" dir={ltr ? 'ltr' : 'rtl'}>
         {ltr ? <bdi>{value}</bdi> : value}
@@ -101,7 +101,7 @@ export function PaymentInstructionsCard({
               />
             ) : null}
           </div>
-          <div className="space-y-2 rounded-[8px] bg-canvas p-3.5 text-[16px] leading-8 text-text">
+          <div className="space-y-2 rounded-[8px] bg-surface p-3.5 text-[16px] leading-8 text-text">
             <p className="font-bold">خطوات الدفع:</p>
             <ol className="list-decimal space-y-1.5 ps-6">
               <li>
@@ -156,7 +156,7 @@ export function PaymentInstructionsCard({
               />
             ) : null}
           </div>
-          <div className="space-y-2 rounded-[8px] bg-canvas p-3.5 text-[16px] leading-8 text-text">
+          <div className="space-y-2 rounded-[8px] bg-surface p-3.5 text-[16px] leading-8 text-text">
             <p className="font-bold">خطوات الدفع:</p>
             <ol className="list-decimal space-y-1.5 ps-6">
               <li>توجّه إلى أقرب مكتب بريد واملأ استمارة الدفع البريدي بالمعلومات الموضحة أعلاه.</li>
@@ -178,7 +178,7 @@ export function PaymentInstructionsCard({
       )}
 
       {payment.instructionsAr ? (
-        <p className="rounded-[8px] border border-border bg-canvas p-3 text-[15px] leading-7 text-text">
+        <p className="rounded-[8px] border border-border bg-surface p-3 text-[15px] leading-7 text-text">
           {payment.instructionsAr}
         </p>
       ) : null}

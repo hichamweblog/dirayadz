@@ -109,7 +109,7 @@ function ExamQuestionCard({
           return (
             <li
               key={String(sub.id)}
-              className="space-y-2.5 rounded-[10px] border border-border bg-canvas p-4"
+              className="space-y-2.5 rounded-[10px] border border-border bg-surface p-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{String(sub.label ?? '1')}</Badge>
@@ -265,7 +265,7 @@ export function ExamWysiwygTab({
                 className={`min-h-10 rounded-[8px] border px-3 text-[14px] font-semibold ${
                   kindFilter === kind
                     ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-canvas text-text'
+                    : 'border-border bg-surface text-text'
                 }`}
               >
                 {kind === 'all' ? 'الكل' : (KIND_LABELS[kind] ?? kind)} ({count})
@@ -288,7 +288,7 @@ export function ExamWysiwygTab({
               className={`inline-flex h-10 min-w-10 items-center justify-center rounded-[8px] border px-2.5 text-[14px] font-bold tabular ${
                 idx === safeIndex
                   ? 'border-primary bg-primary text-on-primary'
-                  : 'border-border bg-canvas text-text hover:bg-surface-soft'
+                  : 'border-border bg-surface text-text hover:bg-surface-soft'
               }`}
             >
               {idx + 1}

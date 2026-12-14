@@ -1,8 +1,15 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Alert, Badge, EmptyState } from '#/components/ui/primitives'
+import { useState } from 'react'
+import { Alert, Badge, Button, EmptyState } from '#/components/ui/primitives'
+import { AllCardsReview } from '#/features/learning/components/AllCardsReview'
 import { FlashcardStage, FsrsRatingBar } from '#/features/learning/components/FlashcardStage'
 import { useCardReview } from '#/features/learning/hooks/use-card-review'
-import { getReviewQueueFn } from '#/features/learning/server/review.fns'
+import {
+  type AllReviewFlashcard,
+  getAllReviewFlashcardsFn,
+  getReviewQueueFn,
+} from '#/features/learning/server/review.fns'
+import { appErrorMessage } from '#/lib/errors'
 
 export const Route = createFileRoute('/_app/review')({
   loader: () => getReviewQueueFn(),
@@ -11,6 +18,27 @@ export const Route = createFileRoute('/_app/review')({
 
 function ReviewCenterPage() {
   const result = Route.useLoaderData()
+  const [allCards, setAllCards] = useState<AllReviewFlashcard[] | null>(null)
+  const [loadingAllCards, setLoadingAllCards] = useState(false)
+  const [allCardsError, setAllCardsError] = useState<string | null>(null)
+
+  async function loadAllCards() {
+    if (loadingAllCards) return
+    setLoadingAllCards(true)
+    setAllCardsError(null)
+    try {
+      const response = await getAllReviewFlashcardsFn()
+      if (!response.ok) {
+        setAllCardsError(response.message)
+      } else {
+        setAllCards(response.data.cards)
+      }
+    } catch {
+      setAllCardsError(appErrorMessage('DATABASE_UNAVAILABLE'))
+    } finally {
+      setLoadingAllCards(false)
+    }
+  }
 
   if (!result.ok) {
     return (
@@ -26,9 +54,7 @@ function ReviewCenterPage() {
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-[28px]">المراجعة</h1>
-          <p className="mt-1 text-[17px] text-muted">
-            {season.nameAr} — جدولة التكرار المتباعد تُحسب على الخادم وتُحفظ لكل موسم.
-          </p>
+          <p className="mt-1 text-[17px] text-muted">{season.nameAr} — راجع بطاقاتك المستحقة.</p>
         </div>
         <div className="flex gap-2">
           <Badge tone="warning">مستحقة: {dueCount}</Badge>
@@ -36,7 +62,31 @@ function ReviewCenterPage() {
         </div>
       </header>
 
-      <ReviewSession cards={cards} />
+      {allCards ? (
+        <AllCardsReview
+          cards={allCards}
+          onExit={() => setAllCards(null)}
+          badgeLabel="جميع البطاقات"
+          emptyTitle="لا توجد بطاقات متاحة"
+          emptyDescription="لا توجد بطاقات مراجعة متاحة حالياً."
+          exitLabel="العودة إلى المراجعة"
+        />
+      ) : (
+        <>
+          <div className="space-y-3">
+            <Button
+              type="button"
+              tone="secondary"
+              disabled={loadingAllCards}
+              onClick={() => void loadAllCards()}
+            >
+              {loadingAllCards ? 'جارٍ تحميل البطاقات…' : 'مراجعة جميع البطاقات المتاحة'}
+            </Button>
+            {allCardsError ? <Alert tone="danger">{allCardsError}</Alert> : null}
+          </div>
+          <ReviewSession cards={cards} />
+        </>
+      )}
     </div>
   )
 }

@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { deliverySchema, generateOrderReference, ORDER_STATUS_LABELS, orderTotal } from './order'
+import { describe, expect, it } from 'vite-plus/test'
+import { ALGERIAN_WILAYAS } from '../data/algerian-administrative-divisions'
+import {
+  canCancelUnpaidOrder,
+  deliverySchema,
+  generateOrderReference,
+  ORDER_STATUS_LABELS,
+  orderTotal,
+} from './order'
 
 describe('order pricing', () => {
   it('adds the delivery fee to the plan price', () => {
@@ -23,6 +30,30 @@ describe('order pricing', () => {
 })
 
 describe('delivery schema', () => {
+  it('includes all 69 wilayas and 1,541 communes', () => {
+    expect(ALGERIAN_WILAYAS).toHaveLength(69)
+    expect(ALGERIAN_WILAYAS.reduce((count, wilaya) => count + wilaya.communes.length, 0)).toBe(1541)
+  })
+
+  it('accepts every listed commune only under its owning wilaya', () => {
+    const invalidLocations = ALGERIAN_WILAYAS.flatMap((wilaya) =>
+      wilaya.communes
+        .filter(
+          (commune) =>
+            !deliverySchema.safeParse({
+              fullName: 'أحمد بن علي',
+              phone: '0551234567',
+              wilaya: wilaya.name,
+              commune,
+              deliveryType: 'home',
+            }).success,
+        )
+        .map((commune) => `${wilaya.name}/${commune}`),
+    )
+
+    expect(invalidLocations).toEqual([])
+  })
+
   const base = {
     fullName: 'أحمد بن علي',
     phone: '0551234567',
@@ -34,6 +65,23 @@ describe('delivery schema', () => {
 
   it('accepts a valid home delivery', () => {
     expect(deliverySchema.safeParse(base).success).toBe(true)
+  })
+
+  it('rejects a commune that does not belong to the selected wilaya', () => {
+    expect(deliverySchema.safeParse({ ...base, commune: 'وهران' }).success).toBe(false)
+  })
+
+  it('rejects a wilaya that is not part of Algeria', () => {
+    expect(deliverySchema.safeParse({ ...base, wilaya: 'ولاية غير موجودة' }).success).toBe(false)
+  })
+
+  describe('unpaid order cancellation', () => {
+    it('only allows cancelling an awaiting-payment order before a receipt exists', () => {
+      expect(canCancelUnpaidOrder('awaiting_payment', false)).toBe(true)
+      expect(canCancelUnpaidOrder('awaiting_payment', true)).toBe(false)
+      expect(canCancelUnpaidOrder('pending_review', false)).toBe(false)
+      expect(canCancelUnpaidOrder('cancelled', false)).toBe(false)
+    })
   })
 
   it('rejects a non-Algerian phone number', () => {

@@ -1,11 +1,8 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Alert, Button } from '#/components/ui/primitives'
+import { getRevealedStudentAnswer } from '#/features/learning/logic/exam-presentation'
 import type { ExamAttemptView, ExamQuestionView } from '#/features/learning/server/exam.fns'
-import {
-  assessExamAttemptFn,
-  recordExamAttemptFn,
-  revealExamAnswerFn,
-} from '#/features/learning/server/exam.fns'
+import { assessExamAttemptFn, revealExamAnswerFn } from '#/features/learning/server/exam.fns'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
 import { InlineFormattedText } from './lesson/BookSegments'
 
@@ -18,53 +15,40 @@ const SELF_ASSESSMENT = [
 export function ExamSubQuestion({
   subQuestion,
   attempt,
+  answer,
+  busy,
+  onAnswerChange,
+  onNewAttempt,
   onFocusItem,
 }: {
   subQuestion: ExamQuestionView['subQuestions'][number]
   attempt: ExamAttemptView | null
+  answer: string
+  busy: boolean
+  onAnswerChange: (answer: string) => void
+  onNewAttempt: () => void
   onFocusItem: () => void
 }) {
-  const [answer, setAnswer] = useState(attempt?.studentAnswer ?? '')
-  const [attemptId, setAttemptId] = useState<string | null>(attempt?.attemptId ?? null)
   const [revealed, setRevealed] = useState(false)
+  const [revealedStudentAnswer, setRevealedStudentAnswer] = useState<string | null>(null)
   const [modelAnswer, setModelAnswer] = useState<string | null>(null)
   const [criteria, setCriteria] = useState<string[]>([])
   const [assessment, setAssessment] = useState(attempt?.selfAssessment ?? null)
-  const [busy, setBusy] = useState(false)
+  const [requestBusy, setRequestBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const keyRef = useRef<string>(crypto.randomUUID())
-
-  async function saveAttempt() {
-    onFocusItem()
-    setBusy(true)
-    setError(null)
-    try {
-      const response = await recordExamAttemptFn({
-        data: {
-          subQuestionId: subQuestion.id,
-          studentAnswer: answer,
-          idempotencyKey: keyRef.current,
-        },
-      })
-      if (!response.ok) setError(appErrorMessage(response.code as AppErrorCode))
-      else setAttemptId(response.data.attemptId)
-    } catch {
-      setError(appErrorMessage('DATABASE_UNAVAILABLE'))
-    } finally {
-      setBusy(false)
-    }
-  }
+  const disabled = busy || requestBusy
 
   async function reveal() {
-    if (!attemptId) return
+    if (!attempt) return
     onFocusItem()
-    setBusy(true)
+    setRequestBusy(true)
     setError(null)
     try {
-      const response = await revealExamAnswerFn({ data: { attemptId } })
+      const response = await revealExamAnswerFn({ data: { attemptId: attempt.attemptId } })
       if (!response.ok) {
         setError(appErrorMessage(response.code as AppErrorCode))
       } else {
+        setRevealedStudentAnswer(response.data.studentAnswer)
         setModelAnswer(response.data.modelAnswer)
         setCriteria(response.data.criteria)
         setRevealed(true)
@@ -72,36 +56,26 @@ export function ExamSubQuestion({
     } catch {
       setError(appErrorMessage('DATABASE_UNAVAILABLE'))
     } finally {
-      setBusy(false)
+      setRequestBusy(false)
     }
   }
 
   async function assess(value: (typeof SELF_ASSESSMENT)[number]['value']) {
-    if (!attemptId) return
+    if (!attempt) return
     onFocusItem()
-    setBusy(true)
+    setRequestBusy(true)
     setError(null)
     try {
-      const response = await assessExamAttemptFn({ data: { attemptId, assessment: value } })
+      const response = await assessExamAttemptFn({
+        data: { attemptId: attempt.attemptId, assessment: value },
+      })
       if (!response.ok) setError(appErrorMessage(response.code as AppErrorCode))
       else setAssessment(value)
     } catch {
       setError(appErrorMessage('DATABASE_UNAVAILABLE'))
     } finally {
-      setBusy(false)
+      setRequestBusy(false)
     }
-  }
-
-  function startNewAttempt() {
-    onFocusItem()
-    keyRef.current = crypto.randomUUID()
-    setAnswer('')
-    setAttemptId(null)
-    setRevealed(false)
-    setModelAnswer(null)
-    setCriteria([])
-    setAssessment(null)
-    setError(null)
   }
 
   return (
@@ -118,44 +92,44 @@ export function ExamSubQuestion({
             <textarea
               value={answer}
               onFocus={onFocusItem}
-              onChange={(event) => setAnswer(event.target.value)}
+              onChange={(event) => onAnswerChange(event.target.value)}
               rows={4}
-              disabled={Boolean(attemptId) || busy}
-              placeholder="اكتب محاولتك هنا، أو ثبّت أنك حاولت قبل كشف النموذج."
+              maxLength={4000}
+              disabled={Boolean(attempt) || disabled}
+              placeholder="اكتب محاولتك هنا"
               className="w-full rounded-[8px] border-2 border-control-border px-3 py-2 text-[17px] leading-8 disabled:bg-surface-soft"
             />
           </label>
-          {!attemptId ? (
-            <button
-              type="button"
-              onClick={() => void saveAttempt()}
-              disabled={busy}
-              className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary disabled:opacity-60"
-            >
-              {busy ? 'جارٍ الحفظ…' : 'أرسل محاولتي'}
-            </button>
-          ) : (
+          {attempt ? (
             <div className="space-y-2">
-              <p className="text-[15px] text-success">
-                محاولتك محفوظة. يمكنك الآن كشف الإجابة النموذجية.
-              </p>
+              <Button type="button" size="lg" disabled className="w-full">
+                تم إرسال المحاولة
+              </Button>
+              <p className="text-[15px] text-success">محاولتك محفوظة.</p>
               <button
                 type="button"
                 onClick={() => void reveal()}
-                disabled={busy}
+                disabled={disabled}
                 className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] border-2 border-control-border px-5 text-[17px] font-semibold text-link disabled:opacity-60"
               >
-                {busy
+                {requestBusy
                   ? 'جارٍ التحميل…'
-                  : attempt?.revealed
+                  : attempt.revealed
                     ? 'عرض الإجابة النموذجية'
                     : 'كشف الإجابة النموذجية'}
               </button>
             </div>
-          )}
+          ) : null}
         </>
       ) : (
         <>
+          <div className="rounded-[8px] border border-border bg-surface p-3.5">
+            <p className="text-[15px] font-semibold text-muted">إجابتك</p>
+            <p className="mt-1 whitespace-pre-line text-[17px] leading-8">
+              {getRevealedStudentAnswer(revealedStudentAnswer, attempt?.studentAnswer ?? null) ||
+                'لم تُكتب إجابة.'}
+            </p>
+          </div>
           {modelAnswer ? (
             <div className="rounded-[8px] bg-surface-soft p-3.5">
               <p className="text-[15px] font-semibold text-secondary">الإجابة النموذجية</p>
@@ -183,7 +157,7 @@ export function ExamSubQuestion({
                 <button
                   key={option.value}
                   type="button"
-                  disabled={busy}
+                  disabled={disabled}
                   onClick={() => void assess(option.value)}
                   aria-pressed={assessment === option.value}
                   className={`min-h-[52px] flex-1 rounded-[8px] border-2 px-3 text-[16px] font-semibold ${
@@ -200,7 +174,7 @@ export function ExamSubQuestion({
               <p className="mt-2 text-[15px] text-success">حُفظ تقييمك الذاتي.</p>
             ) : null}
           </div>
-          <Button size="sm" tone="ghost" onClick={startNewAttempt}>
+          <Button type="button" size="sm" tone="ghost" disabled={disabled} onClick={onNewAttempt}>
             محاولة جديدة
           </Button>
         </>

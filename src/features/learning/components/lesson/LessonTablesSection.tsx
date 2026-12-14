@@ -14,7 +14,7 @@ export function LessonContentTableCard({ table }: { table: ContentTable }) {
   const keyedRows = withUniqueKeys(table.rows, (row) => `${table.id}-r-${row.join('|')}`)
 
   return (
-    <div className="overflow-hidden rounded-[12px] border border-border bg-canvas">
+    <div className="overflow-hidden rounded-[12px] border border-border bg-surface">
       <div className="border-b border-border bg-surface-soft px-4 py-2.5">
         <p className="text-[17px] font-bold text-primary">{displayTitle}</p>
       </div>
@@ -54,7 +54,7 @@ export function LessonDistinctionTableCard({ table }: { table: DistinctionTable 
   )
 
   return (
-    <div className="space-y-3 rounded-[12px] border border-border bg-canvas p-4">
+    <div className="space-y-3 rounded-[12px] border border-border bg-surface p-4">
       <h4 className="text-[18px] font-bold text-primary">{table.title}</h4>
       <div className="overflow-x-auto rounded-[8px] border border-border">
         <table className="w-full border-collapse text-start text-[16px]">

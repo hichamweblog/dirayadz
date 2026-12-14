@@ -29,9 +29,7 @@ export function FsrsRatingBar({
 }) {
   return (
     <div className="space-y-2.5 pt-1">
-      <p className="text-[15px] font-medium text-muted">
-        كيف كان استرجاعك؟ الجدولة تُحسب تلقائياً على الخادم.
-      </p>
+      <p className="text-[15px] font-medium text-muted">كيف كان استرجاعك؟</p>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {RATING_LABELS.map((rating) => {
           const style = RATING_STYLES[rating.value]
@@ -134,7 +132,7 @@ export function FlashcardStage({
               <InlineFormattedText text={front} />
             </p>
             {hint ? (
-              <span className="mt-3 rounded-[8px] border border-border bg-canvas/80 px-3 py-1 text-[14px] font-semibold text-secondary">
+              <span className="mt-3 rounded-[8px] border border-border bg-surface/80 px-3 py-1 text-[14px] font-semibold text-secondary">
                 تلميح: {hint}
               </span>
             ) : null}

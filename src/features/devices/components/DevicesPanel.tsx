@@ -163,7 +163,7 @@ export function DevicesPanel({
                                 if (response.ok) {
                                   setNotice(
                                     currentDeviceId
-                                      ? 'أُزيل الجهاز وفقد صلاحيته على الخادم.'
+                                      ? 'أُزيل الجهاز من حسابك.'
                                       : 'أُزيل الجهاز القديم. يمكنك الآن تسجيل هذا الجهاز.',
                                   )
                                 }

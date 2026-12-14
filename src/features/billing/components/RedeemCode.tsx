@@ -54,10 +54,6 @@ export function RedeemCode() {
       <Button disabled={busy || code.trim().length < 8} onClick={() => void submit()}>
         {busy ? 'جارٍ التفعيل…' : 'تفعيل الاشتراك'}
       </Button>
-      <p className="text-[15px] leading-7 text-muted">
-        يُتحقق من الكود على الخادم ولا يُخزّن كنص صريح. لا يمكن استعمال الكود مرتين، ولا إنشاء اشتراكين
-        لنفس الموسم.
-      </p>
     </Card>
   )
 }

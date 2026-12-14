@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Alert, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
 import {
   MAX_RECEIPT_BYTES,
@@ -37,6 +37,38 @@ export function ReceiptUploadForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const draftKey = `diraya:receipt-draft:${orderId}`
+
+  useEffect(() => {
+    try {
+      const rawDraft = sessionStorage.getItem(draftKey)
+      if (!rawDraft) return
+      const draft = JSON.parse(rawDraft) as {
+        transactionRef?: unknown
+        transactionAt?: unknown
+      }
+      if (typeof draft.transactionRef === 'string') setTransactionRef(draft.transactionRef)
+      if (typeof draft.transactionAt === 'string') setTransactionAt(draft.transactionAt)
+    } catch {
+      try {
+        sessionStorage.removeItem(draftKey)
+      } catch {
+        // Storage can be unavailable in private or restricted browser contexts.
+      }
+    }
+  }, [draftKey])
+
+  useEffect(() => {
+    try {
+      if (!transactionRef && !transactionAt) {
+        sessionStorage.removeItem(draftKey)
+        return
+      }
+      sessionStorage.setItem(draftKey, JSON.stringify({ transactionRef, transactionAt }))
+    } catch {
+      // Storage can be unavailable in private or restricted browser contexts.
+    }
+  }, [draftKey, transactionAt, transactionRef])
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
@@ -89,6 +121,7 @@ export function ReceiptUploadForm({
       setFile(null)
       setTransactionRef('')
       setTransactionAt('')
+      sessionStorage.removeItem(draftKey)
       setNotice('تم إرسال الطلب بنجاح! ستتم مراجعة الوصل وتفعيل اشتراكك خلال 2 إلى 24 ساعة.')
       await onUploaded()
     } catch {
@@ -214,20 +247,25 @@ export function ReceiptUploadForm({
       </form>
 
       <p className="text-[15px] leading-7 text-muted">
-        الملف يُحفظ في مساحة مشفرة خاصة ولا يطّلع عليه سوى الإدارة. في حال واجهتك أي مشكلة أثناء
-        التحويل، تواصل معنا عبر{' '}
-        <a
-          href={SUPPORT_LINKS.telegram}
-          target="_blank"
-          rel="noreferrer"
-          className="font-semibold text-link underline"
-        >
-          تيليغرام
-        </a>{' '}
-        أو البريد{' '}
-        <a href={`mailto:${SUPPORT_LINKS.email}`} className="font-semibold text-link underline">
-          <bdi dir="ltr">{SUPPORT_LINKS.email}</bdi>
-        </a>
+        في حال واجهتك أي مشكلة أثناء التحويل، تواصل معنا عبر{' '}
+        {SUPPORT_LINKS.telegram ? (
+          <>
+            <a
+              href={SUPPORT_LINKS.telegram}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-link underline"
+            >
+              تيليغرام
+            </a>{' '}
+            أو عبر{' '}
+          </>
+        ) : null}
+        {SUPPORT_LINKS.email ? (
+          <a href={`mailto:${SUPPORT_LINKS.email}`} className="font-semibold text-link underline">
+            البريد الإلكتروني
+          </a>
+        ) : null}
         .
       </p>
     </Card>

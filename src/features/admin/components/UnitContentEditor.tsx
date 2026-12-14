@@ -123,7 +123,7 @@ export function UnitContentEditor({
               to="/units/$unitId"
               params={{ unitId: unit.id }}
               search={{ tab }}
-              className="inline-flex min-h-11 items-center justify-center rounded-[8px] border border-border bg-canvas px-3.5 text-[14px] font-bold text-link hover:bg-surface-soft"
+              className="inline-flex min-h-11 items-center justify-center rounded-[8px] border border-border bg-surface px-3.5 text-[14px] font-bold text-link hover:bg-surface-soft"
             >
               معاينة كطالب
             </Link>
@@ -157,13 +157,13 @@ export function UnitContentEditor({
                   className={`flex min-h-12 items-center justify-center gap-2 rounded-[10px] border-2 px-3 text-[16px] font-bold transition-colors ${
                     active
                       ? 'border-primary bg-primary text-on-primary'
-                      : 'border-border bg-canvas text-text hover:border-primary/40 hover:bg-surface-soft'
+                      : 'border-border bg-surface text-text hover:border-primary/40 hover:bg-surface-soft'
                   }`}
                 >
                   <span>{item.label}</span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[13px] tabular ${
-                      active ? 'bg-canvas/20 text-on-primary' : 'bg-surface-soft text-muted'
+                      active ? 'bg-surface/20 text-on-primary' : 'bg-surface-soft text-muted'
                     }`}
                   >
                     {tabCounts[item.tab]}

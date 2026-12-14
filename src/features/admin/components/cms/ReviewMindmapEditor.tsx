@@ -89,7 +89,7 @@ export function ReviewMindmapEditor({
 
   function renderNodeForm(id: string | null) {
     return (
-      <div className="my-2 space-y-2 rounded-[10px] border-2 border-primary bg-canvas p-3">
+      <div className="my-2 space-y-2 rounded-[10px] border-2 border-primary bg-surface p-3">
         <div className="grid gap-2 md:grid-cols-[1fr_220px_90px]">
           <Field label="عنوان الفرع">
             <input
@@ -172,7 +172,7 @@ export function ReviewMindmapEditor({
         {isEditing ? (
           renderNodeForm(id)
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-canvas px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface px-3 py-2">
             <span className="text-[17px] font-medium text-text">
               <span className="me-1.5 text-secondary">{children.length > 0 ? '+' : '•'}</span>
               {String(node.title ?? '')}
@@ -223,7 +223,7 @@ export function ReviewMindmapEditor({
       />
 
       {editingMeta ? (
-        <Card className="space-y-3 border-2 border-primary bg-canvas">
+        <Card className="space-y-3 border-2 border-primary bg-surface">
           <div className="grid gap-3 md:grid-cols-2">
             <Field label="عنوان الخريطة">
               <input

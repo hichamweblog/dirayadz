@@ -4,8 +4,8 @@ import type { CSSProperties, ReactNode } from 'react'
 type ButtonTone = 'primary' | 'secondary' | 'ghost' | 'danger'
 
 const toneClasses: Record<ButtonTone, string> = {
-  primary: 'bg-primary text-on-primary hover:bg-[#26456d]',
-  secondary: 'bg-surface-soft text-text border-2 border-control-border hover:bg-[#e2eaff]',
+  primary: 'bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-press',
+  secondary: 'bg-surface-soft text-text border-2 border-control-border hover:bg-[#e7edf9]',
   ghost: 'bg-transparent text-link hover:bg-surface-soft',
   danger: 'bg-danger text-white hover:bg-[#9d2632]',
 }
@@ -45,7 +45,7 @@ export function Card({
   as?: 'section' | 'article' | 'div' | 'li'
 }) {
   return (
-    <Tag className={`rounded-[12px] border border-border bg-canvas p-5 ${className}`}>
+    <Tag className={`rounded-[12px] border border-border bg-surface p-5 ${className}`}>
       {children}
     </Tag>
   )
@@ -197,4 +197,4 @@ export function Field({
 }
 
 export const inputClass =
-  'min-h-12 w-full rounded-[8px] border-2 border-control-border bg-canvas px-3 py-2 text-[17px] text-text placeholder:text-muted/70'
+  'min-h-12 w-full rounded-[8px] border-2 border-control-border bg-surface px-3 py-2 text-[17px] text-text placeholder:text-muted/70'

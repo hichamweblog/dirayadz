@@ -83,7 +83,7 @@ export function InlineTableGridEditor({
   const keyedRows = withUniqueKeys(grid, (row) => `row-${row.join('|')}`)
 
   return (
-    <div className="space-y-4 rounded-[12px] border-2 border-primary bg-canvas p-4 shadow-sm">
+    <div className="space-y-4 rounded-[12px] border-2 border-primary bg-surface p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <h4 className="text-[18px] font-bold text-primary">
           {entity === 'content_table' ? 'تعديل الجدول مباشرة' : 'تعديل جدول الفروق والتمييز'}
@@ -157,7 +157,7 @@ export function InlineTableGridEditor({
                   <div className="flex items-center gap-1">
                     <input
                       aria-label={`رأس العمود ${colIdx + 1}`}
-                      className="w-full rounded-[6px] border border-control-border bg-canvas px-2 py-1.5 text-[15px] font-bold text-primary"
+                      className="w-full rounded-[6px] border border-control-border bg-surface px-2 py-1.5 text-[15px] font-bold text-primary"
                       value={col.value}
                       onChange={(event) => updateColTitle(colIdx, event.target.value)}
                     />
@@ -185,7 +185,7 @@ export function InlineTableGridEditor({
                     <textarea
                       rows={2}
                       aria-label={`صف ${rowIdx + 1} عمود ${colIdx + 1}`}
-                      className="w-full rounded-[6px] border border-border bg-canvas px-2 py-1.5 text-[15px] leading-7 focus:border-primary"
+                      className="w-full rounded-[6px] border border-border bg-surface px-2 py-1.5 text-[15px] leading-7 focus:border-primary"
                       value={row.value[colIdx] ?? ''}
                       onChange={(event) => updateCell(rowIdx, colIdx, event.target.value)}
                     />
