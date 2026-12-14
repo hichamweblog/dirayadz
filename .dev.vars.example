@@ -1,2 +1,0 @@
-# Server-only secrets for local Workers development (never commit real values)
-SUPABASE_SECRET_KEY=sb_secret_your_key_here
