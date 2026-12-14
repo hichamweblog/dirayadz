@@ -15,6 +15,7 @@ export type ReviewCard = {
 export function useCardReview(initialCards: ReviewCard[]) {
   const [cards, setCards] = useState(initialCards)
   const [revealed, setRevealed] = useState(false)
+  const [flipped, setFlipped] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reviewedCount, setReviewedCount] = useState(0)
@@ -35,6 +36,12 @@ export function useCardReview(initialCards: ReviewCard[]) {
 
   async function reveal() {
     setRevealed(true)
+    setFlipped(true)
+  }
+
+  function toggleFlip() {
+    if (!revealed) setRevealed(true)
+    setFlipped((prev) => !prev)
   }
 
   async function rate(rating: ReviewRating) {
@@ -56,6 +63,7 @@ export function useCardReview(initialCards: ReviewCard[]) {
       setCards((queue) => queue.slice(1))
       setReviewedCount((count) => count + 1)
       setRevealed(false)
+      setFlipped(false)
     } catch {
       setError(appErrorMessage('DATABASE_UNAVAILABLE'))
     } finally {
@@ -68,9 +76,11 @@ export function useCardReview(initialCards: ReviewCard[]) {
     remaining: cards.length,
     reviewedCount,
     revealed,
+    flipped,
     submitting,
     error,
     reveal,
+    toggleFlip,
     rate,
   }
 }

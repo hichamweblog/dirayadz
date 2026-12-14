@@ -188,7 +188,7 @@ export function LessonWysiwygTab({
         )}
 
         <div className="space-y-4">
-          {element.blocks.map((block) => {
+          {element.blocks.map((block, blockIndex) => {
             const raw = rowMap.get(block.id)
             const isEditing = activeEdit?.entity === 'lesson_block' && activeEdit.id === block.id
             if (isEditing && raw) {
@@ -232,7 +232,12 @@ export function LessonWysiwygTab({
                     }
                   />
                 </div>
-                <BookSegments body={block.body} emphasis={block.emphasis} />
+                <BookSegments
+                  body={block.body}
+                  leadingHeadingToSkip={
+                    blockIndex === 0 && element.kind === 'section' ? element.title : null
+                  }
+                />
               </div>
             )
           })}

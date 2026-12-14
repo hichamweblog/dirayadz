@@ -7,6 +7,7 @@ import type {
 import {
   parseBookBlocks,
   splitInlineRuns,
+  stripDuplicateLeadingHeading,
   withUniqueKeys,
 } from '#/features/learning/logic/book-parser'
 
@@ -201,12 +202,14 @@ function SegmentBlock({ segment }: { segment: BookSegment }) {
 
 export function BookSegments({
   body,
-  emphasis = [],
+  leadingHeadingToSkip,
 }: {
   body: string
   emphasis?: { text: string; role?: string }[]
+  leadingHeadingToSkip?: string | null
 }) {
-  const segments = parseBookBlocks(body)
+  const rawSegments = parseBookBlocks(body)
+  const segments = stripDuplicateLeadingHeading(rawSegments, leadingHeadingToSkip)
   const keyedSegments = withUniqueKeys(segments, (segment) => {
     if (segment.type === 'heading' || segment.type === 'paragraph') {
       return `${segment.type}:${segment.text.slice(0, 32)}`
@@ -220,18 +223,6 @@ export function BookSegments({
       {keyedSegments.map(({ key, value: segment }) => (
         <SegmentBlock key={key} segment={segment} />
       ))}
-      {emphasis.length > 0 ? (
-        <p className="flex flex-wrap gap-1.5 pt-1">
-          {withUniqueKeys(emphasis.slice(0, 5), (item) => item.text).map(({ key, value: item }) => (
-            <span
-              key={key}
-              className="rounded-full border border-border bg-surface-soft px-2.5 py-0.5 text-[15px] text-secondary"
-            >
-              {item.text}
-            </span>
-          ))}
-        </p>
-      ) : null}
     </div>
   )
 }

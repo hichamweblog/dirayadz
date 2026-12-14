@@ -109,6 +109,105 @@
   .tabular {
     font-variant-numeric: tabular-nums;
   }
+
+  .map-stem {
+    margin-inline: auto;
+    width: 2px;
+    height: 24px;
+    background: linear-gradient(to bottom, var(--color-primary), var(--color-secondary));
+    opacity: 0.45;
+  }
+
+  .map-rail {
+    position: relative;
+    height: 2px;
+    margin-bottom: 14px;
+    background: linear-gradient(
+      to left,
+      transparent 4%,
+      var(--color-primary) 18%,
+      var(--color-secondary) 82%,
+      transparent 96%
+    );
+    opacity: 0.35;
+  }
+
+  .flashcard-scene {
+    perspective: 1200px;
+  }
+
+  .flashcard-3d {
+    position: relative;
+    display: grid;
+    width: 100%;
+    min-height: clamp(240px, 34vh, 330px);
+    transform-style: preserve-3d;
+    transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    cursor: pointer;
+  }
+
+  .flashcard-3d--flipped {
+    transform: rotateY(180deg);
+  }
+
+  .flashcard-face {
+    grid-area: 1 / 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px clamp(16px, 4vw, 34px);
+    border-radius: 16px;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    overflow: hidden;
+    text-align: center;
+  }
+
+  .flashcard-face--front {
+    border: 2px solid color-mix(in srgb, var(--color-primary) 26%, transparent);
+    background:
+      radial-gradient(
+        circle at 50% 0%,
+        color-mix(in srgb, var(--color-accent-cyan) 16%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(145deg, var(--color-canvas), var(--color-surface-soft));
+  }
+
+  .flashcard-face--back {
+    border: 2px solid color-mix(in srgb, var(--color-secondary) 38%, transparent);
+    background:
+      radial-gradient(
+        circle at 50% 0%,
+        color-mix(in srgb, var(--color-accent-yellow) 16%, transparent),
+        transparent 62%
+      ),
+      linear-gradient(145deg, var(--color-canvas), #eef9fa);
+    transform: rotateY(180deg);
+  }
+
+  .flashcard-face::before,
+  .flashcard-face::after {
+    content: "";
+    position: absolute;
+    width: 68px;
+    height: 68px;
+    border: 1.5px solid color-mix(in srgb, var(--color-primary) 22%, transparent);
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+
+  .flashcard-face::before {
+    top: -40px;
+    inset-inline-start: -40px;
+  }
+
+  .flashcard-face::after {
+    bottom: -40px;
+    inset-inline-end: -40px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -119,5 +218,20 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .flashcard-3d,
+  .flashcard-3d--flipped,
+  .flashcard-face--back {
+    transform: none !important;
+    transform-style: flat !important;
+  }
+
+  .flashcard-3d--flipped .flashcard-face--front {
+    display: none;
+  }
+
+  .flashcard-3d:not(.flashcard-3d--flipped) .flashcard-face--back {
+    display: none;
   }
 }

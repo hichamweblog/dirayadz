@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { Alert, Badge, Card, EmptyState } from '#/components/ui/primitives'
+import { Alert, Badge, EmptyState } from '#/components/ui/primitives'
+import { FlashcardStage, FsrsRatingBar } from '#/features/learning/components/FlashcardStage'
 import { useCardReview } from '#/features/learning/hooks/use-card-review'
 import { getReviewQueueFn } from '#/features/learning/server/review.fns'
-import { RATING_LABELS } from '#/lib/fsrs/labels'
 
 export const Route = createFileRoute('/_app/review')({
   loader: () => getReviewQueueFn(),
@@ -78,57 +78,30 @@ function ReviewSession({
   }
 
   return (
-    <div className="mx-auto max-w-[680px] space-y-4">
-      <Card className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={review.current.isNew ? 'info' : 'warning'}>
-              {review.current.isNew ? 'بطاقة جديدة' : 'مستحقة'}
-            </Badge>
-            {review.current.unitTitle ? <Badge>{review.current.unitTitle}</Badge> : null}
-          </div>
-          <span className="text-[15px] text-muted tabular">متبقي {review.remaining}</span>
-        </div>
-
-        <div className="rounded-[12px] bg-surface-soft p-4">
-          <p className="text-[15px] font-semibold text-secondary">السؤال</p>
-          <p className="lesson-prose mt-1 text-[19px]">{review.current.front}</p>
-        </div>
-
-        {review.revealed ? (
-          <div className="rounded-[12px] border border-border p-4">
-            <p className="text-[15px] font-semibold text-secondary">الإجابة</p>
-            <p className="lesson-prose mt-1 text-[19px]">{review.current.back}</p>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void review.reveal()}
-            className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-secondary px-5 text-[17px] font-semibold text-white"
-          >
-            أظهر الإجابة
-          </button>
-        )}
-
-        {review.revealed ? (
-          <div className="grid grid-cols-2 gap-2">
-            {RATING_LABELS.map((rating) => (
-              <button
-                key={rating.value}
-                type="button"
+    <div className="mx-auto max-w-[740px]">
+      <FlashcardStage
+        front={review.current.front}
+        back={review.current.back}
+        flipped={review.flipped}
+        onToggleFlip={review.toggleFlip}
+        badge={{
+          label: review.current.isNew ? 'بطاقة جديدة' : 'مستحقة',
+          tone: review.current.isNew ? 'info' : 'warning',
+        }}
+        secondaryBadge={review.current.unitTitle || null}
+        counterText={`متبقي ${review.remaining}`}
+        footer={
+          <>
+            {review.revealed ? (
+              <FsrsRatingBar
                 disabled={review.submitting}
-                onClick={() => void review.rate(rating.value)}
-                className="flex min-h-[56px] flex-col items-center justify-center rounded-[8px] border-2 border-control-border px-2 text-[17px] font-semibold disabled:opacity-60"
-              >
-                {rating.label}
-                <span className="text-[15px] font-normal text-muted">{rating.hint}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        {review.error ? <Alert tone="danger">{review.error}</Alert> : null}
-      </Card>
+                onRate={(value) => void review.rate(value)}
+              />
+            ) : null}
+            {review.error ? <Alert tone="danger">{review.error}</Alert> : null}
+          </>
+        }
+      />
     </div>
   )
 }

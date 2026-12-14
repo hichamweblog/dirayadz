@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { parseBookBlocks, splitInlineRuns, splitLabelAndBody } from './book-parser'
+import {
+  parseBookBlocks,
+  splitInlineRuns,
+  splitLabelAndBody,
+  stripDuplicateLeadingHeading,
+} from './book-parser'
 
 describe('splitInlineRuns', () => {
   it('separates quran and hadith spans without mutating diacritics', () => {
@@ -84,6 +89,23 @@ describe('parseBookBlocks', () => {
       headers: ['الفرد', 'المجتمع'],
       rows: [['الطمأنينة', 'الأخوة']],
     })
+  })
+
+  it('strips leading level-3 headings that duplicate the outer section header', () => {
+    const segments = parseBookBlocks(
+      'ثانياً: من آثار العقيدة الإسلامية\nإذا استقر هذا الإيمان في القلب.\nأ. آثار العقيدة على الفرد',
+    )
+    const deduped = stripDuplicateLeadingHeading(
+      segments,
+      'ثانياً: من آثار العقيدة الإسلامية على الفرد',
+    )
+    expect(deduped).toEqual([
+      { type: 'paragraph', text: 'إذا استقر هذا الإيمان في القلب.' },
+      { type: 'heading', level: 4, text: 'أ. آثار العقيدة على الفرد' },
+    ])
+
+    const kept = stripDuplicateLeadingHeading(segments, 'محور مختلف تماماً')
+    expect(kept).toHaveLength(3)
   })
 
   it('orders intro, sectioned lessons, and synthesis into discrete check steps', async () => {

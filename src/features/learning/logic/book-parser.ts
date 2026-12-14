@@ -247,3 +247,29 @@ export function parseBookBlocks(raw: string): BookSegment[] {
 
   return segments
 }
+
+function normalizeHeadingForMatch(text: string): string {
+  return text.replace(/[:.\-–—،()[\]{}«»﴿﴾\s]+/g, ' ').trim()
+}
+
+export function stripDuplicateLeadingHeading(
+  segments: BookSegment[],
+  containerTitle: string | null | undefined,
+): BookSegment[] {
+  if (!containerTitle || segments.length === 0) return segments
+  const first = segments[0]
+  if (first?.type !== 'heading' || first.level !== 3) return segments
+
+  const normHeader = normalizeHeadingForMatch(containerTitle)
+  const normHeading = normalizeHeadingForMatch(first.text)
+  if (normHeading.length < 8) return segments
+
+  if (
+    normHeader === normHeading ||
+    normHeader.startsWith(normHeading) ||
+    normHeading.startsWith(normHeader)
+  ) {
+    return segments.slice(1)
+  }
+  return segments
+}

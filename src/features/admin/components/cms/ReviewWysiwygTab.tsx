@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Badge, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
+import { Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import { STATUS_LABELS, STATUS_TONES, sortCmsRows } from '#/features/admin/logic/wysiwyg'
-import {
-  BookSegments,
-  InlineFormattedText,
-} from '#/features/learning/components/lesson/BookSegments'
+import { FlashcardStage } from '#/features/learning/components/FlashcardStage'
+import { BookSegments } from '#/features/learning/components/lesson/BookSegments'
 import { blank, type CmsRow, type FormState, fromRow, text } from './form-state'
 import { InlineTextBlockEditor } from './LessonWysiwygItem'
 import { ReviewMindmapEditor } from './ReviewMindmapEditor'
@@ -240,68 +238,50 @@ export function ReviewWysiwygTab({
             </div>
           </Card>
         ) : currentCard ? (
-          <Card className="space-y-4 border-2 border-primary/15">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Badge tone="info">
-                  {safeCardIdx + 1} / {sortedCards.length}
-                </Badge>
-                <Badge tone={STATUS_TONES[String(currentCard.status)] ?? 'neutral'}>
-                  {STATUS_LABELS[String(currentCard.status)] ?? String(currentCard.status)}
-                </Badge>
-                {currentCard.card_type ? <Badge>{String(currentCard.card_type)}</Badge> : null}
-              </div>
-              <Button size="sm" tone="secondary" onClick={() => openEditCard(currentCard)}>
-                تعديل البطاقة مباشرة
-              </Button>
-            </div>
-
-            <div className="rounded-[12px] bg-surface-soft p-4">
-              <p className="text-[14px] font-bold text-secondary">الوجه (السؤال)</p>
-              <p className="mt-1.5 text-[20px] leading-9 font-medium text-text">
-                <InlineFormattedText text={String(currentCard.front ?? '')} />
-              </p>
-            </div>
-
-            {flipped ? (
-              <div className="rounded-[12px] border border-border bg-canvas p-4">
-                <p className="text-[14px] font-bold text-primary">الظهر (الإجابة)</p>
-                <p className="mt-1.5 whitespace-pre-line text-[18px] leading-8 text-text">
-                  <InlineFormattedText text={String(currentCard.back ?? '')} />
-                </p>
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <Button size="sm" tone="ghost" onClick={() => setFlipped((v) => !v)}>
-                {flipped ? 'إخفاء الإجابة' : 'إظهار الإجابة (معاينة القلب)'}
-              </Button>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  tone="ghost"
-                  disabled={safeCardIdx === 0}
-                  onClick={() => {
-                    setCardIndex(safeCardIdx - 1)
-                    setFlipped(false)
-                  }}
-                >
-                  السابقة
+          <FlashcardStage
+            front={String(currentCard.front ?? '')}
+            back={String(currentCard.back ?? '')}
+            flipped={flipped}
+            onToggleFlip={() => setFlipped((prev) => !prev)}
+            badge={{
+              label: STATUS_LABELS[String(currentCard.status)] ?? String(currentCard.status),
+              tone: STATUS_TONES[String(currentCard.status)] ?? 'neutral',
+            }}
+            secondaryBadge={currentCard.card_type ? String(currentCard.card_type) : null}
+            counterText={`${safeCardIdx + 1} / ${sortedCards.length}`}
+            enableSpaceShortcut={false}
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                <Button size="sm" tone="secondary" onClick={() => openEditCard(currentCard)}>
+                  تعديل البطاقة مباشرة
                 </Button>
-                <Button
-                  size="sm"
-                  tone="ghost"
-                  disabled={safeCardIdx >= sortedCards.length - 1}
-                  onClick={() => {
-                    setCardIndex(safeCardIdx + 1)
-                    setFlipped(false)
-                  }}
-                >
-                  التالية
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    tone="ghost"
+                    disabled={safeCardIdx === 0}
+                    onClick={() => {
+                      setCardIndex(safeCardIdx - 1)
+                      setFlipped(false)
+                    }}
+                  >
+                    السابقة
+                  </Button>
+                  <Button
+                    size="sm"
+                    tone="ghost"
+                    disabled={safeCardIdx >= sortedCards.length - 1}
+                    onClick={() => {
+                      setCardIndex(safeCardIdx + 1)
+                      setFlipped(false)
+                    }}
+                  >
+                    التالية
+                  </Button>
+                </div>
               </div>
-            </div>
-          </Card>
+            }
+          />
         ) : (
           <Card>
             <p className="text-[16px] text-muted">لا توجد بطاقات مراجعة في هذه الوحدة بعد.</p>

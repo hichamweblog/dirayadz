@@ -170,8 +170,14 @@ export function LessonReader({
         </div>
 
         <div className="space-y-4">
-          {current.blocks.map((block) => (
-            <BookSegments key={block.id} body={block.body} emphasis={block.emphasis} />
+          {current.blocks.map((block, blockIndex) => (
+            <BookSegments
+              key={block.id}
+              body={block.body}
+              leadingHeadingToSkip={
+                blockIndex === 0 && current.kind === 'section' ? current.title : null
+              }
+            />
           ))}
 
           {current.memorization.map((item) => (
