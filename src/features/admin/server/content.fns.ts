@@ -128,6 +128,7 @@ const practiceValues = z
   })
 
 const subQuestionSchema = z.object({
+  id: z.string().max(80).nullable().optional(),
   label: z.string().trim().max(4).nullable().default(null),
   prompt: z.string().trim().min(3).max(4000),
   commandVerb: z.string().trim().max(40).nullable().default(null),
@@ -144,6 +145,8 @@ const examValues = z
     passage: z.string().trim().max(8000).nullable().default(null),
     prompt: z.string().trim().min(3).max(8000),
     methodologyTip: z.string().trim().max(2000).nullable().default(null),
+    textId: z.string().trim().max(64).nullable().default(null),
+    source: z.string().trim().max(240).nullable().default(null),
     position: z.number().int().min(0).max(100000).default(0),
     status: z.enum(['draft', 'published', 'archived']).default('published'),
     subQuestions: z.array(subQuestionSchema).min(1).max(8),
@@ -276,6 +279,72 @@ async function ensureUnitMindmap(
   })
   if (insertError) throw toAppError(insertError)
   return { id: mapId, title, root_title: rootTitle }
+}
+
+async function syncExamSubQuestions(
+  supabase: AdminSupabase,
+  questionId: string,
+  subQuestions: z.infer<typeof subQuestionSchema>[],
+) {
+  const { data: existingSubs, error: existingError } = await supabase
+    .from('exam_sub_questions')
+    .select('id, is_deleted')
+    .eq('question_id', questionId)
+    .order('position', { ascending: true })
+  if (existingError) throw toAppError(existingError)
+
+  const allExistingIds = new Set((existingSubs ?? []).map((sub) => sub.id))
+  const activeExistingIds = new Set(
+    (existingSubs ?? []).filter((sub) => !sub.is_deleted).map((sub) => sub.id),
+  )
+  const keptIds = new Set<string>()
+  let seq = (existingSubs ?? []).length
+
+  for (const [index, sub] of subQuestions.entries()) {
+    let subId = sub.id && allExistingIds.has(sub.id) ? sub.id : ''
+    if (!subId) {
+      do {
+        seq += 1
+        subId = `${questionId}-S${String(seq).padStart(2, '0')}`
+      } while (allExistingIds.has(subId) || keptIds.has(subId))
+    }
+    keptIds.add(subId)
+
+    const { error: subError } = await supabase.from('exam_sub_questions').upsert({
+      id: subId,
+      question_id: questionId,
+      label: sub.label,
+      prompt: sub.prompt,
+      command_verb: sub.commandVerb,
+      position: index,
+      is_deleted: false,
+    })
+    if (subError) throw toAppError(subError)
+
+    if (sub.modelAnswer.trim()) {
+      const { error: answerError } = await supabase.from('exam_model_answers').upsert({
+        sub_question_id: subId,
+        model_answer: sub.modelAnswer,
+        self_check_criteria: sub.criteria,
+      })
+      if (answerError) throw toAppError(answerError)
+    } else {
+      const { error: delAnsError } = await supabase
+        .from('exam_model_answers')
+        .delete()
+        .eq('sub_question_id', subId)
+      if (delAnsError) throw toAppError(delAnsError)
+    }
+  }
+
+  const removedIds = [...activeExistingIds].filter((id) => !keptIds.has(id))
+  if (removedIds.length) {
+    const { error: staleError } = await supabase
+      .from('exam_sub_questions')
+      .update({ is_deleted: true })
+      .in('id', removedIds)
+    if (staleError) throw toAppError(staleError)
+  }
 }
 
 function parseValues(entity: (typeof CONTENT_ENTITIES)[number], raw: unknown) {
@@ -442,50 +511,15 @@ export const saveContentFn = createServerFn({ method: 'POST' })
           passage: values.passage,
           prompt: values.prompt,
           methodology_tip: values.methodologyTip,
+          text_id: values.textId,
+          source: values.source,
           position: values.position,
           status: values.status,
           is_deleted: false,
         })
         if (error) throw toAppError(error)
 
-        const { data: existingSubs, error: existingError } = await admin.supabase
-          .from('exam_sub_questions')
-          .select('id')
-          .eq('question_id', questionId)
-          .order('position', { ascending: true })
-        if (existingError) throw toAppError(existingError)
-
-        for (const [index, sub] of values.subQuestions.entries()) {
-          const subId =
-            existingSubs?.[index]?.id ?? `${questionId}-S${String(index + 1).padStart(2, '0')}`
-          const { error: subError } = await admin.supabase.from('exam_sub_questions').upsert({
-            id: subId,
-            question_id: questionId,
-            label: sub.label,
-            prompt: sub.prompt,
-            command_verb: sub.commandVerb,
-            position: index,
-            is_deleted: false,
-          })
-          if (subError) throw toAppError(subError)
-
-          if (sub.modelAnswer.trim()) {
-            const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
-              sub_question_id: subId,
-              model_answer: sub.modelAnswer,
-              self_check_criteria: sub.criteria,
-            })
-            if (answerError) throw toAppError(answerError)
-          }
-        }
-
-        const keep = values.subQuestions.length
-        for (const stale of (existingSubs ?? []).slice(keep)) {
-          await admin.supabase
-            .from('exam_sub_questions')
-            .update({ is_deleted: true })
-            .eq('id', stale.id)
-        }
+        await syncExamSubQuestions(admin.supabase, questionId, values.subQuestions)
 
         await saveRevision(
           admin.supabase,
@@ -778,6 +812,8 @@ export const restoreRevisionFn = createServerFn({ method: 'POST' })
           passage: values.passage,
           prompt: values.prompt,
           methodology_tip: values.methodologyTip,
+          text_id: values.textId,
+          source: values.source,
           position: values.position,
           status: values.status,
           is_deleted: false,
@@ -787,45 +823,7 @@ export const restoreRevisionFn = createServerFn({ method: 'POST' })
           .upsert(questionRow)
         if (questionError) throw toAppError(questionError)
 
-        const { data: existingSubs, error: subsError } = await admin.supabase
-          .from('exam_sub_questions')
-          .select('id')
-          .eq('question_id', questionId)
-          .order('position', { ascending: true })
-        if (subsError) throw toAppError(subsError)
-
-        for (const [index, sub] of values.subQuestions.entries()) {
-          const subId =
-            existingSubs?.[index]?.id ?? `${questionId}-S${String(index + 1).padStart(2, '0')}`
-          const { error: subError } = await admin.supabase.from('exam_sub_questions').upsert({
-            id: subId,
-            question_id: questionId,
-            label: sub.label,
-            prompt: sub.prompt,
-            command_verb: sub.commandVerb,
-            position: index,
-            is_deleted: false,
-          })
-          if (subError) throw toAppError(subError)
-
-          if (sub.modelAnswer.trim()) {
-            const { error: answerError } = await admin.supabase.from('exam_model_answers').upsert({
-              sub_question_id: subId,
-              model_answer: sub.modelAnswer,
-              self_check_criteria: sub.criteria,
-            })
-            if (answerError) throw toAppError(answerError)
-          }
-        }
-
-        const staleIds = (existingSubs ?? []).slice(values.subQuestions.length).map((sub) => sub.id)
-        if (staleIds.length) {
-          const { error: staleError } = await admin.supabase
-            .from('exam_sub_questions')
-            .update({ is_deleted: true })
-            .in('id', staleIds)
-          if (staleError) throw toAppError(staleError)
-        }
+        await syncExamSubQuestions(admin.supabase, questionId, values.subQuestions)
       } else {
         const { error: restoreError } = await writer(admin.supabase, table).upsert({
           ...snapshot,

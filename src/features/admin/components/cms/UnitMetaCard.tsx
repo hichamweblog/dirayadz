@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Card, Field, inputClass } from '#/components/ui/primitives'
-import { updateUnitMetaFn } from '#/features/admin/server/settings.fns'
+import { publishUnitDraftsFn, updateUnitMetaFn } from '#/features/admin/server/settings.fns'
 
 export function UnitMetaCard({
   unit,
@@ -12,6 +12,8 @@ export function UnitMetaCard({
     id: string
     title_ar: string
     subtitle_ar: string | null
+    learning_objective?: string | null
+    official_unit_numbers?: number[] | null
     is_free: boolean
     status: string
     position: number
@@ -23,24 +25,68 @@ export function UnitMetaCard({
   const [meta, setMeta] = useState({
     title: unit.title_ar,
     subtitle: unit.subtitle_ar ?? '',
+    learningObjective: unit.learning_objective ?? '',
+    officialNumbers: (unit.official_unit_numbers ?? []).join(', '),
     isFree: unit.is_free,
     status: unit.status as 'draft' | 'published' | 'archived',
     position: unit.position,
   })
 
+  useEffect(() => {
+    setMeta({
+      title: unit.title_ar,
+      subtitle: unit.subtitle_ar ?? '',
+      learningObjective: unit.learning_objective ?? '',
+      officialNumbers: (unit.official_unit_numbers ?? []).join(', '),
+      isFree: unit.is_free,
+      status: unit.status as 'draft' | 'published' | 'archived',
+      position: unit.position,
+    })
+  }, [unit])
+
   async function saveMeta() {
     onStart()
+    const officialUnitNumbers = meta.officialNumbers
+      .split(/[,،]/)
+      .map((item) => Number.parseInt(item.trim(), 10))
+      .filter((num) => !Number.isNaN(num) && num > 0)
+
     const result = await updateUnitMetaFn({
       data: {
         unitId: unit.id,
         title: meta.title,
         subtitle: meta.subtitle.trim() ? meta.subtitle : null,
+        learningObjective: meta.learningObjective.trim() ? meta.learningObjective : null,
+        officialUnitNumbers,
         isFree: meta.isFree,
         status: meta.status,
         position: meta.position,
       },
     })
     await onResult(result, 'تم تحديث بيانات الوحدة.')
+  }
+
+  async function publishAllDrafts() {
+    if (
+      !window.confirm(
+        'سيتم نشر الوحدة وجميع المسودات المكتملة داخلها (باستثناء الأسئلة الناقصة). متابعة؟',
+      )
+    ) {
+      return
+    }
+    onStart()
+    const result = await publishUnitDraftsFn({ data: { unitId: unit.id } })
+    if (!result.ok) {
+      await onResult(result)
+      return
+    }
+    const { publishedCount, skippedPracticeCount, skippedExamCount } = result.data
+    const skippedTotal = skippedPracticeCount + skippedExamCount
+    const notice =
+      skippedTotal > 0
+        ? `تم نشر الوحدة و${publishedCount} عنصراً. تبقّى ${skippedTotal} سؤالاً كمسودة لاكتمال نموذج الإجابة.`
+        : `تم نشر الوحدة وجميع المسودات (${publishedCount} عنصراً).`
+    await onResult({ ok: true }, notice)
   }
 
   return (
@@ -61,28 +107,46 @@ export function UnitMetaCard({
             onChange={(event) => setMeta({ ...meta, subtitle: event.target.value })}
           />
         </Field>
-        <Field label="الحالة">
-          <select
-            className={inputClass}
-            value={meta.status}
-            onChange={(event) =>
-              setMeta({ ...meta, status: event.target.value as typeof meta.status })
-            }
-          >
-            <option value="draft">مسودة</option>
-            <option value="published">منشورة</option>
-            <option value="archived">مؤرشفة</option>
-          </select>
-        </Field>
-        <Field label="الترتيب">
+        <Field label="الأرقام الوزارية (بفاصلة)">
           <input
-            type="number"
+            dir="ltr"
             className={inputClass}
-            value={meta.position}
-            onChange={(event) => setMeta({ ...meta, position: Number(event.target.value) })}
+            value={meta.officialNumbers}
+            onChange={(event) => setMeta({ ...meta, officialNumbers: event.target.value })}
+            placeholder="12, 13"
           />
         </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="الحالة">
+            <select
+              className={inputClass}
+              value={meta.status}
+              onChange={(event) =>
+                setMeta({ ...meta, status: event.target.value as typeof meta.status })
+              }
+            >
+              <option value="draft">مسودة</option>
+              <option value="published">منشورة</option>
+              <option value="archived">مؤرشفة</option>
+            </select>
+          </Field>
+          <Field label="الترتيب">
+            <input
+              type="number"
+              className={inputClass}
+              value={meta.position}
+              onChange={(event) => setMeta({ ...meta, position: Number(event.target.value) })}
+            />
+          </Field>
+        </div>
       </div>
+      <Field label="هدف الوحدة">
+        <textarea
+          className={`${inputClass} min-h-20`}
+          value={meta.learningObjective}
+          onChange={(event) => setMeta({ ...meta, learningObjective: event.target.value })}
+        />
+      </Field>
       <label className="flex min-h-12 items-center gap-3 text-[16px]">
         <input
           type="checkbox"
@@ -92,9 +156,14 @@ export function UnitMetaCard({
         />
         متاحة مجاناً بدون اشتراك
       </label>
-      <Button onClick={() => void saveMeta()} disabled={busy}>
-        حفظ بيانات الوحدة
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => void saveMeta()} disabled={busy}>
+          حفظ بيانات الوحدة
+        </Button>
+        <Button tone="secondary" onClick={() => void publishAllDrafts()} disabled={busy}>
+          نشر الوحدة ومسوداتها
+        </Button>
+      </div>
     </Card>
   )
 }

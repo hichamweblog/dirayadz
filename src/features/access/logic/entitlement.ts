@@ -2,6 +2,7 @@ export type UnitAccessInput = {
   isFree: boolean
   isPublished: boolean
   hasActiveSubscription: boolean
+  isOwner?: boolean
 }
 
 export function isSubscriptionActive(
@@ -15,14 +16,16 @@ export function isSubscriptionActive(
 }
 
 export function canAccessUnit(input: UnitAccessInput): boolean {
+  if (input.isOwner) return true
   if (!input.isPublished) return false
   if (input.isFree) return true
   return input.hasActiveSubscription
 }
 
-export type AccessReason = 'free' | 'subscribed' | 'locked' | 'unpublished'
+export type AccessReason = 'free' | 'subscribed' | 'owner' | 'locked' | 'unpublished'
 
 export function unitAccessReason(input: UnitAccessInput): AccessReason {
+  if (input.isOwner) return 'owner'
   if (!input.isPublished) return 'unpublished'
   if (input.isFree) return 'free'
   return input.hasActiveSubscription ? 'subscribed' : 'locked'

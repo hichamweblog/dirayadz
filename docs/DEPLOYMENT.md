@@ -39,9 +39,8 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
   > src/lib/supabase/database.types.ts
 ```
 
-- الحركات السابقة المطبّقة على `hmzxismketuqiracixhm`: `20261213210429_init_schema` → `20261213210628_app_settings`.
-- الحركة الجديدة المضافة محلياً (تنتظر `supabase link --project-ref hmzxismketuqiracixhm && supabase db push` بصلاحية مالك المشروع): `20261213225000_receipt_and_voucher_rpcs` (إصلاح RLS لرفع الوصل `submit_payment_receipt` + جلب حالة/كود الطلب + منع الحجز المزدوج لـ COD). تحقّق من `supabase migration list` قبل التطبيق.
-- بيانات أولية في مشروع التطوير: موسم `2026-2027` + خطة 2000 دج + `app_settings` (حقول الدفع فارغة عمداً). لم يُستورد محتوى الوحدات بعد؛ الإنتاج لم يتغير.
+- الحركات المطبّقة على `hmzxismketuqiracixhm`: `20261213210429_init_schema` → `20261214080000_owner_student_access_and_unit_defaults` (7 حركات متطابقة محلياً وبعيداً). تحقّق من `supabase migration list --remote` قبل أي `db push` لاحقاً.
+- البيانات الموجودة حالياً في `hmzxismketuqiracixhm`: موسم `2026-2027` + خطة 2000 دج + `app_settings` + محتوى الوحدات الـ 18 مستورداً عبر `scripts/import-sot.ts` (في حالة `draft` بانتظار النشر من CMS، مع ضبط `U01` و`U02` كمجانيتين).
 - **لا تشغّل `supabase db reset` على الإنتاج.**
 
 ## 4. المصادقة (Google OAuth)

@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
-import { assertAccessible, loadUnitAccess } from './access'
+import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 const attemptSchema = z.object({
@@ -59,7 +59,7 @@ export const getUnitExamFn = createServerFn({ method: 'GET' })
           .select('id, kind, year, topic, passage, prompt, methodology_tip, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', visibleStatuses(access.isOwner))
           .order('position', { ascending: true }),
         context.supabase
           .from('exam_attempts')

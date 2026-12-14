@@ -12,7 +12,13 @@ import {
   serializeCard,
 } from '#/lib/fsrs/engine'
 import { buildReviewQueue, NEW_CARDS_PER_DAY, remainingNewCardBudget } from '#/lib/fsrs/policy'
-import { assertAccessible, getActiveSeason, loadUnitAccess } from './access'
+import {
+  assertAccessible,
+  getActiveSeason,
+  isOwnerAccount,
+  loadUnitAccess,
+  visibleStatuses,
+} from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 
@@ -42,6 +48,7 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
       }
       assertAccessible(access)
 
+      const statuses = visibleStatuses(access.isOwner)
       const mindmap = await context.supabase
         .from('mindmaps')
         .select('id, title, root_title')
@@ -63,14 +70,14 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
           .select('id, body, emphasis, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('flashcards')
           .select('id, front, back, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('user_card_states')
@@ -151,7 +158,10 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
 export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async () => {
   try {
     const context = await requireUser()
-    const season = await getActiveSeason(context.supabase)
+    const [season, isOwner] = await Promise.all([
+      getActiveSeason(context.supabase),
+      isOwnerAccount(context.supabase, context.userId),
+    ])
     const nowIso = new Date().toISOString()
 
     const [dueStates, allCards, introduced, units] = await Promise.all([
@@ -166,7 +176,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
         .from('flashcards')
         .select('id, front, back, unit_id')
         .eq('is_deleted', false)
-        .eq('status', 'published')
+        .in('status', visibleStatuses(isOwner))
         .order('position', { ascending: true }),
       context.supabase
         .from('user_card_states')

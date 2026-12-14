@@ -59,19 +59,24 @@ function UnitCard({ unit }: { unit: UnitOverview }) {
   const body = (
     <div className="flex h-full flex-col justify-between gap-3 rounded-[12px] border border-border p-4 transition-colors hover:border-control-border">
       <div>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="tabular text-[15px] font-semibold text-muted">
             الوحدة {String(unit.appNumber).padStart(2, '0')}
           </span>
-          {unit.isFree ? (
-            <Badge tone="success">مجانية</Badge>
-          ) : unit.accessible ? (
-            <Badge tone="info">اشتراك نشط</Badge>
-          ) : (
-            <Badge tone="warning">
-              <LockIcon className="h-4 w-4" /> بالاشتراك
-            </Badge>
-          )}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {unit.status !== 'published' ? (
+              <Badge tone="warning">{unit.status === 'draft' ? 'مسودة' : 'مؤرشفة'}</Badge>
+            ) : null}
+            {unit.isFree ? (
+              <Badge tone="success">مجانية</Badge>
+            ) : unit.accessible ? (
+              <Badge tone="info">متاحة</Badge>
+            ) : (
+              <Badge tone="warning">
+                <LockIcon className="h-4 w-4" /> بالاشتراك
+              </Badge>
+            )}
+          </div>
         </div>
         <h2 className="mt-2 text-[19px] leading-8 font-semibold">{unit.title}</h2>
         {unit.subtitle ? <p className="mt-1 text-[15px] text-muted">{unit.subtitle}</p> : null}

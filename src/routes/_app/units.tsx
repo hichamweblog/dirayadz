@@ -21,8 +21,14 @@ function UnitsPage() {
           </p>
         </div>
         {result.ok ? (
-          <Badge tone={result.data.hasActiveSubscription ? 'success' : 'info'}>
-            {result.data.hasActiveSubscription ? 'اشتراك موسم نشط' : 'الوحدتان 01 و02 مجانيتان'}
+          <Badge
+            tone={result.data.isOwner || result.data.hasActiveSubscription ? 'success' : 'info'}
+          >
+            {result.data.isOwner
+              ? 'وصول المالك — جميع الوحدات'
+              : result.data.hasActiveSubscription
+                ? 'اشتراك موسم نشط'
+                : 'الوحدتان 01 و02 مجانيتان'}
           </Badge>
         ) : null}
       </header>
@@ -38,7 +44,7 @@ function UnitsPage() {
               title="تنقّل حر"
               hint="لا يوجد تسلسل إجباري: افتح أي وحدة متاحة وأي تبويب منها. يُحفظ آخر موضع تلقائياً."
             />
-            {!result.data.hasActiveSubscription ? (
+            {!result.data.hasActiveSubscription && !result.data.isOwner ? (
               <Link
                 to="/account/subscription"
                 className="inline-flex h-12 items-center rounded-[8px] bg-primary px-4 text-[16px] font-semibold text-on-primary"

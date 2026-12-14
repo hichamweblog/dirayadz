@@ -1,4 +1,5 @@
 import {
+  type AccessReason,
   canAccessUnit,
   isSubscriptionActive,
   unitAccessReason,
@@ -12,6 +13,22 @@ export type ActiveSeason = {
   endsOn: string
   enrollmentOpen: boolean
   messageAr: string | null
+}
+
+export async function isOwnerAccount(supabase: SupabaseServer, userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('admin_roles')
+    .select('role')
+    .eq('user_id', userId)
+    .eq('role', 'owner')
+    .maybeSingle()
+
+  if (error) throw toAppError(error)
+  return Boolean(data)
+}
+
+export function visibleStatuses(isOwner: boolean): ('draft' | 'published')[] {
+  return isOwner ? ['draft', 'published'] : ['published']
 }
 
 export async function getActiveSeason(supabase: SupabaseServer): Promise<ActiveSeason> {
@@ -80,8 +97,9 @@ export async function loadUnit(supabase: SupabaseServer, unitId: string): Promis
 export type UnitAccess = {
   unit: UnitRecord
   accessible: boolean
-  reason: 'free' | 'subscribed' | 'locked' | 'unpublished'
+  reason: AccessReason
   hasActiveSubscription: boolean
+  isOwner: boolean
   season: ActiveSeason | null
 }
 
@@ -90,7 +108,10 @@ export async function loadUnitAccess(
   userId: string,
   unitId: string,
 ): Promise<UnitAccess> {
-  const unit = await loadUnit(supabase, unitId)
+  const [unit, isOwner] = await Promise.all([
+    loadUnit(supabase, unitId),
+    isOwnerAccount(supabase, userId),
+  ])
 
   let season: ActiveSeason | null = null
   let hasActiveSubscription = false
@@ -103,21 +124,19 @@ export async function loadUnitAccess(
     if (toAppError(error).code !== 'NO_ACTIVE_SEASON') throw error
   }
 
-  const reason = unitAccessReason({
+  const input = {
     isFree: unit.is_free,
     isPublished: unit.status === 'published',
     hasActiveSubscription,
-  })
+    isOwner,
+  }
 
   return {
     unit,
-    accessible: canAccessUnit({
-      isFree: unit.is_free,
-      isPublished: unit.status === 'published',
-      hasActiveSubscription,
-    }),
-    reason,
+    accessible: canAccessUnit(input),
+    reason: unitAccessReason(input),
     hasActiveSubscription,
+    isOwner,
     season,
   }
 }

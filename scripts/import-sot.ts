@@ -110,19 +110,23 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
   const assessment = (doc.assessment ?? {}) as Json
   const enrichment = (doc.enrichment ?? {}) as Json
 
+  const appNumber = Number(
+    entry.folder_unit_number ?? Number.parseInt(unitId.replace(/\D/g, ''), 10),
+  )
+
   rows.units.push({
     id: unitId,
     slug: slugFor(unitId),
-    app_number: entry.folder_unit_number ?? Number.parseInt(unitId.replace(/\D/g, ''), 10),
+    app_number: appNumber,
     title_ar: text(meta.title, text(entry.title)),
     subtitle_ar: null,
     learning_objective: nullableText(meta.learning_objective),
     official_unit_numbers: toArray(meta.official_unit_numbers).filter(
       (item) => typeof item === 'number',
     ),
-    is_free: Number(entry.folder_unit_number ?? 99) <= 2,
+    is_free: appNumber <= 2,
     status: 'draft',
-    position: Number(entry.folder_unit_number ?? 0),
+    position: appNumber,
   })
   stats.units += 1
 

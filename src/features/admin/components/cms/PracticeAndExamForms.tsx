@@ -183,12 +183,38 @@ export function PracticeForm({
           onChange={(event) => update('explanation', event.target.value)}
         />
       </Field>
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="المهارة (اختياري)">
+          <input
+            className={inputClass}
+            value={text(values, 'skill')}
+            onChange={(event) => update('skill', event.target.value || null)}
+          />
+        </Field>
+        <Field label="المصدر (اختياري)">
+          <input
+            className={inputClass}
+            value={text(values, 'source')}
+            onChange={(event) => update('source', event.target.value || null)}
+          />
+        </Field>
+      </div>
+      <label className="flex min-h-12 items-center gap-3 text-[16px]">
+        <input
+          type="checkbox"
+          checked={field(values, 'countsForMastery') !== false}
+          onChange={(event) => update('countsForMastery', event.target.checked)}
+          className="h-5 w-5"
+        />
+        يُحتسب ضمن دقّة التدريب
+      </label>
       <PositionStatus values={values} update={update} />
     </div>
   )
 }
 
 type SubQuestion = {
+  id?: string | null
   uid?: string
   label: string
   prompt: string
@@ -217,7 +243,7 @@ export function ExamForm({
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 md:grid-cols-4">
         <Field label="النوع">
           <select
             className={inputClass}
@@ -244,6 +270,13 @@ export function ExamForm({
             className={inputClass}
             value={text(values, 'topic')}
             onChange={(event) => update('topic', event.target.value || null)}
+          />
+        </Field>
+        <Field label="المصدر (اختياري)">
+          <input
+            className={inputClass}
+            value={text(values, 'source')}
+            onChange={(event) => update('source', event.target.value || null)}
           />
         </Field>
       </div>

@@ -24,6 +24,8 @@ export function UnitContentEditor({
     id: string
     title_ar: string
     subtitle_ar: string | null
+    learning_objective?: string | null
+    official_unit_numbers?: number[] | null
     is_free: boolean
     status: string
     position: number
@@ -114,14 +116,18 @@ export function UnitContentEditor({
       return
     }
     setNotice('تم الحفظ وإنشاء نسخة من هذا الإصدار.')
-    setEditingId(null)
+    setEditingId(result.data.id)
     await router.invalidate()
   }
 
   async function remove(row: CmsRow) {
     if (!window.confirm('سيتم حذف العنصر (مع إمكانية استرجاعه من النسخ). متابعة؟')) return
     setBusy(true)
-    const result = await deleteContentFn({ data: { entity, id: String(row.id) } })
+    const removedId = String(row.id)
+    const result = await deleteContentFn({ data: { entity, id: removedId } })
+    if (result.ok && editingId === removedId) {
+      startCreate()
+    }
     await handleActionResult(result, 'تم الحذف الناعم.')
   }
 
@@ -227,6 +233,7 @@ export function UnitContentEditor({
             <EntityForm
               entity={entity}
               unitId={unit.id}
+              editingId={editingId}
               values={values}
               setValues={setValues}
               sections={sectionRows}

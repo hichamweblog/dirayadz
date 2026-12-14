@@ -174,8 +174,10 @@ export function fromRow(
         status: row.status,
         subQuestions: (subs.length ? subs : [{}]).map((sub, index) => {
           const answer = answers.find((item) => item.sub_question_id === sub.id)
+          const subId = typeof sub.id === 'string' ? sub.id : null
           return {
-            uid: typeof sub.id === 'string' ? sub.id : crypto.randomUUID(),
+            id: subId,
+            uid: subId ?? crypto.randomUUID(),
             label: sub.label ?? String(index + 1),
             prompt: sub.prompt ?? '',
             commandVerb: sub.command_verb ?? null,
@@ -184,6 +186,8 @@ export function fromRow(
             position: sub.position ?? index,
           }
         }),
+        textId: row.text_id ?? null,
+        source: row.source ?? null,
       }
     case 'religious_text':
       return {
@@ -223,10 +227,12 @@ export function fromRow(
 
 export function tableValues(values: FormState) {
   const lines = (field(values, 'rows') as string[]) ?? []
+  const cleanCells = (items: unknown) =>
+    Array.isArray(items) ? items.map((cell) => String(cell ?? '').trim()).filter(Boolean) : []
   return {
     ...values,
-    header: (field(values, 'header') as string[]) ?? [],
-    columns: (field(values, 'columns') as string[]) ?? [],
+    header: cleanCells(field(values, 'header')),
+    columns: cleanCells(field(values, 'columns')),
     rows: linesToStringMatrix(lines),
   }
 }

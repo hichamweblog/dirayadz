@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Card, Field, inputClass } from '#/components/ui/primitives'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import { saveMindmapMetaFn } from '#/features/admin/server/content.fns'
@@ -8,6 +8,7 @@ import { ExamForm, PositionStatus, PracticeForm } from './PracticeAndExamForms'
 export function EntityForm({
   entity,
   unitId,
+  editingId,
   values,
   setValues,
   sections,
@@ -18,6 +19,7 @@ export function EntityForm({
 }: {
   entity: CmsEntity
   unitId: string
+  editingId: string | null
   values: FormState
   setValues: (next: FormState) => void
   sections: CmsRow[]
@@ -62,11 +64,13 @@ export function EntityForm({
                 onChange={(event) => update('parentId', event.target.value || null)}
               >
                 <option value="">فرع رئيسي (متصل بالجذر)</option>
-                {mindmapNodes.map((node) => (
-                  <option key={String(node.id)} value={String(node.id)}>
-                    {String(node.title ?? node.id)}
-                  </option>
-                ))}
+                {mindmapNodes
+                  .filter((node) => String(node.id) !== editingId)
+                  .map((node) => (
+                    <option key={String(node.id)} value={String(node.id)}>
+                      {String(node.title ?? node.id)}
+                    </option>
+                  ))}
               </select>
             </Field>
             <Field label="عنوان العقدة في الخريطة">
@@ -235,7 +239,7 @@ export function EntityForm({
               onChange={(event) =>
                 update(
                   entity === 'content_table' ? 'header' : 'columns',
-                  event.target.value.split(',').map((cell) => cell.trim()),
+                  event.target.value.split(/[,،]/).map((cell) => cell.trim()),
                 )
               }
             />
@@ -297,6 +301,11 @@ function MindmapMetaCard({
 }) {
   const [title, setTitle] = useState(String(mindmap?.title ?? ''))
   const [rootTitle, setRootTitle] = useState(String(mindmap?.root_title ?? ''))
+
+  useEffect(() => {
+    setTitle(String(mindmap?.title ?? ''))
+    setRootTitle(String(mindmap?.root_title ?? ''))
+  }, [mindmap])
 
   async function saveMeta() {
     const result = await saveMindmapMetaFn({

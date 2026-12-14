@@ -4,7 +4,7 @@ import { requireUser } from '#/features/auth/server/session'
 import { algiersDayKey } from '#/lib/dates'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { remainingNewCardBudget } from '#/lib/fsrs/policy'
-import { getActiveSeason, getSubscription } from './access'
+import { getActiveSeason, getSubscription, isOwnerAccount } from './access'
 
 export type UnitOverview = {
   id: string
@@ -14,6 +14,7 @@ export type UnitOverview = {
   subtitle: string | null
   officialUnitNumbers: number[]
   isFree: boolean
+  status: 'draft' | 'published' | 'archived'
   accessible: boolean
   readingCompleted: boolean
   practice: { attempts: number; accuracy: number }
@@ -27,14 +28,19 @@ export const getUnitsOverviewFn = createServerFn({ method: 'GET' }).handler(asyn
   try {
     const context = await requireUser()
     const season = await getActiveSeason(context.supabase)
-    const subscription = await getSubscription(context.supabase, context.userId, season.id)
+    const [subscription, isOwner] = await Promise.all([
+      getSubscription(context.supabase, context.userId, season.id),
+      isOwnerAccount(context.supabase, context.userId),
+    ])
     const hasActiveSubscription = subscription?.isActive ?? false
 
     const [unitsResult, progressResult, attemptsResult, cardsResult, examsResult] =
       await Promise.all([
         context.supabase
           .from('units')
-          .select('id, slug, app_number, title_ar, subtitle_ar, official_unit_numbers, is_free')
+          .select(
+            'id, slug, app_number, title_ar, subtitle_ar, official_unit_numbers, is_free, status',
+          )
           .order('position', { ascending: true }),
         context.supabase
           .from('user_unit_progress')
@@ -85,7 +91,8 @@ export const getUnitsOverviewFn = createServerFn({ method: 'GET' }).handler(asyn
         subtitle: unit.subtitle_ar,
         officialUnitNumbers: unit.official_unit_numbers ?? [],
         isFree: unit.is_free,
-        accessible: unit.is_free || hasActiveSubscription,
+        status: unit.status,
+        accessible: unit.is_free || hasActiveSubscription || isOwner,
         readingCompleted: Boolean(progress?.reading_completed_at),
         practice: {
           attempts: attempts.total,
@@ -98,7 +105,7 @@ export const getUnitsOverviewFn = createServerFn({ method: 'GET' }).handler(asyn
       }
     })
 
-    return actionSuccess({ units, season, hasActiveSubscription })
+    return actionSuccess({ units, season, hasActiveSubscription, isOwner })
   } catch (error) {
     return actionFailure(error)
   }
@@ -108,7 +115,10 @@ export const getTodayFn = createServerFn({ method: 'GET' }).handler(async () => 
   try {
     const context = await requireUser()
     const season = await getActiveSeason(context.supabase)
-    const subscription = await getSubscription(context.supabase, context.userId, season.id)
+    const [subscription, isOwner] = await Promise.all([
+      getSubscription(context.supabase, context.userId, season.id),
+      isOwnerAccount(context.supabase, context.userId),
+    ])
     const hasActiveSubscription = subscription?.isActive ?? false
 
     const [unitsResult, progressResult, attemptsResult, cardsResult, examResult, introducedResult] =
@@ -148,7 +158,9 @@ export const getTodayFn = createServerFn({ method: 'GET' }).handler(async () => 
 
     const units = unitsResult.data ?? []
     const accessibleUnitIds = new Set(
-      units.filter((unit) => unit.is_free || hasActiveSubscription).map((unit) => unit.id),
+      units
+        .filter((unit) => unit.is_free || hasActiveSubscription || isOwner)
+        .map((unit) => unit.id),
     )
 
     const attempts = attemptsResult.data ?? []
@@ -179,6 +191,7 @@ export const getTodayFn = createServerFn({ method: 'GET' }).handler(async () => 
     return actionSuccess({
       season,
       subscription,
+      isOwner,
       continueLearning:
         lastUnit && lastProgress
           ? {

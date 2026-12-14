@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { practiceAccuracy } from '#/features/access/logic/entitlement'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
-import { assertAccessible, loadUnitAccess } from './access'
+import { assertAccessible, isOwnerAccount, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 const submitSchema = z.object({
@@ -51,7 +51,7 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
           .select('id, kind, skill, prompt, difficulty, selection_mode, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', visibleStatuses(access.isOwner))
           .order('position', { ascending: true }),
         context.supabase
           .from('practice_attempts')
@@ -159,11 +159,14 @@ export const submitPracticeFn = createServerFn({ method: 'POST' })
 
       let relatedPracticeId: string | null = null
       if (isCorrect === false) {
-        const { data: item } = await context.supabase
-          .from('practice_items')
-          .select('primary_node_id, id')
-          .eq('id', data.practiceId)
-          .maybeSingle()
+        const [{ data: item }, isOwner] = await Promise.all([
+          context.supabase
+            .from('practice_items')
+            .select('primary_node_id, id')
+            .eq('id', data.practiceId)
+            .maybeSingle(),
+          isOwnerAccount(context.supabase, context.userId),
+        ])
 
         if (item?.primary_node_id) {
           const { data: related } = await context.supabase
@@ -172,7 +175,7 @@ export const submitPracticeFn = createServerFn({ method: 'POST' })
             .eq('primary_node_id', item.primary_node_id)
             .neq('id', item.id)
             .eq('is_deleted', false)
-            .eq('status', 'published')
+            .in('status', visibleStatuses(isOwner))
             .limit(1)
 
           relatedPracticeId = related?.[0]?.id ?? null

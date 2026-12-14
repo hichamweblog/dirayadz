@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
-import { assertAccessible, loadUnitAccess } from './access'
+import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 
@@ -67,6 +67,13 @@ function asRows(value: unknown): string[][] {
 function asRecordRows(value: unknown): Record<string, string>[] {
   if (!Array.isArray(value)) return []
   return value.flatMap((row) => {
+    if (Array.isArray(row)) {
+      const record: Record<string, string> = {}
+      row.forEach((cell, index) => {
+        record[`col_${index + 1}`] = typeof cell === 'string' ? cell : String(cell ?? '')
+      })
+      return [record]
+    }
     if (!row || typeof row !== 'object') return []
     const record: Record<string, string> = {}
     for (const [key, cell] of Object.entries(row)) {
@@ -102,6 +109,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
 
       assertAccessible(access)
 
+      const statuses = visibleStatuses(access.isOwner)
       const seasonId = access.season?.id ?? '00000000-0000-0000-0000-000000000000'
       const [
         sections,
@@ -126,7 +134,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .select('id, section_id, kind, body, emphasis, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', statuses)
           .in('kind', ['narrative', 'introduction', 'methodology'])
           .order('position', { ascending: true }),
         context.supabase
@@ -134,21 +142,21 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .select('id, body, emphasis, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('content_tables')
           .select('id, title, header, rows, is_comparison_matrix, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('distinction_tables')
           .select('id, title, columns, rows, golden_rule, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
-          .eq('status', 'published')
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('religious_texts')

@@ -54,7 +54,7 @@ function TodayPage() {
     <div className="space-y-6">
       <TodayGreeting name={session.name ?? null} seasonName={data.season.nameAr ?? 'دِراية'} />
 
-      {!data.subscription?.isActive ? (
+      {!data.subscription?.isActive && !data.isOwner ? (
         <Alert tone="info" title="وصلت إلى الوحدتين المجانيتين">
           الوحدتان 01 و02 متاحتان بالكامل. لفتح بقية الوحدات وأدواتها، فعّل اشتراك موسم البكالوريا من
           صفحة{' '}

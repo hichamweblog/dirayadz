@@ -40,6 +40,20 @@ describe('unit access', () => {
     expect(canAccessUnit(draft)).toBe(false)
     expect(unitAccessReason(draft)).toBe('unpublished')
   })
+
+  it('grants owners student access to all published and draft units', () => {
+    const ownerPaid = { ...paidUnit, isOwner: true }
+    const ownerDraft = {
+      isFree: false,
+      isPublished: false,
+      hasActiveSubscription: false,
+      isOwner: true,
+    }
+    expect(canAccessUnit(ownerPaid)).toBe(true)
+    expect(unitAccessReason(ownerPaid)).toBe('owner')
+    expect(canAccessUnit(ownerDraft)).toBe(true)
+    expect(unitAccessReason(ownerDraft)).toBe('owner')
+  })
 })
 
 describe('practice accuracy', () => {

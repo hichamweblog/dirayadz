@@ -1773,6 +1773,11 @@ p_role: 'owner' | 'admin'
         }
         Returns: boolean
       }
+      is_owner_account: {
+        Args: {
+        }
+        Returns: boolean
+      }
       is_staff: {
         Args: {
         }
