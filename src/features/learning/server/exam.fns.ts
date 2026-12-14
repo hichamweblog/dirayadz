@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import type { SourceTextView } from '../logic/book-parser'
 import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
@@ -25,6 +26,7 @@ export type ExamQuestionView = {
   year: number | null
   topic: string | null
   passage: string | null
+  sourceText: SourceTextView | null
   prompt: string
   methodologyTip: string | null
   subQuestions: ExamSubQuestionView[]
@@ -56,7 +58,7 @@ export const getUnitExamFn = createServerFn({ method: 'GET' })
       const [questions, attempts] = await Promise.all([
         context.supabase
           .from('exam_questions')
-          .select('id, kind, year, topic, passage, prompt, methodology_tip, position')
+          .select('id, kind, year, topic, passage, prompt, methodology_tip, text_id, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', visibleStatuses(access.isOwner))
@@ -76,38 +78,75 @@ export const getUnitExamFn = createServerFn({ method: 'GET' })
       }
 
       const questionIds = (questions.data ?? []).map((question) => question.id)
-      const subQuestions = questionIds.length
-        ? await context.supabase
-            .from('exam_sub_questions')
-            .select('id, question_id, label, prompt, command_verb, position')
-            .in('question_id', questionIds)
-            .eq('is_deleted', false)
-            .order('position', { ascending: true })
-        : { data: [], error: null }
+      const textIds = [
+        ...new Set(
+          (questions.data ?? [])
+            .map((question) => question.text_id)
+            .filter((textId): textId is string => Boolean(textId)),
+        ),
+      ]
+
+      const [subQuestions, texts] = await Promise.all([
+        questionIds.length
+          ? context.supabase
+              .from('exam_sub_questions')
+              .select('id, question_id, label, prompt, command_verb, position')
+              .in('question_id', questionIds)
+              .eq('is_deleted', false)
+              .order('position', { ascending: true })
+          : { data: [], error: null },
+        textIds.length
+          ? context.supabase
+              .from('religious_texts')
+              .select('id, kind, body, reference, surah')
+              .in('id', textIds)
+              .eq('is_deleted', false)
+          : { data: [], error: null },
+      ])
 
       if (subQuestions.error) throw toAppError(subQuestions.error)
+      if (texts.error) throw toAppError(texts.error)
+
+      const textById = new Map<string, SourceTextView>(
+        (texts.data ?? []).map((entry) => [
+          entry.id,
+          {
+            kind: entry.kind,
+            body: entry.body,
+            reference: entry.reference,
+            surah: entry.surah,
+          },
+        ]),
+      )
 
       return actionSuccess({
         accessible: true as const,
         unitId: access.unit.id,
         unitTitle: access.unit.title_ar,
-        questions: (questions.data ?? []).map<ExamQuestionView>((question) => ({
-          id: question.id,
-          kind: question.kind,
-          year: question.year,
-          topic: question.topic,
-          passage: question.passage,
-          prompt: question.prompt,
-          methodologyTip: question.methodology_tip,
-          subQuestions: (subQuestions.data ?? [])
-            .filter((sub) => sub.question_id === question.id)
-            .map<ExamSubQuestionView>((sub) => ({
-              id: sub.id,
-              label: sub.label,
-              prompt: sub.prompt,
-              commandVerb: sub.command_verb,
-            })),
-        })),
+        questions: (questions.data ?? []).map<ExamQuestionView>((question) => {
+          const cleanPassage =
+            question.passage && question.passage.trim() !== 'proposed_qa_bank'
+              ? question.passage
+              : null
+          return {
+            id: question.id,
+            kind: question.kind,
+            year: question.year,
+            topic: question.topic,
+            passage: cleanPassage,
+            sourceText: question.text_id ? (textById.get(question.text_id) ?? null) : null,
+            prompt: question.prompt,
+            methodologyTip: question.methodology_tip,
+            subQuestions: (subQuestions.data ?? [])
+              .filter((sub) => sub.question_id === question.id)
+              .map<ExamSubQuestionView>((sub) => ({
+                id: sub.id,
+                label: sub.label,
+                prompt: sub.prompt,
+                commandVerb: sub.command_verb,
+              })),
+          }
+        }),
         attempts: (attempts.data ?? []).map<ExamAttemptView>((attempt) => ({
           attemptId: attempt.id,
           subQuestionId: attempt.sub_question_id,

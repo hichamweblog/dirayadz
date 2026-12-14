@@ -10,6 +10,7 @@ import {
   submitPracticeFn,
 } from '#/features/learning/server/practice.fns'
 import { appErrorMessage } from '#/lib/errors'
+import { InlineFormattedText, ScripturalSourceCard } from './lesson/BookSegments'
 
 const SELF_ASSESSMENT: { value: PracticeAssessment; label: string }[] = [
   { value: 'precise', label: 'أجبت بدقة' },
@@ -205,7 +206,13 @@ export function PracticeRunner({
           {item.skill ? <Badge>{item.skill}</Badge> : null}
         </div>
 
-        <p className="lesson-prose text-[19px]">{item.prompt}</p>
+        {item.sourceText && !item.prompt.includes(item.sourceText.body.slice(0, 24)) ? (
+          <ScripturalSourceCard source={item.sourceText} />
+        ) : null}
+
+        <p className="lesson-prose text-[19px]">
+          <InlineFormattedText text={item.prompt} />
+        </p>
 
         {item.selectionMode === 'open' ? (
           <label className="block">

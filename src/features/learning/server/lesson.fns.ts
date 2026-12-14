@@ -18,6 +18,8 @@ export type LessonBlock = {
 }
 export type ContentTable = {
   id: string
+  sectionId: string | null
+  tableType: string
   title: string
   header: string[]
   rows: string[][]
@@ -25,6 +27,7 @@ export type ContentTable = {
 }
 export type DistinctionTable = {
   id: string
+  sectionId: string | null
   title: string
   columns: string[]
   rows: Record<string, string>[]
@@ -146,14 +149,14 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .order('position', { ascending: true }),
         context.supabase
           .from('content_tables')
-          .select('id, title, header, rows, is_comparison_matrix, position')
+          .select('id, section_id, table_type, title, header, rows, is_comparison_matrix, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('distinction_tables')
-          .select('id, title, columns, rows, golden_rule, position')
+          .select('id, section_id, title, columns, rows, golden_rule, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', statuses)
@@ -236,6 +239,8 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         })),
         tables: (tables.data ?? []).map<ContentTable>((row) => ({
           id: row.id,
+          sectionId: row.section_id,
+          tableType: row.table_type,
           title: row.title,
           header: asStringArray(row.header),
           rows: asRows(row.rows),
@@ -243,6 +248,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         })),
         distinctionTables: (distinctionTables.data ?? []).map<DistinctionTable>((row) => ({
           id: row.id,
+          sectionId: row.section_id,
           title: row.title,
           columns: asStringArray(row.columns),
           rows: asRecordRows(row.rows),

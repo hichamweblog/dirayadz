@@ -140,7 +140,7 @@ export const getTodayFn = createServerFn({ method: 'GET' }).handler(async () => 
           .eq('season_id', season.id),
         context.supabase
           .from('user_card_states')
-          .select('id', { count: 'exact', head: true })
+          .select('card_id', { count: 'exact', head: true })
           .eq('season_id', season.id)
           .eq('introduced_on', algiersDayKey()),
       ])

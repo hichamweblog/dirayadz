@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { practiceAccuracy } from '#/features/access/logic/entitlement'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import type { SourceTextView } from '../logic/book-parser'
 import { assertAccessible, isOwnerAccount, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
@@ -24,6 +25,7 @@ export type PracticeItemView = {
   kind: 'practice' | 'comprehension' | 'drill'
   skill: string | null
   prompt: string
+  sourceText: SourceTextView | null
   difficulty: number
   selectionMode: PracticeSelectionMode
   choices: { id: string; body: string }[]
@@ -48,7 +50,7 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
       const [items, attempts] = await Promise.all([
         context.supabase
           .from('practice_items')
-          .select('id, kind, skill, prompt, difficulty, selection_mode, position')
+          .select('id, kind, skill, prompt, text_id, difficulty, selection_mode, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', visibleStatuses(access.isOwner))
@@ -66,15 +68,45 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
       }
 
       const practiceIds = (items.data ?? []).map((item) => item.id)
-      const choices = practiceIds.length
-        ? await context.supabase
-            .from('practice_choices')
-            .select('practice_id, choice_id, body, position')
-            .in('practice_id', practiceIds)
-            .order('position', { ascending: true })
-        : { data: [], error: null }
+      const textIds = [
+        ...new Set(
+          (items.data ?? [])
+            .map((item) => item.text_id)
+            .filter((textId): textId is string => Boolean(textId)),
+        ),
+      ]
+
+      const [choices, texts] = await Promise.all([
+        practiceIds.length
+          ? context.supabase
+              .from('practice_choices')
+              .select('practice_id, choice_id, body, position')
+              .in('practice_id', practiceIds)
+              .order('position', { ascending: true })
+          : { data: [], error: null },
+        textIds.length
+          ? context.supabase
+              .from('religious_texts')
+              .select('id, kind, body, reference, surah')
+              .in('id', textIds)
+              .eq('is_deleted', false)
+          : { data: [], error: null },
+      ])
 
       if (choices.error) throw toAppError(choices.error)
+      if (texts.error) throw toAppError(texts.error)
+
+      const textById = new Map<string, SourceTextView>(
+        (texts.data ?? []).map((entry) => [
+          entry.id,
+          {
+            kind: entry.kind,
+            body: entry.body,
+            reference: entry.reference,
+            surah: entry.surah,
+          },
+        ]),
+      )
 
       const choicesByItem = new Map<string, { id: string; body: string }[]>()
       for (const choice of choices.data ?? []) {
@@ -95,6 +127,7 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
           kind: item.kind,
           skill: item.skill,
           prompt: item.prompt,
+          sourceText: item.text_id ? (textById.get(item.text_id) ?? null) : null,
           difficulty: item.difficulty,
           selectionMode:
             item.selection_mode === 'multiple' || item.selection_mode === 'open'

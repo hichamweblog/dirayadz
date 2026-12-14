@@ -149,7 +149,9 @@ function UnitPage() {
         <LessonReader
           key={unitId}
           data={{
+            unitId,
             unitTitle: payload.unitTitle,
+            officialUnitNumbers: payload.officialUnitNumbers,
             objective: payload.unit.objective ?? null,
             sections: payload.sections,
             blocks: payload.blocks,

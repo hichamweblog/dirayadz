@@ -1,24 +1,24 @@
-import { useRef, useState } from 'react'
-import { Alert, Badge, Button, Card, EmptyState, SectionTitle } from '#/components/ui/primitives'
-import type { ExamAttemptView, ExamQuestionView } from '#/features/learning/server/exam.fns'
+import { useState } from 'react'
+import { CheckIcon } from '#/components/layout/icons'
 import {
-  assessExamAttemptFn,
-  recordExamAttemptFn,
-  revealExamAnswerFn,
-} from '#/features/learning/server/exam.fns'
-import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
-
-const SELF_ASSESSMENT = [
-  { value: 'precise', label: 'أجبت بدقة' },
-  { value: 'incomplete', label: 'إجابتي ناقصة' },
-  { value: 'needs_review', label: 'أحتاج إلى مراجعة' },
-] as const
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ProgressBar,
+  SectionTitle,
+} from '#/components/ui/primitives'
+import type { ExamAttemptView, ExamQuestionView } from '#/features/learning/server/exam.fns'
+import { ExamSubQuestion } from './ExamSubQuestion'
+import { BookSegments, InlineFormattedText, ScripturalSourceCard } from './lesson/BookSegments'
 
 const KIND_LABELS: Record<string, string> = {
   bac: 'بكالوريا سابقة',
-  suggested: 'سؤال مقترح',
-  extraction: 'استخراج أحكام وفوائد',
+  suggested: 'أسئلة مقترحة',
+  extraction: 'استخراج من السندات',
 }
+
+type KindFilter = 'all' | ExamQuestionView['kind']
 
 export function ExamRunner({
   questions,
@@ -29,6 +29,9 @@ export function ExamRunner({
   attempts: ExamAttemptView[]
   onActiveItemChange?: (itemId: string | null) => void
 }) {
+  const [kindFilter, setKindFilter] = useState<KindFilter>('all')
+  const [index, setIndex] = useState(0)
+
   if (questions.length === 0) {
     return (
       <EmptyState
@@ -38,259 +41,183 @@ export function ExamRunner({
     )
   }
 
+  const availableKinds = (['bac', 'suggested', 'extraction'] as const).filter((kind) =>
+    questions.some((question) => question.kind === kind),
+  )
+  const filtered =
+    kindFilter === 'all' ? questions : questions.filter((question) => question.kind === kindFilter)
+  const safeIndex = Math.min(index, Math.max(filtered.length - 1, 0))
+  const question = filtered[safeIndex] ?? filtered[0]
+
+  const attemptedSubIds = new Set(attempts.map((attempt) => attempt.subQuestionId))
+  const completedCount = filtered.filter((item) =>
+    item.subQuestions.every((sub) => attemptedSubIds.has(sub.id)),
+  ).length
+  const pct = filtered.length > 0 ? Math.round((completedCount / filtered.length) * 100) : 0
+
+  function selectIndex(next: number) {
+    const clamped = Math.max(0, Math.min(next, filtered.length - 1))
+    setIndex(clamped)
+    onActiveItemChange?.(filtered[clamped]?.id ?? null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function selectKind(nextKind: KindFilter) {
+    setKindFilter(nextKind)
+    setIndex(0)
+  }
+
+  if (!question) return null
+
+  const showSeparatePassage =
+    Boolean(question.passage) &&
+    (!question.sourceText || !question.passage?.includes(question.sourceText.body.slice(0, 24)))
+  const showMainPrompt =
+    question.subQuestions.length !== 1 || question.subQuestions[0]?.prompt !== question.prompt
+
   return (
     <div className="mx-auto max-w-[720px] space-y-5">
       <SectionTitle
         title="الامتحان"
-        hint="أسئلة البكالوريا السابقة والأسئلة المقترحة، دون تصنيف حسب الشعبة. لا سلم تنقيط رقمي في الإصدار الأول."
+        hint="سؤال واحد في كل مرة — أجب عن المطلوب ثم اكشف الإجابة النموذجية، دون سلم تنقيط رقمي."
+        action={
+          <Badge>
+            {safeIndex + 1} / {filtered.length}
+          </Badge>
+        }
       />
-      {questions.map((question) => (
-        <QuestionCard
-          key={question.id}
-          question={question}
-          attempts={attempts.filter((attempt) =>
-            question.subQuestions.some((sub) => sub.id === attempt.subQuestionId),
-          )}
-          onActiveItemChange={onActiveItemChange}
-        />
-      ))}
-    </div>
-  )
-}
 
-function QuestionCard({
-  question,
-  attempts,
-  onActiveItemChange,
-}: {
-  question: ExamQuestionView
-  attempts: ExamAttemptView[]
-  onActiveItemChange?: (itemId: string | null) => void
-}) {
-  return (
-    <Card className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="info">{KIND_LABELS[question.kind] ?? question.kind}</Badge>
-        {question.year ? <Badge>{question.year}</Badge> : null}
-      </div>
-      {question.passage ? (
-        <div className="rounded-[8px] bg-surface-soft p-3">
-          <p className="whitespace-pre-line text-[17px] leading-8">{question.passage}</p>
-        </div>
-      ) : null}
-      {question.subQuestions.length !== 1 ||
-      question.subQuestions[0]?.prompt !== question.prompt ? (
-        <p className="whitespace-pre-line text-[18px] leading-8 font-medium">{question.prompt}</p>
-      ) : null}
-      {question.methodologyTip ? (
-        <p className="rounded-[8px] border border-border px-3 py-2 text-[15px] leading-7 text-muted">
-          توجيه منهجي: {question.methodologyTip}
-        </p>
-      ) : null}
-
-      <ol className="space-y-3">
-        {question.subQuestions.map((sub) => (
-          <li key={sub.id}>
-            <SubQuestion
-              subQuestion={sub}
-              attempt={attempts.find((attempt) => attempt.subQuestionId === sub.id) ?? null}
-              onFocusItem={() => onActiveItemChange?.(question.id)}
-            />
-          </li>
-        ))}
-      </ol>
-    </Card>
-  )
-}
-
-function SubQuestion({
-  subQuestion,
-  attempt,
-  onFocusItem,
-}: {
-  subQuestion: ExamQuestionView['subQuestions'][number]
-  attempt: ExamAttemptView | null
-  onFocusItem: () => void
-}) {
-  const [answer, setAnswer] = useState(attempt?.studentAnswer ?? '')
-  const [attemptId, setAttemptId] = useState<string | null>(attempt?.attemptId ?? null)
-  const [revealed, setRevealed] = useState(false)
-  const [modelAnswer, setModelAnswer] = useState<string | null>(null)
-  const [criteria, setCriteria] = useState<string[]>([])
-  const [assessment, setAssessment] = useState(attempt?.selfAssessment ?? null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const keyRef = useRef<string>(crypto.randomUUID())
-
-  async function saveAttempt() {
-    onFocusItem()
-    setBusy(true)
-    setError(null)
-    try {
-      const response = await recordExamAttemptFn({
-        data: {
-          subQuestionId: subQuestion.id,
-          studentAnswer: answer,
-          idempotencyKey: keyRef.current,
-        },
-      })
-      if (!response.ok) setError(appErrorMessage(response.code as AppErrorCode))
-      else setAttemptId(response.data.attemptId)
-    } catch {
-      setError(appErrorMessage('DATABASE_UNAVAILABLE'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function reveal() {
-    if (!attemptId) return
-    onFocusItem()
-    setBusy(true)
-    setError(null)
-    try {
-      const response = await revealExamAnswerFn({ data: { attemptId } })
-      if (!response.ok) {
-        setError(appErrorMessage(response.code as AppErrorCode))
-      } else {
-        setModelAnswer(response.data.modelAnswer)
-        setCriteria(response.data.criteria)
-        setRevealed(true)
-      }
-    } catch {
-      setError(appErrorMessage('DATABASE_UNAVAILABLE'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function assess(value: (typeof SELF_ASSESSMENT)[number]['value']) {
-    if (!attemptId) return
-    onFocusItem()
-    setBusy(true)
-    setError(null)
-    try {
-      const response = await assessExamAttemptFn({ data: { attemptId, assessment: value } })
-      if (!response.ok) setError(appErrorMessage(response.code as AppErrorCode))
-      else setAssessment(value)
-    } catch {
-      setError(appErrorMessage('DATABASE_UNAVAILABLE'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  function startNewAttempt() {
-    onFocusItem()
-    keyRef.current = crypto.randomUUID()
-    setAnswer('')
-    setAttemptId(null)
-    setRevealed(false)
-    setModelAnswer(null)
-    setCriteria([])
-    setAssessment(null)
-    setError(null)
-  }
-
-  return (
-    <div className="space-y-3 rounded-[12px] border border-border p-4">
-      <p className="text-[18px] leading-8">
-        {subQuestion.label ? <span className="font-semibold">{subQuestion.label}) </span> : null}
-        {subQuestion.prompt}
-      </p>
-
-      {!revealed ? (
-        <>
-          <label className="block">
-            <span className="mb-1 block text-[16px] font-semibold text-text">إجابتك</span>
-            <textarea
-              value={answer}
-              onFocus={onFocusItem}
-              onChange={(event) => setAnswer(event.target.value)}
-              rows={4}
-              disabled={Boolean(attemptId) || busy}
-              placeholder="اكتب محاولتك هنا، أو ثبّت أنك حاولت قبل كشف النموذج."
-              className="w-full rounded-[8px] border-2 border-control-border px-3 py-2 text-[17px] leading-8 disabled:bg-surface-soft"
-            />
-          </label>
-          {!attemptId ? (
-            <button
-              type="button"
-              onClick={() => void saveAttempt()}
-              disabled={busy}
-              className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] bg-primary px-5 text-[17px] font-semibold text-on-primary disabled:opacity-60"
-            >
-              {busy ? 'جارٍ الحفظ…' : 'أرسل محاولتي'}
-            </button>
-          ) : (
-            <div className="space-y-2">
-              <p className="text-[15px] text-success">
-                محاولتك محفوظة. يمكنك الآن كشف الإجابة النموذجية.
-              </p>
+      {availableKinds.length > 1 ? (
+        <fieldset className="flex flex-wrap gap-2">
+          <legend className="sr-only">تصفية نوع الأسئلة</legend>
+          <button
+            type="button"
+            onClick={() => selectKind('all')}
+            aria-pressed={kindFilter === 'all'}
+            className={`min-h-[44px] rounded-[8px] border px-3 text-[15px] font-semibold ${
+              kindFilter === 'all'
+                ? 'border-primary bg-primary text-on-primary'
+                : 'border-border bg-canvas text-text'
+            }`}
+          >
+            الكل ({questions.length})
+          </button>
+          {availableKinds.map((kind) => {
+            const count = questions.filter((q) => q.kind === kind).length
+            return (
               <button
+                key={kind}
                 type="button"
-                onClick={() => void reveal()}
-                disabled={busy}
-                className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] border-2 border-control-border px-5 text-[17px] font-semibold text-link disabled:opacity-60"
+                onClick={() => selectKind(kind)}
+                aria-pressed={kindFilter === kind}
+                className={`min-h-[44px] rounded-[8px] border px-3 text-[15px] font-semibold ${
+                  kindFilter === kind
+                    ? 'border-primary bg-primary text-on-primary'
+                    : 'border-border bg-canvas text-text'
+                }`}
               >
-                {busy
-                  ? 'جارٍ التحميل…'
-                  : attempt?.revealed
-                    ? 'عرض الإجابة النموذجية'
-                    : 'كشف الإجابة النموذجية'}
+                {KIND_LABELS[kind] ?? kind} ({count})
               </button>
-            </div>
-          )}
-        </>
-      ) : (
-        <>
-          {modelAnswer ? (
-            <div className="rounded-[8px] bg-surface-soft p-3">
-              <p className="text-[15px] font-semibold text-secondary">الإجابة النموذجية</p>
-              <p className="mt-1 whitespace-pre-line text-[17px] leading-8">{modelAnswer}</p>
-            </div>
-          ) : null}
-          {criteria.length > 0 ? (
-            <div>
-              <p className="text-[15px] font-semibold text-muted">عناصر التصحيح الذاتي</p>
-              <ul className="mt-1 list-inside list-disc text-[15px] leading-7 text-muted">
-                {criteria.map((criterion) => (
-                  <li key={criterion}>{criterion}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <div>
-            <p className="mb-1 text-[16px] font-semibold">قيّم إجابتك</p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {SELF_ASSESSMENT.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void assess(option.value)}
-                  aria-pressed={assessment === option.value}
-                  className={`min-h-[52px] flex-1 rounded-[8px] border-2 px-3 text-[16px] font-semibold ${
-                    assessment === option.value
-                      ? 'border-primary bg-surface-soft text-primary'
-                      : 'border-border text-text'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            {assessment ? (
-              <p className="mt-2 text-[15px] text-success">حُفظ تقييمك الذاتي.</p>
-            ) : null}
-          </div>
-          <Button size="sm" tone="ghost" onClick={startNewAttempt}>
-            محاولة جديدة
-          </Button>
-        </>
-      )}
+            )
+          })}
+        </fieldset>
+      ) : null}
 
-      {error ? <Alert tone="danger">{error}</Alert> : null}
+      <ProgressBar
+        value={pct}
+        label={`التقدّم في هذه السلسلة (${completedCount} من ${filtered.length})`}
+      />
+
+      {filtered.length > 1 ? (
+        <nav aria-label="ترقيم أسئلة الامتحان" className="flex flex-wrap gap-1.5">
+          {filtered.map((item, idx) => {
+            const isCurrent = idx === safeIndex
+            const isDone = item.subQuestions.every((sub) => attemptedSubIds.has(sub.id))
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => selectIndex(idx)}
+                aria-current={isCurrent ? 'step' : undefined}
+                aria-label={`السؤال ${idx + 1}`}
+                className={`inline-flex h-10 min-w-10 items-center justify-center gap-1 rounded-[8px] border px-2.5 text-[15px] font-bold tabular ${
+                  isCurrent
+                    ? 'border-primary bg-primary text-on-primary'
+                    : isDone
+                      ? 'border-success/50 bg-success-soft text-success'
+                      : 'border-border bg-canvas text-text hover:bg-surface-soft'
+                }`}
+              >
+                {isDone && !isCurrent ? <CheckIcon className="h-3.5 w-3.5" /> : null}
+                <span>{idx + 1}</span>
+              </button>
+            )
+          })}
+        </nav>
+      ) : null}
+
+      <Card key={question.id} className="space-y-4 border-2 border-primary/15">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="info">{KIND_LABELS[question.kind] ?? question.kind}</Badge>
+          {question.year ? <Badge>{question.year}</Badge> : null}
+          {question.topic ? <Badge tone="success">{question.topic}</Badge> : null}
+        </div>
+
+        {question.sourceText ? <ScripturalSourceCard source={question.sourceText} /> : null}
+
+        {showSeparatePassage && question.passage ? (
+          <div className="rounded-[10px] border border-border bg-surface-soft p-4">
+            <p className="mb-1.5 text-[14px] font-bold text-primary">السند والسياق</p>
+            <BookSegments body={question.passage} />
+          </div>
+        ) : null}
+
+        {showMainPrompt ? (
+          <p className="text-[19px] leading-8 font-medium text-text">
+            <InlineFormattedText text={question.prompt} />
+          </p>
+        ) : null}
+
+        {question.methodologyTip ? (
+          <p className="rounded-[8px] border-s-4 border-[#c98a00] bg-warning-soft/70 px-3.5 py-2.5 text-[16px] leading-7 text-text">
+            <strong className="font-bold text-warning">نصيحة التصحيح: </strong>
+            <InlineFormattedText text={question.methodologyTip} />
+          </p>
+        ) : null}
+
+        <ol className="space-y-3">
+          {question.subQuestions.map((sub) => (
+            <li key={sub.id}>
+              <ExamSubQuestion
+                subQuestion={sub}
+                attempt={attempts.find((attempt) => attempt.subQuestionId === sub.id) ?? null}
+                onFocusItem={() => onActiveItemChange?.(question.id)}
+              />
+            </li>
+          ))}
+        </ol>
+
+        {filtered.length > 1 ? (
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
+            <Button
+              size="sm"
+              tone="ghost"
+              disabled={safeIndex === 0}
+              onClick={() => selectIndex(safeIndex - 1)}
+            >
+              السؤال السابق
+            </Button>
+            <Button
+              size="sm"
+              tone="secondary"
+              disabled={safeIndex >= filtered.length - 1}
+              onClick={() => selectIndex(safeIndex + 1)}
+            >
+              السؤال التالي
+            </Button>
+          </div>
+        ) : null}
+      </Card>
     </div>
   )
 }

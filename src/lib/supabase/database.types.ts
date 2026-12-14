@@ -316,6 +316,7 @@ export type Database = {
         Row: {
           id: string
           unit_id: string
+          section_id: string | null
           title: string
           columns: Json
           rows: Json
@@ -330,6 +331,7 @@ export type Database = {
         Insert: Partial<{
           id: string
           unit_id: string
+          section_id: string | null
           title: string
           columns: Json
           rows: Json
@@ -344,6 +346,7 @@ export type Database = {
         Update: Partial<{
           id: string
           unit_id: string
+          section_id: string | null
           title: string
           columns: Json
           rows: Json

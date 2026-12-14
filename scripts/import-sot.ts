@@ -42,7 +42,6 @@ const RELIGIOUS_TEXT_KIND_MAP: Record<string, string> = {
   intellectual_claim: 'figh_text',
   historical_document: 'historical_document',
 }
-const LESSON_BLOCK_KINDS = new Set(['narrative', 'memorization', 'introduction', 'methodology'])
 
 function text(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback
@@ -193,30 +192,62 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
   })
   stats.knowledge_nodes += nodes.length
 
-  const pushBlocks = (list: unknown[], table: string, kind: string, withSection: boolean) => {
-    toArray(list).forEach((block, index) => {
-      const value = block as Json
-      const body = text(value.text)
-      if (!body.trim()) return
-      rows[table].push({
-        id: text(
-          value.id,
-          `${unitId}-${kind === 'memorization' ? 'MEM' : 'BLK'}-${String(index + 1).padStart(3, '0')}`,
-        ),
-        unit_id: unitId,
-        section_id: withSection ? resolveSection(value) : null,
-        ...(table === 'lesson_blocks'
-          ? { kind: LESSON_BLOCK_KINDS.has(kind) ? kind : 'narrative' }
-          : {}),
-        body,
-        emphasis: toArray(value.emphasis),
-        node_ids: strings(value.related_node_ids),
-        position: index,
-        status: 'draft',
-      })
+  const sectionBoundaryRe =
+    /^(?:القسم الثالث:\s*(?:الحصر|أسئلة|بنك)|القسم الرابع:|أولاً:\s*أسئلة امتحانات البكالوريا|الحصر الشامل لأسئلة|نصائح تطبيقية لمنصة)/
+  const normalizeArabic = (input: string) =>
+    input
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+  const rawNarrativeBlocks = toArray((lesson.narrative as Json | undefined)?.blocks)
+  const s3Idx = rawNarrativeBlocks.findIndex((b) =>
+    sectionBoundaryRe.test(text((b as Json).text).trim()),
+  )
+  const cleanNarrativeBlocks = s3Idx >= 0 ? rawNarrativeBlocks.slice(0, s3Idx) : rawNarrativeBlocks
+
+  let currentSecIdx = -1
+  cleanNarrativeBlocks.forEach((block, index) => {
+    const value = block as Json
+    const body = text(value.text)
+    if (!body.trim()) return
+    const firstLine = body.trim().split('\n')[0]?.trim() ?? ''
+    for (let j = Math.max(0, currentSecIdx); j < sections.length; j += 1) {
+      const candidate = sections[j]
+      if (!candidate) continue
+      const normLine = normalizeArabic(firstLine)
+      const normTitle = normalizeArabic(candidate.title)
+      if (normTitle && (normLine === normTitle || normLine.startsWith(normTitle))) {
+        currentSecIdx = j
+        break
+      }
+      if (candidate.intro) {
+        const normIntro = normalizeArabic(candidate.intro).slice(0, 35)
+        if (normIntro.length >= 16 && normalizeArabic(body).startsWith(normIntro)) {
+          currentSecIdx = j
+          break
+        }
+      }
+    }
+    const viaNode = resolveSection(value)
+    const sectionId = currentSecIdx >= 0 ? (sections[currentSecIdx]?.id ?? viaNode) : viaNode
+
+    rows.lesson_blocks.push({
+      id: text(value.id, `${unitId}-BLK-${String(index + 1).padStart(3, '0')}`),
+      unit_id: unitId,
+      section_id: sectionId,
+      kind: 'narrative',
+      body,
+      emphasis: toArray(value.emphasis),
+      node_ids: strings(value.related_node_ids),
+      position: index,
+      status: 'draft',
     })
-    stats[table] = (stats[table] ?? 0) + toArray(list).length
-  }
+  })
+  stats.lesson_blocks = (stats.lesson_blocks ?? 0) + cleanNarrativeBlocks.length
 
   if (text(lesson.introduction).trim()) {
     rows.lesson_blocks.push({
@@ -245,26 +276,39 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
     })
   }
 
-  pushBlocks(
-    toArray((lesson.narrative as Json | undefined)?.blocks),
-    'lesson_blocks',
-    'narrative',
-    true,
-  )
-  pushBlocks(
-    toArray(lesson.memorization && (lesson.memorization as Json).blocks),
-    'memorization_summaries',
-    'memorization',
-    true,
-  )
+  toArray(lesson.memorization && (lesson.memorization as Json).blocks).forEach((block, index) => {
+    const value = block as Json
+    const body = text(value.text)
+    if (!body.trim()) return
+    rows.memorization_summaries.push({
+      id: text(value.id, `${unitId}-MEM-${String(index + 1).padStart(3, '0')}`),
+      unit_id: unitId,
+      section_id: resolveSection(value),
+      body,
+      emphasis: toArray(value.emphasis),
+      node_ids: strings(value.related_node_ids),
+      position: index,
+      status: 'draft',
+    })
+  })
+  stats.memorization_summaries =
+    (stats.memorization_summaries ?? 0) +
+    toArray(lesson.memorization && (lesson.memorization as Json).blocks).length
 
   toArray(lesson.tables).forEach((table, index) => {
     const value = table as Json
+    const sectionLabel = text(value.section)
+    const rawType = text(value.table_type, 'structured_content')
+    const tableType =
+      sectionLabel.includes('القسم الثاني') || rawType === 'memory_summary'
+        ? 'memorization_summary'
+        : rawType
     rows.content_tables.push({
       id: text(value.id, `${unitId}-TBL-${String(index + 1).padStart(2, '0')}`),
       unit_id: unitId,
+      section_id: tableType === 'memorization_summary' ? null : resolveSection(value),
       title: text(value.title, text(value.section, `جدول ${index + 1}`)),
-      table_type: text(value.table_type, 'structured_content'),
+      table_type: tableType,
       is_comparison_matrix:
         value.is_comparison_matrix === true || text(value.table_type).includes('comparison'),
       header: toArray(value.header),
@@ -280,6 +324,7 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
     rows.distinction_tables.push({
       id: text(value.id, `${unitId}-DT-${String(index + 1).padStart(2, '0')}`),
       unit_id: unitId,
+      section_id: resolveSection({ related_node_ids: value.node_ids }),
       title: text(value.title, `جدول تمييز ${index + 1}`),
       columns: toArray(value.columns),
       rows: toArray(value.rows),
@@ -473,13 +518,15 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
 
   toArray(assessment.comprehension).forEach((item, index) => {
     const value = item as Json
+    const modelAnswer = firstText(value.model_answer, value.answer)
+    if (!modelAnswer.trim() || text(value.type) === 'template') return
     addPracticeItem({
       value,
       id: text(value.id),
       kind: 'comprehension',
       index,
       selectionMode: 'open',
-      modelAnswer: firstText(value.model_answer, value.answer),
+      modelAnswer,
       criteria: strings(value.self_check_criteria),
       explanation: text(value.methodological_tip),
     })
@@ -487,13 +534,15 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
 
   toArray(assessment.drills).forEach((item, index) => {
     const value = item as Json
+    const modelAnswer = firstText(value.model_answer, value.answer)
+    if (!modelAnswer.trim() || text(value.type) === 'template') return
     addPracticeItem({
       value,
       id: text(value.id),
       kind: 'drill',
       index,
       selectionMode: 'open',
-      modelAnswer: firstText(value.model_answer, value.answer),
+      modelAnswer,
       criteria: strings(value.self_check_criteria),
       explanation: text(value.methodological_tip),
     })
@@ -568,14 +617,34 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
     const value = item as Json
     const question = firstText(value.questions, value.question, value.title)
     const questionId = text(value.id, `${unitId}-QA-${String(index + 1).padStart(2, '0')}`)
+    const answer = text(value.answer)
     if (!questionId || !question.trim()) return
+    if (answer.trim().startsWith('الإجابة النموذجية في جدول منهجي:')) return
+    if (question.trim().includes('|') && question.trim().includes('\n')) return
+
+    const rawEvidence = nullableText(value.evidence)
+    const rawTitle = nullableText(value.title)
+    const isMetaEvidence =
+      rawEvidence === 'proposed_qa_bank' ||
+      rawEvidence === 'bac_exam_bank' ||
+      rawEvidence === 'qa_bank_table'
+    const titleLooksLikeSanad =
+      rawTitle !== null &&
+      (rawTitle.length > 75 ||
+        /[﴿«]/.test(rawTitle) ||
+        /^(السند|السياق|جاء في|روى|عن\s|قال تعالى|قال رسول|نص المسألة)/.test(rawTitle))
+
+    const passage =
+      !isMetaEvidence && rawEvidence ? rawEvidence : titleLooksLikeSanad ? rawTitle : null
+    const topic = titleLooksLikeSanad ? 'تحليل سند شرعي' : (rawTitle ?? nullableText(value.label))
+
     rows.exam_questions.push({
       id: questionId,
       unit_id: unitId,
       kind: 'extraction',
       year: null,
-      topic: nullableText(value.title) ?? nullableText(value.label),
-      passage: nullableText(value.evidence),
+      topic,
+      passage,
       prompt: question,
       methodology_tip: nullableText(value.methodology_tip),
       text_id: nullableText(value.text_id),
@@ -593,7 +662,6 @@ function collectUnit(entry: Json, rows: Rows, stats: Record<string, number>): vo
       node_ids: strings(value.node_ids),
       position: 0,
     })
-    const answer = text(value.answer)
     if (answer.trim()) {
       rows.exam_model_answers.push({
         sub_question_id: subId,

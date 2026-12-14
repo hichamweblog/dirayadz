@@ -86,7 +86,7 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
           .eq('unit_id', data.unitId),
         context.supabase
           .from('user_card_states')
-          .select('id', { count: 'exact', head: true })
+          .select('card_id', { count: 'exact', head: true })
           .eq('season_id', access.season.id)
           .eq('introduced_on', algiersDayKey()),
       ])
@@ -276,7 +276,7 @@ export const reviewFlashcardFn = createServerFn({ method: 'POST' })
       if (!existing) {
         const { count, error: countError } = await context.supabase
           .from('user_card_states')
-          .select('id', { count: 'exact', head: true })
+          .select('card_id', { count: 'exact', head: true })
           .eq('season_id', season.id)
           .eq('introduced_on', algiersDayKey())
 
