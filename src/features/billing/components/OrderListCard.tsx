@@ -2,10 +2,11 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, SectionTitle } from '#/components/ui/primitives'
 import { ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
+import type { PaymentInfo } from '#/features/billing/logic/receipt'
 import { activateOrderFn, getOrderVoucherCodeFn } from '#/features/billing/server/billing.fns'
 import { formatArabicDate } from '#/lib/dates'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
-import { type PaymentInfo, ReceiptUploadForm } from './ReceiptUploadForm'
+import { ReceiptUploadForm } from './ReceiptUploadForm'
 
 export type StudentOrderView = {
   id: string
@@ -124,6 +125,7 @@ export function OrderListCard({
                   reference={order.reference}
                   method={order.payment_method}
                   payment={payment}
+                  amountDzd={order.amount_dzd}
                   isReupload={order.status === 'rejected'}
                   onUploaded={async () => {
                     setUploadOrderId(null)

@@ -2,10 +2,12 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
 import { CONTRACT_SUMMARY_AR, deliverySchema, orderTotal } from '#/features/billing/logic/order'
+import type { PaymentInfo } from '#/features/billing/logic/receipt'
 import { createOrderFn } from '#/features/billing/server/billing.fns'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
 import { OrderListCard, type StudentOrderView } from './OrderListCard'
-import { type PaymentInfo, ReceiptUploadForm } from './ReceiptUploadForm'
+import { PaymentInstructionsCard } from './PaymentInstructionsCard'
+import { ReceiptUploadForm } from './ReceiptUploadForm'
 
 type Plan = { id: string; name: string; priceDzd: number; deliveryFeeDzd: number }
 
@@ -23,7 +25,7 @@ export function SubscriptionPanel({
   orders: StudentOrderView[]
 }) {
   const router = useRouter()
-  const [method, setMethod] = useState<'ccp' | 'baridimob' | 'cod'>('ccp')
+  const [method, setMethod] = useState<'ccp' | 'baridimob' | 'cod'>('baridimob')
   const [accepted, setAccepted] = useState(false)
   const [delivery, setDelivery] = useState({
     fullName: '',
@@ -79,7 +81,7 @@ export function SubscriptionPanel({
       setNotice(
         method === 'cod'
           ? 'سُجّل طلب الدفع عند الاستلام. سيُؤكَّد هاتفياً، ويبقى كود البطاقة غير قابل للتفعيل قبل التسليم.'
-          : 'سُجّل الطلب. حوّل المبلغ ثم ارفع صورة الوصل أسفله.',
+          : 'سُجّل الطلب. حوّل المبلغ ثم أرفق صورة الوصل أو ملف PDF أسفله.',
       )
       await router.invalidate()
     } catch {
@@ -112,14 +114,17 @@ export function SubscriptionPanel({
 
       {!hasActiveSubscription && !openOrder ? (
         <Card className="space-y-4">
-          <SectionTitle title="طلب الاشتراك" hint="اختر طريقة الدفع ثم وافق على شروط الاشتراك." />
+          <SectionTitle
+            title="طلب الاشتراك"
+            hint="اختر الطريقة الأنسب لك ثم أنشئ الطلب لإرفاق الوصل."
+          />
           <form onSubmit={(event) => void submitOrder(event)} className="space-y-4">
             <fieldset>
               <legend className="mb-2 text-[16px] font-semibold">طريقة الدفع</legend>
               <div className="grid gap-2 sm:grid-cols-3">
                 {[
-                  { value: 'ccp', label: 'CCP' },
-                  { value: 'baridimob', label: 'BaridiMob' },
+                  { value: 'baridimob', label: 'بريدي موب (BaridiMob)' },
+                  { value: 'ccp', label: 'مكتب البريد (CCP)' },
                   { value: 'cod', label: 'الدفع عند الاستلام' },
                 ].map((option) => (
                   <button
@@ -203,7 +208,13 @@ export function SubscriptionPanel({
                   />
                 </Field>
               </div>
-            ) : null}
+            ) : (
+              <PaymentInstructionsCard
+                method={method}
+                payment={payment}
+                amountDzd={plan.priceDzd}
+              />
+            )}
 
             <label className="flex items-start gap-2 text-[15px] leading-7">
               <input
@@ -232,6 +243,7 @@ export function SubscriptionPanel({
           reference={openDigitalOrder.reference}
           method={openDigitalOrder.payment_method}
           payment={payment}
+          amountDzd={openDigitalOrder.amount_dzd}
           onUploaded={() => router.invalidate()}
         />
       ) : null}

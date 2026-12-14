@@ -22,6 +22,9 @@ export type AppErrorCode =
   | 'NEW_CARD_LIMIT_REACHED'
   | 'ORDER_NOT_FOUND'
   | 'ORDER_NOT_REVIEWABLE'
+  | 'DUPLICATE_RECEIPT'
+  | 'DUPLICATE_TRANSACTION_REF'
+  | 'INVALID_RECEIPT_FILE'
   | 'VOUCHER_NOT_FOUND'
   | 'VOUCHER_NOT_AVAILABLE'
   | 'NO_RESERVED_VOUCHER'
@@ -55,6 +58,9 @@ const MESSAGES: Record<AppErrorCode, string> = {
   NEW_CARD_LIMIT_REACHED: 'بلغت حصة البطاقات الجديدة لهذا اليوم. أكمل البطاقات المستحقة أولاً.',
   ORDER_NOT_FOUND: 'الطلب غير موجود.',
   ORDER_NOT_REVIEWABLE: 'لا يمكن اتخاذ هذا الإجراء على حالة الطلب الحالية.',
+  DUPLICATE_RECEIPT: 'هذا الوصل مستعمل مسبقاً في طلب آخر. لا يمكن استخدام نفس الوصل مرتين.',
+  DUPLICATE_TRANSACTION_REF: 'رقم العملية هذا مسجّل مسبقاً في طلب آخر. تأكد من الرقم الصحيح.',
+  INVALID_RECEIPT_FILE: 'ملف الوصل غير صالح؛ ارفع صورة واضحة أو ملف PDF أصلياً (أقل من 8 ميغابايت).',
   VOUCHER_NOT_FOUND: 'الكود غير موجود.',
   VOUCHER_NOT_AVAILABLE: 'هذا الكود محجوز أو مستعمل.',
   NO_RESERVED_VOUCHER: 'احجز كود البطاقة المطبوعة قبل تأكيد التسليم.',

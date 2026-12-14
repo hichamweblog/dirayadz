@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/components/ui/primitives'
+import { AdminOrderReceiptPanel } from '#/features/admin/components/AdminOrderReceiptPanel'
 import {
   approvePaymentOrderFn,
   confirmCodDeliveryFn,
@@ -25,6 +26,7 @@ function AdminOrdersPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [selectedVoucherByOrder, setSelectedVoucherByOrder] = useState<Record<string, string>>({})
+  const [reconciledByOrder, setReconciledByOrder] = useState<Record<string, boolean>>({})
 
   if (!result.ok) return <Alert tone="danger">{result.message}</Alert>
 
@@ -138,28 +140,19 @@ function AdminOrdersPage() {
                   </span>
                 </div>
 
-                {order.receipt ? (
-                  <p className="text-[15px] text-muted">
-                    وصل CCP/BaridiMob:{' '}
-                    {order.receipt.transaction_ref ? (
-                      <bdi dir="ltr">{order.receipt.transaction_ref}</bdi>
-                    ) : (
-                      'بدون مرجع'
-                    )}{' '}
-                    ·{' '}
-                    {order.receiptUrl ? (
-                      <a
-                        href={order.receiptUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-semibold text-link underline"
-                      >
-                        عرض الوصل (رابط مؤقت)
-                      </a>
-                    ) : (
-                      'تعذّر إنشاء رابط الوصل'
-                    )}
-                  </p>
+                {order.payment_method === 'ccp' || order.payment_method === 'baridimob' ? (
+                  <AdminOrderReceiptPanel
+                    method={order.payment_method}
+                    status={order.status}
+                    amountDzd={order.amount_dzd}
+                    receipt={order.receipt}
+                    receiptUrl={order.receiptUrl}
+                    userRejectedCount={order.userRejectedCount}
+                    reconciled={Boolean(reconciledByOrder[order.id])}
+                    onToggleReconciled={(checked) =>
+                      setReconciledByOrder((current) => ({ ...current, [order.id]: checked }))
+                    }
+                  />
                 ) : null}
 
                 {shipment ? (
@@ -180,13 +173,13 @@ function AdminOrdersPage() {
                     <>
                       <Button
                         size="sm"
-                        disabled={busy === order.id}
+                        disabled={busy === order.id || !reconciledByOrder[order.id]}
                         onClick={() =>
                           void (async () => {
                             setBusy(order.id)
                             setError(null)
                             const response = await approvePaymentOrderFn({
-                              data: { orderId: order.id },
+                              data: { orderId: order.id, confirmedReconciled: true },
                             })
                             setBusy(null)
                             if (!response.ok) {

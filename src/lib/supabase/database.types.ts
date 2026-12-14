@@ -84,8 +84,14 @@ export type Database = {
           order_id: string
           receipt_path: string
           receipt_mime: string | null
+          receipt_sha256: string | null
+          receipt_bytes: number | null
           transaction_ref: string | null
+          transaction_ref_norm: string | null
           transaction_at: string | null
+          fraud_flags: string[]
+          receipt_meta: Json
+          server_verified_at: string | null
           submitted_at: string
         }
         Insert: Partial<{
@@ -93,8 +99,14 @@ export type Database = {
           order_id: string
           receipt_path: string
           receipt_mime: string | null
+          receipt_sha256: string | null
+          receipt_bytes: number | null
           transaction_ref: string | null
+          transaction_ref_norm: string | null
           transaction_at: string | null
+          fraud_flags: string[]
+          receipt_meta: Json
+          server_verified_at: string | null
           submitted_at: string
         }>
         Update: Partial<{
@@ -102,8 +114,14 @@ export type Database = {
           order_id: string
           receipt_path: string
           receipt_mime: string | null
+          receipt_sha256: string | null
+          receipt_bytes: number | null
           transaction_ref: string | null
+          transaction_ref_norm: string | null
           transaction_at: string | null
+          fraud_flags: string[]
+          receipt_meta: Json
+          server_verified_at: string | null
           submitted_at: string
         }>
         Relationships: []
@@ -1837,6 +1855,7 @@ p_receipt_path: string
 p_receipt_mime?: string
 p_transaction_ref?: string
 p_transaction_at?: string
+p_receipt_sha256?: string
         }
         Returns: Json
       }

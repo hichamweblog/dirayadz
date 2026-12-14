@@ -5,7 +5,15 @@ import { getActiveSeason, getSubscription } from '#/features/learning/server/acc
 import { getVoucherSecrets } from '#/lib/env'
 import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { decryptSecret, hashIp, hashVoucherCode } from '#/lib/security/crypto'
+import { createSupabaseAdminClient } from '#/lib/supabase/server'
 import { CONTRACT_VERSION, deliverySchema, generateOrderReference } from '../logic/order'
+import {
+  evaluateTimestampFlags,
+  inspectReceiptBytes,
+  normalizeTransactionRef,
+  type PaymentInfo,
+  type ReceiptMetadata,
+} from '../logic/receipt'
 
 const createOrderSchema = z
   .object({
@@ -17,13 +25,6 @@ const createOrderSchema = z
     message: 'بيانات التوصيل مطلوبة للدفع عند الاستلام',
   })
 
-type PaymentSettings = {
-  ccpAccount: string
-  ccpKey: string
-  baridimobPhone: string
-  instructionsAr: string
-}
-
 type OrderVoucherStatusRow = {
   order_id: string
   status: 'available' | 'reserved' | 'active' | 'redeemed' | 'revoked'
@@ -31,16 +32,19 @@ type OrderVoucherStatusRow = {
   redeemed_by_self: boolean
 }
 
-async function loadPaymentSettings(supabase: SupabaseServer) {
+async function loadPaymentSettings(supabase: SupabaseServer): Promise<PaymentInfo> {
   const { data } = await supabase
     .from('app_settings')
     .select('value')
     .eq('key', 'payment')
     .maybeSingle()
-  const value = (data?.value ?? {}) as Partial<PaymentSettings>
+  const value = (data?.value ?? {}) as Partial<PaymentInfo>
   return {
-    ccpAccount: value.ccpAccount ?? '',
-    ccpKey: value.ccpKey ?? '',
+    baridimobRip: value.baridimobRip || '00799999000861232457',
+    ccpAccount: value.ccpAccount || '0008612324',
+    ccpKey: value.ccpKey || '57',
+    ccpHolderName: value.ccpHolderName ?? '',
+    ccpWilaya: value.ccpWilaya ?? '',
     baridimobPhone: value.baridimobPhone ?? '',
     instructionsAr: value.instructionsAr ?? '',
   }
@@ -220,24 +224,117 @@ const receiptSchema = z.object({
   transactionAt: z.string().datetime().optional(),
 })
 
+function serializeReceiptMeta(meta: ReceiptMetadata): Record<string, string | number> {
+  const out: Record<string, string | number> = {
+    detectedMime: meta.detectedMime,
+    bytes: meta.bytes,
+  }
+  if (meta.pdfProducer) out.pdfProducer = meta.pdfProducer
+  if (meta.pdfCreator) out.pdfCreator = meta.pdfCreator
+  if (meta.pdfCreationDate) out.pdfCreationDate = meta.pdfCreationDate
+  if (meta.pdfModDate) out.pdfModDate = meta.pdfModDate
+  if (meta.editorMatch) out.editorMatch = meta.editorMatch
+  return out
+}
+
+async function removeStorageReceipt(supabase: SupabaseServer, receiptPath: string) {
+  const client = createSupabaseAdminClient() ?? supabase
+  await client.storage
+    .from('payment-receipts')
+    .remove([receiptPath])
+    .catch(() => undefined)
+}
+
 export const submitReceiptFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => receiptSchema.parse(input))
   .handler(async ({ data }) => {
     try {
       const context = await requireUser()
-      if (!data.receiptPath.startsWith(`${context.userId}/`)) {
+      const expectedPrefix = `${context.userId}/${data.orderId}/`
+      if (!data.receiptPath.startsWith(expectedPrefix) || data.receiptPath.includes('..')) {
         throw new AppError('VALIDATION_FAILED', 'مسار الملف غير صالح')
       }
+
+      const { data: order, error: orderError } = await context.supabase
+        .from('orders')
+        .select('id, payment_method, status, created_at')
+        .eq('id', data.orderId)
+        .eq('user_id', context.userId)
+        .maybeSingle()
+
+      if (orderError) throw toAppError(orderError)
+      if (!order) throw new AppError('ORDER_NOT_FOUND')
+      if (
+        (order.payment_method !== 'ccp' && order.payment_method !== 'baridimob') ||
+        !['awaiting_payment', 'rejected', 'pending_review'].includes(order.status)
+      ) {
+        throw new AppError('ORDER_NOT_REVIEWABLE')
+      }
+
+      const normalizedRef = normalizeTransactionRef(data.transactionRef)
+      if (order.payment_method === 'baridimob' && (!normalizedRef || normalizedRef.length < 6)) {
+        await removeStorageReceipt(context.supabase, data.receiptPath)
+        throw new AppError(
+          'VALIDATION_FAILED',
+          'أدخل رقم العملية الظاهر في وصل بريدي موب (6 أحرف/أرقام على الأقل).',
+        )
+      }
+
+      const { data: fileBlob, error: downloadError } = await context.supabase.storage
+        .from('payment-receipts')
+        .download(data.receiptPath)
+      if (downloadError || !fileBlob) {
+        throw new AppError('INVALID_RECEIPT_FILE', 'تعذّر قراءة ملف الوصل المرفوع. أعد الرفع.')
+      }
+
+      const bytes = new Uint8Array(await fileBlob.arrayBuffer())
+      const inspection = await inspectReceiptBytes(bytes)
+      if (!inspection.ok) {
+        await removeStorageReceipt(context.supabase, data.receiptPath)
+        throw new AppError(
+          'INVALID_RECEIPT_FILE',
+          inspection.reason === 'invalid_size'
+            ? 'حجم ملف الوصل غير صالح (الحد الأقصى 8 ميجابايت).'
+            : 'صيغة الملف غير معتمدة أو تالفة. ارفع صورة أصلية أو ملف PDF رسمي.',
+        )
+      }
+
+      const fraudFlags = [
+        ...inspection.flags,
+        ...evaluateTimestampFlags(order.payment_method, data.transactionAt, order.created_at),
+      ]
 
       const { error } = await context.supabase.rpc('submit_payment_receipt', {
         p_order_id: data.orderId,
         p_receipt_path: data.receiptPath,
-        ...(data.receiptMime ? { p_receipt_mime: data.receiptMime } : {}),
+        p_receipt_mime: inspection.meta.detectedMime,
+        p_receipt_sha256: inspection.sha256,
         ...(data.transactionRef ? { p_transaction_ref: data.transactionRef } : {}),
         ...(data.transactionAt ? { p_transaction_at: data.transactionAt } : {}),
       })
 
-      if (error) throw toAppError(error)
+      if (error) {
+        const mapped = toAppError(error)
+        if (mapped.code === 'DUPLICATE_RECEIPT' || mapped.code === 'DUPLICATE_TRANSACTION_REF') {
+          await removeStorageReceipt(context.supabase, data.receiptPath)
+        }
+        throw mapped
+      }
+
+      const adminClient = createSupabaseAdminClient()
+      if (adminClient) {
+        await adminClient
+          .from('ccp_submissions')
+          .update({
+            receipt_mime: inspection.meta.detectedMime,
+            receipt_bytes: inspection.meta.bytes,
+            fraud_flags: fraudFlags,
+            receipt_meta: serializeReceiptMeta(inspection.meta),
+            server_verified_at: new Date().toISOString(),
+          })
+          .eq('order_id', data.orderId)
+      }
+
       return actionSuccess({ ok: true })
     } catch (error) {
       return actionFailure(error)

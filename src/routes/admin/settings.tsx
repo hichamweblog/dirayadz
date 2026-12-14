@@ -28,7 +28,7 @@ function AdminSettingsPage() {
 
   return (
     <SettingsForms
-      key={`${season?.id}-${plan?.id}-${payment.ccpAccount ?? ''}`}
+      key={`${season?.id}-${plan?.id}-${payment.ccpAccount ?? ''}-${payment.baridimobRip ?? ''}-${payment.ccpHolderName ?? ''}-${payment.ccpWilaya ?? ''}`}
       season={season}
       plan={plan}
       payment={payment}
@@ -96,8 +96,11 @@ function SettingsForms({
     isActive: plan?.is_active ?? true,
   })
   const [paymentForm, setPaymentForm] = useState({
-    ccpAccount: payment.ccpAccount ?? '',
-    ccpKey: payment.ccpKey ?? '',
+    baridimobRip: payment.baridimobRip || '00799999000861232457',
+    ccpAccount: payment.ccpAccount || '0008612324',
+    ccpKey: payment.ccpKey || '57',
+    ccpHolderName: payment.ccpHolderName ?? '',
+    ccpWilaya: payment.ccpWilaya ?? '',
     baridimobPhone: payment.baridimobPhone ?? '',
     instructionsAr: payment.instructionsAr ?? '',
   })
@@ -217,13 +220,30 @@ function SettingsForms({
         </Button>
       </Card>
 
-      <Card className="space-y-3">
+      <Card className="space-y-4">
         <SectionTitle
-          title="بيانات الدفع"
-          hint="اتركها فارغة إن لم تُثبَّت بعد؛ ستظهر رسالة بديلة للطالب."
+          title="بيانات الدفع (BaridiMob و CCP)"
+          hint="تظهر هذه البيانات مباشرة للطالب مع أزرار النسخ وخطوات التحويل."
         />
+        {!paymentForm.ccpHolderName.trim() || !paymentForm.ccpWilaya.trim() ? (
+          <Alert tone="warning" title="بيانات الصك البريدي غير مكتملة">
+            أدخل «الاسم واللقب كما يظهر في الصك البريدي» و«الولاية» لأن موظف البريد يشترطهما على
+            الاستمارة الورقية للدفع عبر <bdi dir="ltr">CCP</bdi>.
+          </Alert>
+        ) : null}
         <div className="grid gap-3 md:grid-cols-3">
-          <Field label="حساب CCP">
+          <Field label="رقم الـ RIP / RIB (بريدي موب)">
+            <input
+              className={inputClass}
+              dir="ltr"
+              value={paymentForm.baridimobRip}
+              onChange={(event) =>
+                setPaymentForm({ ...paymentForm, baridimobRip: event.target.value })
+              }
+              placeholder="00799999000861232457"
+            />
+          </Field>
+          <Field label="رقم حساب CCP">
             <input
               className={inputClass}
               dir="ltr"
@@ -231,17 +251,41 @@ function SettingsForms({
               onChange={(event) =>
                 setPaymentForm({ ...paymentForm, ccpAccount: event.target.value })
               }
+              placeholder="0008612324"
             />
           </Field>
-          <Field label="مفتاح CCP">
+          <Field label="المفتاح (Clé)">
             <input
               className={inputClass}
               dir="ltr"
               value={paymentForm.ccpKey}
               onChange={(event) => setPaymentForm({ ...paymentForm, ccpKey: event.target.value })}
+              placeholder="57"
             />
           </Field>
-          <Field label="هاتف BaridiMob">
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field label="الاسم واللقب (كما في الصك البريدي)">
+            <input
+              className={inputClass}
+              value={paymentForm.ccpHolderName}
+              onChange={(event) =>
+                setPaymentForm({ ...paymentForm, ccpHolderName: event.target.value })
+              }
+              placeholder="الاسم واللقب الكامل"
+            />
+          </Field>
+          <Field label="الولاية">
+            <input
+              className={inputClass}
+              value={paymentForm.ccpWilaya}
+              onChange={(event) =>
+                setPaymentForm({ ...paymentForm, ccpWilaya: event.target.value })
+              }
+              placeholder="مثال: الجزائر / البليدة..."
+            />
+          </Field>
+          <Field label="هاتف BaridiMob (اختياري)">
             <input
               className={inputClass}
               dir="ltr"
@@ -252,7 +296,7 @@ function SettingsForms({
             />
           </Field>
         </div>
-        <Field label="تعليمات التحويل">
+        <Field label="ملاحظات إضافية للدفع">
           <textarea
             className={`${inputClass} min-h-20`}
             value={paymentForm.instructionsAr}

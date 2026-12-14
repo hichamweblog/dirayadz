@@ -23,7 +23,9 @@ export const listOrdersFn = createServerFn({ method: 'GET' }).handler(async () =
         .limit(100),
       admin.supabase
         .from('ccp_submissions')
-        .select('order_id, receipt_path, transaction_ref, submitted_at'),
+        .select(
+          'order_id, receipt_path, receipt_mime, receipt_sha256, receipt_bytes, transaction_ref, transaction_at, fraud_flags, server_verified_at, submitted_at',
+        ),
       admin.supabase
         .from('cod_shipments')
         .select(
@@ -38,9 +40,26 @@ export const listOrdersFn = createServerFn({ method: 'GET' }).handler(async () =
     }
 
     const profileById = new Map((units.data ?? []).map((profile) => [profile.id, profile]))
+    const orderIds = new Set((orders.data ?? []).map((order) => order.id))
+    const userIds = [...new Set((orders.data ?? []).map((order) => order.user_id))]
+
+    const rejectedResult = userIds.length
+      ? await admin.supabase
+          .from('orders')
+          .select('user_id')
+          .in('user_id', userIds)
+          .eq('status', 'rejected')
+      : { data: [], error: null }
+    if (rejectedResult.error) throw toAppError(rejectedResult.error)
+
+    const rejectedCountByUser = new Map<string, number>()
+    for (const row of rejectedResult.data ?? []) {
+      rejectedCountByUser.set(row.user_id, (rejectedCountByUser.get(row.user_id) ?? 0) + 1)
+    }
 
     const receiptUrls = new Map<string, string>()
     for (const submission of submissions.data ?? []) {
+      if (!orderIds.has(submission.order_id)) continue
       const { data: signed } = await admin.supabase.storage
         .from('payment-receipts')
         .createSignedUrl(submission.receipt_path, 120)
@@ -50,11 +69,24 @@ export const listOrdersFn = createServerFn({ method: 'GET' }).handler(async () =
     return actionSuccess({
       orders: (orders.data ?? []).map((order) => {
         const profile = profileById.get(order.user_id)
+        const submission = submissions.data?.find((item) => item.order_id === order.id) ?? null
+        const rawFlags = submission?.fraud_flags ?? []
+        const effectiveFlags =
+          submission &&
+          !submission.server_verified_at &&
+          !rawFlags.includes('unverified_direct_rpc')
+            ? ['unverified_direct_rpc', ...rawFlags]
+            : rawFlags
+        const totalRejected = rejectedCountByUser.get(order.user_id) ?? 0
+        const userRejectedCount =
+          order.status === 'rejected' ? Math.max(0, totalRejected - 1) : totalRejected
+
         return {
           ...order,
           email: profile?.email ?? null,
           name: profile?.full_name ?? null,
-          receipt: submissions.data?.find((item) => item.order_id === order.id) ?? null,
+          userRejectedCount,
+          receipt: submission ? { ...submission, effectiveFlags } : null,
           receiptUrl: receiptUrls.get(order.id) ?? null,
           shipment: shipments.data?.find((item) => item.order_id === order.id) ?? null,
           voucherStatus: vouchers.data?.find((item) => item.order_id === order.id)?.status ?? null,
@@ -70,7 +102,12 @@ export const listOrdersFn = createServerFn({ method: 'GET' }).handler(async () =
   }
 })
 
-const approveSchema = z.object({ orderId: z.string().uuid() })
+const approveSchema = z.object({
+  orderId: z.string().uuid(),
+  confirmedReconciled: z.literal(true, {
+    message: 'أكّد مطابقة المبلغ ورقم العملية في الكشف أولاً.',
+  }),
+})
 
 export const approvePaymentOrderFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => approveSchema.parse(input))

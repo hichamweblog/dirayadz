@@ -25,11 +25,11 @@
 | `plans` | خطة السعر لكل موسم (`2000` دج افتراضياً). |
 | `subscriptions` | اشتراك نشط واحد لكل (مستخدم، موسم). |
 | `orders` | طلب شراء (`ccp` / `baridimob` / `cod`) بحالة ومرجع `DR-XXXXXXXX`. |
-| `ccp_submissions` | وصل الدفع CCP/BaridiMob (مسار خاص في `payment-receipts`). |
+| `ccp_submissions` | وصل الدفع CCP/BaridiMob (مسار خاص في `payment-receipts` مع بصمة `receipt_sha256` الفريدة، `transaction_ref_norm` الفريد، وأعلام التحقق `fraud_flags`/`server_verified_at` — `20261214090000`). |
 | `cod_shipments` | بيانات التوصيل عند الدفع (بلا FIFO). |
 | `voucher_batches`, `vouchers` | أكواد `DRY-XXXX-XXXX-XXXX` (تجزئة HMAC + تشفير AES-GCM). |
 | `voucher_redemptions` | أثر استعمال كل كود (مع `ip_hash`). |
-| `app_settings` | إعدادات المالك (بيانات الدفع، مفتاح `payment`). |
+| `app_settings` | إعدادات المالك (بيانات الدفع، مفتاح `payment`: `baridimobRip`, `ccpAccount`, `ccpKey`, `ccpHolderName`, `ccpWilaya`, `baridimobPhone`, `instructionsAr`). |
 
 ### المحتوى
 | الجدول | الغرض |
@@ -76,7 +76,7 @@ RPCs التي تقرأ/تكتب بيانات الطالب أو الإدارة ه
 | `approve_payment_order` | `p_order_id, p_code_hash, p_code_encrypted, p_key_version` | موافقة المالك (تتطلب `aal2`). |
 | `reject_payment_order` | `p_order_id, p_reason` | رفض الطلب. |
 | `touch_unit_progress` | `p_unit_id, p_tab, p_item_id` | تسجيل فتح التبويب/العنصر. |
-| `submit_payment_receipt` | `p_order_id, p_receipt_path, p_transaction_ref, p_transaction_at` | حفظ/تحديث وصل CCP أو BaridiMob وتحديث الطلب إلى `pending_review` بأمان دون فتح تعديل جدول `orders` لـ RLS (`20261213225000`). |
+| `submit_payment_receipt` | `p_order_id, p_receipt_path, p_receipt_mime, p_transaction_ref, p_transaction_at, p_receipt_sha256` | حفظ/تحديث وصل CCP أو BaridiMob مع منع تكرار بصمة الملف أو مرجع العملية وتصفير `server_verified_at` لإلزام مسار الفحص الخادمي (`20261214090000`). |
 | `get_my_orders_voucher_status` | `—` | إرجاع حالة كود الاشتراك المرتبط بكل طلب للمستخدم فقط دون كشف `code_hash` أو `code_encrypted` (`20261213225000`). |
 | `get_purchased_order_voucher` | `p_order_id` | إرجاع بيانات الكود المشفّر للطلب المملوك والمفعل لصاحب الشراء (`purchased_by`) ليُفك تشفيره على الخادم فقط (`20261213225000`). |
 | `reserve_cod_voucher` | `p_order_id, p_voucher_id, p_admin_id` | حجز كود مطبوع (`available` ← `reserved`) ونقل حالة الشحنة إلى `confirmed` مع منع الحجز المزدوج (`20261213225000`). |

@@ -563,8 +563,11 @@ export const updatePaymentSettingsFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) =>
     z
       .object({
+        baridimobRip: z.string().trim().max(30),
         ccpAccount: z.string().trim().max(60),
         ccpKey: z.string().trim().max(10),
+        ccpHolderName: z.string().trim().max(120),
+        ccpWilaya: z.string().trim().max(80),
         baridimobPhone: z.string().trim().max(20),
         instructionsAr: z.string().trim().max(1000),
       })
@@ -589,7 +592,9 @@ export const updatePaymentSettingsFn = createServerFn({ method: 'POST' })
         entity_table: 'app_settings',
         entity_id: 'payment',
         metadata: {
+          baridimobRipConfigured: Boolean(data.baridimobRip),
           ccpConfigured: Boolean(data.ccpAccount && data.ccpKey),
+          ccpHolderConfigured: Boolean(data.ccpHolderName && data.ccpWilaya),
           baridimobConfigured: Boolean(data.baridimobPhone),
           instructionsUpdated: Boolean(data.instructionsAr),
         },
