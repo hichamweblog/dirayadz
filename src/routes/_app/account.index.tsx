@@ -7,7 +7,7 @@ import { getAccountOverviewFn } from '#/features/billing/server/billing.fns'
 import { formatArabicDate } from '#/lib/dates'
 import { SUPPORT_LINKS } from '#/lib/env'
 
-export const Route = createFileRoute('/_app/account')({
+export const Route = createFileRoute('/_app/account/')({
   loader: () => getAccountOverviewFn(),
   component: AccountPage,
 })

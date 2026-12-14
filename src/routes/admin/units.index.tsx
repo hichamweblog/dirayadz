@@ -11,7 +11,7 @@ import {
 } from '#/components/ui/primitives'
 import { createUnitFn, getAdminDashboardFn } from '#/features/admin/server/settings.fns'
 
-export const Route = createFileRoute('/admin/units')({
+export const Route = createFileRoute('/admin/units/')({
   loader: () => getAdminDashboardFn(),
   component: AdminUnitsPage,
 })

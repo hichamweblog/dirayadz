@@ -3,7 +3,7 @@ import { Alert, Badge, SectionTitle } from '#/components/ui/primitives'
 import { getUnitsOverviewFn } from '#/features/learning/server/units.fns'
 import { UnitsGrid } from '#/features/units/components/UnitsGrid'
 
-export const Route = createFileRoute('/_app/units')({
+export const Route = createFileRoute('/_app/units/')({
   loader: () => getUnitsOverviewFn(),
   component: UnitsPage,
 })
