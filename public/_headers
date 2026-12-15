@@ -1,3 +1,19 @@
+# رؤوس الأمان للأصول الساكنة (SEC-06). رؤوس المستندات تُضبط في src/server.ts
+# لأن سياسة CSP تحتاج nonce لكل طلب، وهو لا يتوفر في ملف ثابت.
+# المراجعة محليًا: bunx vp dev ثم bunx wrangler dev (docs/DEPLOYMENT.md).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+  Cross-Origin-Resource-Policy: same-origin
+
+# الأصول المبثوقة باسم فيه بصمة البناء: تُخبَّد نهائيًا.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/icons/*
+  Cache-Control: public, max-age=86400
+
+# خدمة العمل وملف البيان: لا تُخبَّدان، حتى يصل التحديث للطلاب فور النشر.
 /sw.js
   Cache-Control: no-cache
 /manifest.webmanifest

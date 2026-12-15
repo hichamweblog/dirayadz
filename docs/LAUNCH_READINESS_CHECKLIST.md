@@ -1,6 +1,6 @@
 # قائمة جاهزية الإطلاق
 
-آخر تحديث: 15 ديسمبر 2026
+آخر تحديث: 16 ديسمبر 2026 (المرحلة الثالثة — جلسات التعلّم، حدود المعدل، الطبقة المرجعية في CMS)
 
 > توثّق هذه القائمة ما تم التحقق منه محليًا مقابل ما لا يزال مشروطًا بحسابات Google فعلية، أو إذن المالك للدفع والنشر، أو تجربة على هاتف فعلي وشبكة ميدانية.
 
@@ -21,12 +21,25 @@
 | النسخ الاحتياطي والاستعادة | لم يُنفّذ | أخذ نسخة `supabase db dump` وتجربة استعادة في مشروع اختبار مستقل. |
 | التنبيهات والمراقبة وقنوات الدعم | `observability` مفعّل في `wrangler.jsonc` | ربط تنبيهات Cloudflare/Supabase ومراجعة قنوات الدعم وبيانات التحويل الرسمية. |
 | المراجعة القانونية والخطوط | صفحتا `/terms` و`/privacy` مفعّلتان كمسودة داخلية | مراجعة قانونية جزائرية ومراجعة ترخيص الخطوط قبل فتح البيع. |
+| **ترحيلات المرحلة الثالثة (15/16/17)** | مكتوبة ومحقَّقة نحويًا بـ`pglast` + سكربتات تراجع في `supabase/rollback/`؛ **لم تُطبَّق على الإنتاج** | `bunx supabase db push` على فرع/ staging، ثم تشغيل `scripts/db-checks/*.sql`، ثم إذن المالك للدفع للإنتاج. |
+| **فحوص SQL الحيّة (`scripts/db-checks`)** | صيغت 3 سكربتات؛ نُفِّذت فحوص السياسات على الإنتاج قراءة-only ونجحت (لا سياسات قراءة مفتوحة، لا كتابة لـ`anon`، صفر صفوف حساسة مرئية لـ`authenticated`) | إعادة تشغيل السكربتات الثلاثة كاملة **بعد** تطبيق الترحيلات (بعضها يفشل عمدًا قبلها) على staging. |
+| **رؤوس الأمان (SEC-06)** | مُطبَّقة: CSP بـ`nonce` لكل طلب في `src/server.ts` + رؤوس ثابتة في `public/_headers`؛ تحقّق محلي على `vp preview` (`NODE_ENV=production`): السكربتات المضمّنة تحمل nonce ولا `unsafe-inline` في `script-src` | إعادة الفحص على النطاق الحقيقي (HSTS يُرسل للنطاق المخصص فقط) ومراقبة تقارير CSP أسبوع قبل التحويل من report-only. |
+| **إبطال الجهاز في RLS (SEC-03)** | `registered_devices.auth_session_id` + `private.current_device_ok()` داخل `can_access_unit` (الهجرة 15) | تطبيق الترحيل، ثم اختبار إبطال جهاز من لوحة الإدارة ومحاولة قراءة محتوى مدفوع بنفس JWT قبل انتهائه. |
+| **جدولة FSRS من الخادم (SEC-02)** | `record_fsrs_review_admin` بصلاحية `service_role`؛ سُحبت `record_fsrs_review` من `authenticated`/`anon` (الهجرة 16) | تطبيق الترحيل + تشغيل `scripts/db-checks/02_rls_roles.sql` + مراجعة المصادقة عبر واجهة المراجعة الحية. |
 
 ---
 
-## 2. الفحوص الآلية والمحلية المنجزة (15 ديسمبر 2026)
+## 2. الفحوص الآلية والمحلية المنجزة (16 ديسمبر 2026)
 
-- **`bun run qa`:** نجاح (`biome check` على 212 ملفًا دون ملاحظات + `tsc --noEmit` + 25 ملف اختبار / 89 اختبارًا عبر Vitest).
+- **`bun run qa`:** نجاح (`biome check` على 237 ملفًا دون ملاحظات + `tsc --noEmit` + 34 ملف اختبار / 160 اختبارًا عبر Vitest).
+- **`bunx vp build`:** نجاح بناء العميل + Worker (شمل مسارات المرحلة الثالثة `/units/$unitId` بجلسات و`/admin/coverage`).
+- **تحقق رؤوس الأمان محليًا:** على `vp preview` مع `NODE_ENV=production` أعادت `/` ترويسة
+  `Content-Security-Policy` فيها `script-src 'self' 'nonce-…'` دون `unsafe-inline`، ووسوم
+  `<script nonce=…>` المطابقة، إضافة إلى `X-Content-Type-Options` و`Referrer-Policy` و`X-Frame-Options`
+  و`Permissions-Policy`؛ وفي التطوير تُرسل السياسة `…-Report-Only` حتى لا يكسر HMR التحميل.
+- **فحوص السياسات على الإنتاج (قراءة فقط، عبر `supabase` API):** RLS مفعّل على 43 جدولًا، لا سياسة
+  قراءة بلا شرط، لا سياسة كتابة لـ`anon`، وصفر صفوف من `practice_answer_keys`/`exam_model_answers`/
+  `practice_attempts`/`vouchers` مرئية بدور `authenticated`.
 - **`bun run launch:check`:** نجاح التحقق من تهيئة متغيرات Supabase وأسرار الأكواد وObservability دون طباعة الأسرار.
 - **`vp build` و`wrangler deploy --dry-run`:** نجاح بناء حزمة العميل وCloudflare Worker SSR (`2873.02 KiB` / `631.46 KiB gzip`) دون نشر.
 - **قواعد PostgreSQL المحلية (`ALL_DB_INVARIANTS_PASSED`):** التحقق الكامل عبر الترحيلات الـ14 من RBAC/`aal2`، التزامن، حذف/استرجاع المركب، RLS المحتوى ومفاتيح الإجابات، 4 أجهزة، CCP/COD، الإهداء، وتجديد الموسم.
@@ -45,6 +58,14 @@ bun run qa
 bun run launch:check
 vp build
 bunx supabase migration list --remote
-# بعد إذن المالك فقط:
-# bunx supabase db push && bun run deploy
+
+# بعد إذن المالك فقط — الترتيب إلزامي: الترحيلات ثم الفحوص ثم النشر
+# bunx supabase db push
+# supabase db query --linked -f scripts/db-checks/01_answer_leak.sql
+# supabase db query --linked -f scripts/db-checks/02_rls_roles.sql
+# supabase db query --linked -f scripts/db-checks/03_sessions_and_limits.sql
+# bun run deploy
 ```
+
+> الترحيلات 15/16/17 **لا تُطبَّق تلقائيًا**؛ وسكربتات `scripts/db-checks` تفشل عمدًا قبل تطبيقها
+> (تفتقد جداول الجلسات وحدود المعدل). التراجع المتوفر لكل ترحيل في `supabase/rollback/`.

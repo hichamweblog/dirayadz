@@ -4,11 +4,11 @@ import { Alert, Badge, Button, Card } from '#/components/ui/primitives'
 import { useUnitCmsMutations } from '#/features/admin/hooks/useUnitCmsMutations'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import {
+  ADMIN_WORKSPACE_TABS,
+  type AdminWorkspaceTab,
   entityToWorkspaceTab,
   STATUS_LABELS,
   STATUS_TONES,
-  WORKSPACE_TABS,
-  type WorkspaceTab,
 } from '#/features/admin/logic/wysiwyg'
 import { DraftContext, useEditorDrafts } from '../hooks/use-editor-drafts'
 import { Concepts } from './cms/ConceptFields'
@@ -17,6 +17,7 @@ import { type CmsRow, listFor } from './cms/form-state'
 import { LessonWysiwygTab } from './cms/LessonWysiwygTab'
 import { PracticeWysiwygTab } from './cms/PracticeWysiwygTab'
 import { QualityPanel } from './cms/QualityPanel'
+import { ReferenceLayerTab } from './cms/ReferenceLayerTab'
 import { ReviewWysiwygTab } from './cms/ReviewWysiwygTab'
 import { RevisionsDrawer } from './cms/RevisionsDrawer'
 import { UnitMetaCard } from './cms/UnitMetaCard'
@@ -68,7 +69,7 @@ export function UnitContentEditor({
   initialEntity?: CmsEntity | null
   initialItemId?: string | null
 }) {
-  const [tab, setTab] = useState<WorkspaceTab>(() =>
+  const [tab, setTab] = useState<AdminWorkspaceTab>(() =>
     initialEntity ? entityToWorkspaceTab(initialEntity) : 'lesson',
   )
   const [showMeta, setShowMeta] = useState(false)
@@ -116,11 +117,12 @@ export function UnitContentEditor({
     drafts.expectedUpdatedAt,
   )
 
-  const tabCounts: Record<WorkspaceTab, number> = {
+  const tabCounts: Record<AdminWorkspaceTab, number> = {
     lesson: sections.length + payload.blocks.length + payload.tables.length,
     review: payload.flashcards.length + payload.mindmapNodes.length,
     practice: payload.practice.length,
     exam: payload.examQuestions.length,
+    reference: payload.nodes.length,
   }
 
   return (
@@ -152,7 +154,7 @@ export function UnitContentEditor({
                 target="_blank"
                 rel="noreferrer"
                 params={{ unitId: unit.id }}
-                search={{ tab }}
+                search={{ tab: tab === 'reference' ? 'lesson' : tab }}
                 className="inline-flex min-h-11 items-center justify-center rounded-control border-2 border-border bg-surface px-3.5 text-[14px] font-bold text-text transition hover:bg-surface-soft"
               >
                 معاينة المالك مع المسودات
@@ -175,8 +177,8 @@ export function UnitContentEditor({
           </div>
 
           <nav aria-label="تبويبات محرر الوحدة المرئي" className="border-t border-border-soft pt-3">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {WORKSPACE_TABS.map((item) => {
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              {ADMIN_WORKSPACE_TABS.map((item) => {
                 const active = tab === item.tab
                 return (
                   <button
@@ -322,6 +324,7 @@ export function UnitContentEditor({
               />
             ) : null}
           </Concepts.Provider>
+          {tab === 'reference' ? <ReferenceLayerTab unitId={unit.id} /> : null}
         </fieldset>
       </div>
     </DraftContext.Provider>

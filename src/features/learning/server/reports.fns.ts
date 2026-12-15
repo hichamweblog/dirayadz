@@ -22,14 +22,14 @@ export const submitContentReportFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => reportSchema.parse(input))
   .handler(async ({ data }) => {
     try {
+      // الدالة تُطبّق حدّ المعدّل (10 بلاغات/ساعة) وتتحقّق من الهوية في القاعدة.
       const context = await requireUser()
-      const { error } = await context.supabase.from('content_reports').insert({
-        user_id: context.userId,
-        unit_id: data.unitId,
-        tab: data.tab,
-        item_id: data.itemId,
-        kind: data.kind,
-        message: data.message,
+      const { error } = await context.supabase.rpc('record_content_report', {
+        p_unit_id: data.unitId,
+        p_tab: data.tab,
+        p_item_id: data.itemId,
+        p_kind: data.kind,
+        p_message: data.message,
       })
       if (error) throw toAppError(error)
       return actionSuccess({ ok: true })

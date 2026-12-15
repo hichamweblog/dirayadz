@@ -3,62 +3,8 @@ import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { nextStep } from '../logic/path'
-import {
-  getActiveSeason,
-  getSubscription,
-  isOwnerAccount,
-  loadUnitAccess,
-  visibleStatuses,
-} from './access'
+import { loadUnitAccess, visibleStatuses } from './access'
 import { catalog } from './catalog'
-
-export const getBankFn = createServerFn({ method: 'GET' }).handler(async () => {
-  try {
-    const { supabase: db, userId } = await requireUser()
-    const season = await getActiveSeason(db)
-    const [owner, pass] = await Promise.all([
-      isOwnerAccount(db, userId),
-      getSubscription(db, userId, season.id),
-    ])
-    const { data, error } = await db
-      .from('units')
-      .select('id,title_ar,is_free,status')
-      .eq('is_deleted', false)
-      .in('status', visibleStatuses(owner))
-      .order('position')
-    if (error) throw toAppError(error)
-    const units = (data ?? []).filter((u) => owner || u.is_free || pass?.isActive)
-    const sections = units.length
-      ? await db
-          .from('unit_sections')
-          .select('id,unit_id,title')
-          .in(
-            'unit_id',
-            units.map((u) => u.id),
-          )
-          .eq('is_deleted', false)
-          .order('position')
-      : { data: [], error: null }
-    if (sections.error) throw toAppError(sections.error)
-    const entries = await catalog(
-      db,
-      userId,
-      season.id,
-      units.map((u) => u.id),
-      owner,
-      sections.data ?? [],
-    )
-    const published = new Set(units.filter((u) => u.status === 'published').map((u) => u.id))
-    return actionSuccess({
-      units,
-      owner,
-      sections: sections.data ?? [],
-      entries: entries.map((e) => ({ ...e, draft: e.draft || !published.has(e.unitId) })),
-    })
-  } catch (error) {
-    return actionFailure(error)
-  }
-})
 
 export const getPathFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => z.object({ unitId: z.string().min(2).max(16) }).parse(input))

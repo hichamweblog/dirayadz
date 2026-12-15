@@ -47,6 +47,10 @@ export type ExamAttemptView = {
   studentAnswer: string | null
 }
 
+/**
+ * @deprecated قائمة أسئلة الامتحان كاملة؛ مسار المتعلّم صار جلسات الامتحان في
+ * session.fns.ts. يُراجَع حذفه في تدقيق الإطلاق (المرحلة 4).
+ */
 export const getUnitExamFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => unitInputSchema.parse(input))
   .handler(async ({ data }) => {
