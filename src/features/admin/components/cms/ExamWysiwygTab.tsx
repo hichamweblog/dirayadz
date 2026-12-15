@@ -13,11 +13,12 @@ import {
   ScripturalSourceCard,
 } from '#/features/learning/components/lesson/BookSegments'
 import type { ReligiousText } from '#/features/learning/server/lesson.fns'
+import { DuplicateQuestion } from './DuplicateQuestion'
 import { ExamInlineEditor } from './ExamInlineEditor'
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
 
 const KIND_LABELS: Record<string, string> = {
-  bac: 'بكالوريا سابقة',
+  bac: 'منسوب إلى البكالوريا',
   suggested: 'أسئلة مقترحة',
   extraction: 'استخراج من السندات',
 }
@@ -66,7 +67,11 @@ function ExamQuestionCard({
           <Badge tone="info">{KIND_LABELS[kind] ?? kind}</Badge>
           {question.year ? <Badge>{String(question.year)}</Badge> : null}
           {question.topic ? <Badge tone="success">{String(question.topic)}</Badge> : null}
-          {question.source ? <Badge>{String(question.source)}</Badge> : null}
+          {question.source ? (
+            <Badge>
+              <bdi>{String(question.source)}</bdi>
+            </Badge>
+          ) : null}
           <Badge tone={STATUS_TONES[status] ?? 'neutral'}>{STATUS_LABELS[status] ?? status}</Badge>
         </div>
         <Button size="sm" tone="secondary" onClick={onEdit}>
@@ -77,7 +82,7 @@ function ExamQuestionCard({
       {sourceText ? <ScripturalSourceCard source={sourceText} /> : null}
 
       {showSeparatePassage && passage ? (
-        <div className="rounded-[10px] border border-border bg-surface-soft p-4">
+        <div className="rounded-card border-2 border-border bg-surface-soft p-4">
           <p className="mb-1.5 text-[14px] font-bold text-primary">السند والسياق</p>
           <BookSegments body={passage} />
         </div>
@@ -90,7 +95,7 @@ function ExamQuestionCard({
       ) : null}
 
       {methodologyTip ? (
-        <p className="rounded-[8px] border-s-4 border-[#c98a00] bg-warning-soft/70 px-3.5 py-2.5 text-[16px] leading-7 text-text">
+        <p className="rounded-control border-2 border-warning bg-warning-soft px-3.5 py-2.5 text-[16px] leading-7 text-text">
           <strong className="font-bold text-warning">نصيحة التصحيح: </strong>
           <InlineFormattedText text={methodologyTip} />
         </p>
@@ -109,7 +114,7 @@ function ExamQuestionCard({
           return (
             <li
               key={String(sub.id)}
-              className="space-y-2.5 rounded-[10px] border border-border bg-surface p-4"
+              className="space-y-2.5 rounded-control border-2 border-border bg-surface p-4"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{String(sub.label ?? '1')}</Badge>
@@ -118,7 +123,7 @@ function ExamQuestionCard({
               <p className="text-[18px] leading-8 font-medium text-text">
                 <InlineFormattedText text={String(sub.prompt ?? '')} />
               </p>
-              <div className="space-y-2 rounded-[10px] border border-primary/20 bg-surface-soft/70 p-3.5">
+              <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-3.5">
                 <p className="text-[14px] font-bold text-secondary">
                   الإجابة النموذجية (سرية قبل الكشف)
                 </p>
@@ -146,7 +151,7 @@ function ExamQuestionCard({
       </ol>
 
       {hasMultiple ? (
-        <div className="flex justify-between border-t border-border pt-3">
+        <div className="flex justify-between border-t border-border-soft pt-3">
           <Button size="sm" tone="ghost" disabled={isFirst} onClick={onPrev}>
             السؤال السابق
           </Button>
@@ -230,10 +235,18 @@ export function ExamWysiwygTab({
   return (
     <div className="mx-auto max-w-[780px] space-y-5">
       <SectionTitle
-        title="الامتحان"
+        title="التحضير الكتابي للبكالوريا"
         hint="تعديل مباشر على بطاقة الامتحان كما يراها الطالب (سؤالاً بعد سؤال، السند، والإجابة النموذجية)."
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {current && editing === undefined && (
+              <DuplicateQuestion
+                entity="exam_question"
+                position={sorted.length}
+                values={fromRow('exam_question', current, [], undefined, rowSubs, modelAnswers)}
+                onOpen={() => setEditing(null)}
+              />
+            )}
             {filtered.length > 0 ? (
               <Badge>
                 {safeIndex + 1} / {filtered.length}
@@ -262,7 +275,7 @@ export function ExamWysiwygTab({
                   setIndex(0)
                   setEditing(undefined)
                 }}
-                className={`min-h-10 rounded-[8px] border px-3 text-[14px] font-semibold ${
+                className={`min-h-10 rounded-control border-2 px-3 text-[14px] font-semibold ${
                   kindFilter === kind
                     ? 'border-primary bg-primary text-on-primary'
                     : 'border-border bg-surface text-text'
@@ -285,7 +298,7 @@ export function ExamWysiwygTab({
                 setIndex(idx)
                 setEditing(undefined)
               }}
-              className={`inline-flex h-10 min-w-10 items-center justify-center rounded-[8px] border px-2.5 text-[14px] font-bold tabular ${
+              className={`inline-flex h-10 min-w-10 items-center justify-center rounded-control border-2 px-2.5 text-[14px] font-bold tabular ${
                 idx === safeIndex
                   ? 'border-primary bg-primary text-on-primary'
                   : 'border-border bg-surface text-text hover:bg-surface-soft'

@@ -6,6 +6,7 @@ import {
   ScripturalSourceCard,
 } from '#/features/learning/components/lesson/BookSegments'
 import type { ReligiousText } from '#/features/learning/server/lesson.fns'
+import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { BookFormatToolbar } from './BookFormatToolbar'
 import { type FormState, text } from './form-state'
 import { ExamForm } from './PracticeAndExamForms'
@@ -27,7 +28,12 @@ export function ExamInlineEditor({
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
-  const [values, setValues] = useState<FormState>(initialValues)
+  const { values, setValues, cancel } = useEditorialForm(
+    'exam_question',
+    editingId,
+    initialValues,
+    onCancel,
+  )
   const [showPassagePreview, setShowPassagePreview] = useState(true)
   const passageRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -72,7 +78,7 @@ export function ExamInlineEditor({
           placeholder="أدخل نص الموضوع أو السند التمهيدي مع علامات الكتاب عند الحاجة..."
         />
         {showPassagePreview && passageText.trim() ? (
-          <div className="rounded-[10px] border border-border bg-surface-soft/50 p-3.5">
+          <div className="rounded-control border-2 border-border bg-surface-soft p-3.5">
             <p className="mb-1.5 text-[13px] font-bold text-secondary">معاينة النص للطالب</p>
             <BookSegments body={passageText} />
           </div>
@@ -80,7 +86,7 @@ export function ExamInlineEditor({
       </div>
 
       {promptText.trim() ? (
-        <div className="rounded-[10px] border border-border bg-surface-soft/50 p-3">
+        <div className="rounded-control border-2 border-border bg-surface-soft p-3">
           <p className="mb-1 text-[13px] font-bold text-secondary">معاينة تعليمة الامتحان</p>
           <p className="text-[18px] leading-8 font-medium text-text">
             <InlineFormattedText text={promptText} />
@@ -95,7 +101,7 @@ export function ExamInlineEditor({
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
             {busy ? 'جارٍ الحفظ…' : 'حفظ السؤال'}
           </Button>
-          <Button size="sm" tone="ghost" disabled={busy} onClick={onCancel}>
+          <Button size="sm" tone="ghost" disabled={busy} onClick={cancel}>
             إلغاء
           </Button>
         </div>

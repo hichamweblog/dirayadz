@@ -1,18 +1,24 @@
 import { Link } from '@tanstack/react-router'
 import { Brand } from '#/components/layout/Brand'
+import { GeoStar } from '#/components/ui/Decorative'
 import { Alert, Button } from '#/components/ui/primitives'
 import { useGoogleSignIn } from '#/features/auth/hooks/use-google-signin'
 import { LandingCurriculum } from '#/features/landing/components/LandingCurriculum'
 import { LandingHero } from '#/features/landing/components/LandingHero'
-import { LandingMethod, LandingTrust } from '#/features/landing/components/LandingMethod'
-import { LearningJourney } from '#/features/landing/components/LearningJourney'
+import { LandingMethod } from '#/features/landing/components/LandingMethod'
 import { SeasonPass } from '#/features/landing/components/SeasonPass'
 import type { LandingData } from '#/features/landing/server/landing.fns'
 import { SUPPORT_LINKS } from '#/lib/env'
 import type { ActionResult } from '#/lib/errors'
 
-export function LandingPage({ result }: { result: ActionResult<LandingData> }) {
-  const { signIn, loading, error } = useGoogleSignIn()
+export function LandingPage({
+  result,
+  checkout,
+}: {
+  result: ActionResult<LandingData>
+  checkout?: boolean
+}) {
+  const { signIn, subscribe, loading, error } = useGoogleSignIn()
   const units = result.ok ? result.data.units : []
   const season = result.ok ? result.data.season : null
   const priceDzd = result.ok ? result.data.priceDzd : null
@@ -23,12 +29,22 @@ export function LandingPage({ result }: { result: ActionResult<LandingData> }) {
         <div className="landing-shell landing-header-content">
           <Brand subtitle="العلوم الإسلامية · بكالوريا الجزائر" />
           <nav aria-label="روابط الصفحة" className="landing-header-actions">
+            <a href="#subscription" className="landing-text-link">
+              الاشتراك
+            </a>
             {SUPPORT_LINKS.whatsapp ? (
-              <a href={SUPPORT_LINKS.whatsapp} className="landing-header-support">
+              <a
+                href={SUPPORT_LINKS.whatsapp}
+                className="hidden min-h-12 items-center text-link md:inline-flex"
+              >
                 الدعم
               </a>
             ) : null}
-            <Button onClick={signIn} disabled={loading} className="shrink-0 whitespace-nowrap">
+            <Button
+              onClick={checkout ? subscribe : signIn}
+              disabled={loading}
+              className="shrink-0 whitespace-nowrap"
+            >
               {loading ? (
                 <>
                   <span className="sm:hidden">جارٍ…</span>
@@ -46,7 +62,17 @@ export function LandingPage({ result }: { result: ActionResult<LandingData> }) {
       </header>
 
       <main className="landing-shell landing-main">
-        <LandingHero signIn={signIn} loading={loading} error={error} />
+        {checkout && (
+          <div className="pt-5">
+            <Alert title="سجّل الدخول لمتابعة الاشتراك">
+              <p>بعد تسجيل الدخول يمكنك متابعة آخر طلب أو مراجعة الباقة.</p>
+              <Button className="mt-3" onClick={subscribe} disabled={loading}>
+                متابعة طلباتي عبر <bdi>Google</bdi>
+              </Button>
+            </Alert>
+          </div>
+        )}
+        <LandingHero signIn={signIn} loading={loading} error={error} units={units} />
         {!result.ok ? (
           <div className="landing-load-alert">
             <Alert tone="warning" title="تعذّر تحميل فهرس الوحدات">
@@ -54,13 +80,23 @@ export function LandingPage({ result }: { result: ActionResult<LandingData> }) {
             </Alert>
           </div>
         ) : null}
-        <LearningJourney />
         <LandingMethod />
-        <LandingCurriculum units={units} />
-        <LandingTrust />
-        <SeasonPass season={season} priceDzd={priceDzd} signIn={signIn} loading={loading} />
+        {result.ok && <LandingCurriculum units={units} />}
+        <SeasonPass
+          season={season}
+          priceDzd={priceDzd}
+          signIn={subscribe}
+          loading={loading}
+          units={units}
+          deliveryFeeDzd={result.ok ? result.data.deliveryFeeDzd : null}
+          error={error}
+        />
 
-        <section aria-labelledby="landing-final-title" className="landing-final-cta">
+        <section
+          aria-labelledby="landing-final-title"
+          className="landing-final-cta relative isolate overflow-hidden"
+        >
+          <GeoStar className="pointer-events-none absolute -end-6 -top-6 size-28 text-accent-cyan" />
           <p className="landing-eyebrow">افهمها. أجب بثقة.</p>
           <h2 id="landing-final-title">افهم الدرس، ثم تدرّب على الإجابة</h2>
           <p>سجّل الدخول إلى دِراية وابدأ بالوحدتين المجانيتين.</p>
@@ -75,7 +111,7 @@ export function LandingPage({ result }: { result: ActionResult<LandingData> }) {
           <p>
             دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر. ليست جهة رسمية ولا تضمن علامة معينة.
           </p>
-          <Link to="/units">فهرس الوحدات</Link>
+          <a href="#curriculum">فهرس الوحدات</a>
           <Link to="/privacy">سياسة الخصوصية</Link>
           <Link to="/terms">شروط الاستخدام</Link>
           <p dir="ltr" className="landing-domain">

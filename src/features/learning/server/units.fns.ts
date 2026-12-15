@@ -4,7 +4,7 @@ import { requireUser } from '#/features/auth/server/session'
 import { algiersDayKey } from '#/lib/dates'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { remainingNewCardBudget } from '#/lib/fsrs/policy'
-import { getActiveSeason, getSubscription, isOwnerAccount } from './access'
+import { getActiveSeason, getSubscription, isOwnerAccount, visibleStatuses } from './access'
 
 export type UnitOverview = {
   id: string
@@ -41,20 +41,29 @@ export const getUnitsOverviewFn = createServerFn({ method: 'GET' }).handler(asyn
           .select(
             'id, slug, app_number, title_ar, subtitle_ar, official_unit_numbers, is_free, status',
           )
+          .in('status', visibleStatuses(isOwner))
+          .eq('is_deleted', false)
           .order('position', { ascending: true }),
         context.supabase
           .from('user_unit_progress')
           .select('unit_id, reading_completed_at, last_seen_at, last_tab')
+          .eq('user_id', context.userId)
           .eq('season_id', season.id),
         context.supabase
           .from('practice_attempts')
           .select('unit_id, is_correct')
+          .eq('user_id', context.userId)
           .eq('season_id', season.id),
         context.supabase
           .from('user_card_states')
           .select('unit_id, due_at')
+          .eq('user_id', context.userId)
           .eq('season_id', season.id),
-        context.supabase.from('exam_attempts').select('unit_id').eq('season_id', season.id),
+        context.supabase
+          .from('exam_attempts')
+          .select('unit_id')
+          .eq('user_id', context.userId)
+          .eq('season_id', season.id),
       ])
 
     for (const result of [unitsResult, progressResult, attemptsResult, cardsResult, examsResult]) {
@@ -126,21 +135,34 @@ export const getTodayFn = createServerFn({ method: 'GET' }).handler(async () => 
         context.supabase
           .from('units')
           .select('id, title_ar, app_number, is_free')
+          .in('status', visibleStatuses(isOwner))
+          .eq('is_deleted', false)
           .order('position', { ascending: true }),
         context.supabase
           .from('user_unit_progress')
           .select('unit_id, last_tab, last_item_id, last_seen_at, reading_completed_at')
+          .eq('user_id', context.userId)
           .eq('season_id', season.id)
           .order('last_seen_at', { ascending: false }),
-        context.supabase.from('practice_attempts').select('is_correct').eq('season_id', season.id),
-        context.supabase.from('user_card_states').select('due_at').eq('season_id', season.id),
+        context.supabase
+          .from('practice_attempts')
+          .select('is_correct')
+          .eq('user_id', context.userId)
+          .eq('season_id', season.id),
+        context.supabase
+          .from('user_card_states')
+          .select('due_at')
+          .eq('user_id', context.userId)
+          .eq('season_id', season.id),
         context.supabase
           .from('exam_attempts')
           .select('id, self_assessment')
+          .eq('user_id', context.userId)
           .eq('season_id', season.id),
         context.supabase
           .from('user_card_states')
           .select('card_id', { count: 'exact', head: true })
+          .eq('user_id', context.userId)
           .eq('season_id', season.id)
           .eq('introduced_on', algiersDayKey()),
       ])
@@ -170,9 +192,10 @@ export const getTodayFn = createServerFn({ method: 'GET' }).handler(async () => 
     const dueCards = (cardsResult.data ?? []).filter((row) => row.due_at <= nowIso).length
     const newBudget = remainingNewCardBudget(introducedResult.count ?? 0)
 
-    const lastProgress = (progressResult.data ?? []).find((row) =>
-      accessibleUnitIds.has(row.unit_id),
-    )
+    const recent = (progressResult.data ?? [])
+      .filter((row) => accessibleUnitIds.has(row.unit_id))
+      .slice(0, 4)
+    const lastProgress = recent[0]
     const lastUnit = lastProgress
       ? (units.find((unit) => unit.id === lastProgress.unit_id) ?? null)
       : null
@@ -192,6 +215,13 @@ export const getTodayFn = createServerFn({ method: 'GET' }).handler(async () => 
       season,
       subscription,
       isOwner,
+      recent: recent.slice(1).map((row) => ({
+        unitId: row.unit_id,
+        title: units.find((u) => u.id === row.unit_id)?.title_ar ?? row.unit_id,
+        tab: row.last_tab,
+        itemId: row.last_item_id,
+        at: row.last_seen_at,
+      })),
       continueLearning:
         lastUnit && lastProgress
           ? {

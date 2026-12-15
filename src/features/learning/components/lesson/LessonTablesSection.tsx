@@ -14,8 +14,8 @@ export function LessonContentTableCard({ table }: { table: ContentTable }) {
   const keyedRows = withUniqueKeys(table.rows, (row) => `${table.id}-r-${row.join('|')}`)
 
   return (
-    <div className="overflow-hidden rounded-[12px] border border-border bg-surface">
-      <div className="border-b border-border bg-surface-soft px-4 py-2.5">
+    <div className="overflow-hidden rounded-card border-2 border-border bg-surface">
+      <div className="border-b-2 border-border bg-surface-soft px-4 py-2.5">
         <p className="text-[17px] font-bold text-primary">{displayTitle}</p>
       </div>
       <div className="overflow-x-auto">
@@ -29,7 +29,7 @@ export function LessonContentTableCard({ table }: { table: ContentTable }) {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-border-soft">
             {keyedRows.map((row, rowIndex) => (
               <tr key={row.key} className={rowIndex % 2 === 1 ? 'bg-surface-soft/45' : ''}>
                 {withUniqueKeys(row.value, (cell) => `${row.key}-${cell}`).map((cell) => (
@@ -54,20 +54,20 @@ export function LessonDistinctionTableCard({ table }: { table: DistinctionTable 
   )
 
   return (
-    <div className="space-y-3 rounded-[12px] border border-border bg-surface p-4">
+    <div className="space-y-3 rounded-card border-2 border-border bg-surface p-4">
       <h4 className="text-[18px] font-bold text-primary">{table.title}</h4>
-      <div className="overflow-x-auto rounded-[8px] border border-border">
+      <div className="overflow-x-auto rounded-control border-2 border-border">
         <table className="w-full border-collapse text-start text-[16px]">
           <thead className="bg-surface-soft text-text">
             <tr>
               {keyedColumns.map((col) => (
-                <th key={col.key} className="border-b border-border px-3.5 py-2.5 font-bold">
+                <th key={col.key} className="border-b-2 border-border px-3.5 py-2.5 font-bold">
                   {col.value}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="divide-y divide-border-soft">
             {keyedRows.map((row, rowIndex) => (
               <tr key={row.key} className={rowIndex % 2 === 1 ? 'bg-surface-soft/35' : ''}>
                 {keyedColumns.map((col, colIndex) => (
@@ -83,7 +83,7 @@ export function LessonDistinctionTableCard({ table }: { table: DistinctionTable 
         </table>
       </div>
       {table.goldenRule ? (
-        <div className="rounded-[8px] border-s-4 border-[#c98a00] bg-warning-soft/75 px-3.5 py-2.5 text-[16px] leading-8 text-text">
+        <div className="rounded-control border-2 border-warning bg-warning-soft px-3.5 py-2.5 text-[16px] leading-8 text-text">
           <strong className="font-bold text-warning">القاعدة الذهبية للتمييز: </strong>
           {table.goldenRule}
         </div>

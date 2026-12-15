@@ -153,8 +153,10 @@ scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
 
 - **RTL Arabic-First:** `<html lang="ar" dir="rtl">`. Wrap emails, codes, and Latin strings in `<bdi>`. Use Western digits (`0–9`) in UI while keeping verified script in religious texts.
 - **Light Mode Only in v1.** No dark mode toggle. No watermarks inside the learning UI.
+- **Design Language:** Neo-brutalist and flat — 2px ink borders on cards, buttons, inputs, and panels; hard offset shadows (`3px`/`4px`/`6px`, no blur); inline geometric SVG decoration only (no gradients, no photos, no faces). Applies to landing and app; admin uses the same tokens with lighter `#C9D3E4` row dividers.
 - **Design Tokens (Tailwind v4 `@theme` / CSS custom properties):**
-  - Canvas `#FFFFFF` | Soft Surface `#EEF3FF` | Primary `#315787` (`#FFFFFF` text) | Link `#00316F` | Text `#122D52` | Muted `#52647F` | Secondary `#006575` | Accent Cyan `#39D5DC` (`#122D52` text) | Accent Yellow `#FFD34D` (`#122D52` text) | Control Border `#71849F` (2px) | Border `#D6DFED` (1px).
+  - Canvas `#FBF7EE` | Surface `#FFFFFF` | Soft Surface `#EAF0FF` | Tint `#F5EFE2` | Primary `#2F55E0` (`#FFFFFF` text; hover `#2446C9`, press `#1B369E`) | Link `#2446C9` | Text `#122D52` | Muted `#52647F` | Secondary `#006575` | Secondary Soft `#E8F7F6` | Accent Cyan `#39D5DC` (`#122D52` text) | Accent Yellow `#FFD34D` (`#122D52` text) | Control Border `#122D52` (2px) | Border `#122D52` (2px) | Soft Border `#C9D3E4` (1px dividers).
+  - Shadows: `--shadow-hard-sm` `3px 3px 0 #122D52`, `--shadow-hard` `4px 4px 0 #122D52`, `--shadow-hard-lg` `6px 6px 0 #122D52`; focus ring `3px` ink.
   - Status (always combine color + icon + text): Success `#137A50`/`#EAF7F0`, Error `#B82F3D`/`#FFF1F2`, Warning `#775400`/`#FFF8DC`.
 - **Typography:**
   - Headings: `Tajawal` (700/800) | UI/Buttons: `Readex Pro` (500/600) | Lesson/Question body: `Readex Pro` 20px/500 | Helper text: `Readex Pro` 16px/500.

@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Button, EmptyState, SectionTitle } from '#/components/ui/primitives'
 import { type ReviewCard, useCardReview } from '#/features/learning/hooks/use-card-review'
@@ -32,20 +33,10 @@ export function ReviewPanel({
 }) {
   return (
     <div className="mx-auto max-w-[780px] space-y-8">
-      {mindmap ? (
-        <InteractiveMindmap
-          title={mindmap.title}
-          rootTitle={mindmap.rootTitle}
-          nodes={mindmap.nodes}
-        />
-      ) : null}
-
-      <MemorizationDeck items={memorization} />
-
       <section className="space-y-4">
         <SectionTitle
-          title="بطاقات المراجعة"
-          hint={`إجمالي الوحدة: ${counts.total} — مستحقة الآن: ${counts.due} — حصة الجديدة اليوم: ${counts.newBudget}`}
+          title="ثبّت معلوماتك"
+          hint={`استرجع الإجابة قبل قلب البطاقة. عند بداية الجلسة: ${counts.due} مستحقة و${flashcards.filter((card) => card.isNew).length} جديدة في قائمة المراجعة.`}
         />
         <FlashcardDeck
           unitId={unitId}
@@ -54,6 +45,22 @@ export function ReviewPanel({
           nextDueAt={counts.nextDueAt}
         />
       </section>
+      {memorization.length ? (
+        <details className="border-t-2 border-border">
+          <summary className="py-4 font-semibold text-link">ملخّص الحفظ</summary>
+          <MemorizationDeck items={memorization} />
+        </details>
+      ) : null}
+      {mindmap ? (
+        <details className="border-t-2 border-border">
+          <summary className="py-4 font-semibold text-link">الخريطة الذهنية</summary>
+          <InteractiveMindmap
+            title={mindmap.title}
+            rootTitle={mindmap.rootTitle}
+            nodes={mindmap.nodes}
+          />
+        </details>
+      ) : null}
     </div>
   )
 }
@@ -106,6 +113,16 @@ function FlashcardDeck({
         <AllCardsButton loading={loadingAllCards} onClick={() => void loadAllCards()} />
         {allCardsError ? <Alert tone="danger">{allCardsError}</Alert> : null}
         <EmptyState
+          action={
+            <Link
+              className="inline-flex min-h-12 items-center text-link underline"
+              to="/units/$unitId"
+              params={{ unitId }}
+              search={{ tab: 'practice' }}
+            >
+              طبّق ما استرجعته ←
+            </Link>
+          }
           title={review.reviewedCount > 0 ? 'أنهيت جلسة اليوم' : 'لا توجد بطاقات مستحقة الآن'}
           description={
             review.reviewedCount > 0
@@ -123,8 +140,6 @@ function FlashcardDeck({
 
   return (
     <div className="space-y-4">
-      <AllCardsButton loading={loadingAllCards} onClick={() => void loadAllCards()} />
-      {allCardsError ? <Alert tone="danger">{allCardsError}</Alert> : null}
       <FlashcardStage
         front={review.current.front}
         back={review.current.back}
@@ -147,6 +162,8 @@ function FlashcardDeck({
           </>
         }
       />
+      <AllCardsButton loading={loadingAllCards} onClick={() => void loadAllCards()} />
+      {allCardsError ? <Alert tone="danger">{allCardsError}</Alert> : null}
     </div>
   )
 }

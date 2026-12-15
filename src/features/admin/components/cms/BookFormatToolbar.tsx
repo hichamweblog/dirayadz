@@ -40,14 +40,14 @@ export function BookFormatToolbar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-surface-soft px-2.5 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border-2 border-border bg-surface-soft px-2.5 py-2">
       <div className="flex flex-wrap gap-1.5">
         {TOOLBAR_ACTIONS.map((item) => (
           <button
             key={item.kind}
             type="button"
             onClick={() => insert(item.kind)}
-            className="min-h-9 rounded-[8px] border border-border bg-surface px-2.5 text-[14px] font-semibold text-text hover:border-primary hover:text-primary"
+            className="min-h-12 rounded-control border-2 border-border bg-surface px-3 text-base font-semibold text-text transition hover:bg-surface-soft"
           >
             {item.label}
           </button>
@@ -57,7 +57,7 @@ export function BookFormatToolbar({
         type="button"
         onClick={onTogglePreview}
         aria-pressed={showPreview}
-        className={`min-h-9 rounded-[8px] border px-3 text-[14px] font-bold ${
+        className={`min-h-9 rounded-control border-2 px-3 text-[14px] font-bold ${
           showPreview
             ? 'border-primary bg-primary text-on-primary'
             : 'border-border bg-surface text-secondary'

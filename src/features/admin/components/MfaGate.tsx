@@ -58,7 +58,8 @@ export function MfaGate({ onVerified }: { onVerified: () => void }) {
       <Card className="space-y-3">
         <h1 className="text-[24px]">التحقق بخطوتين مطلوب</h1>
         <p className="text-[16px] leading-8 text-muted">
-          لوحة الإدارة محمية بمصادقة TOTP. أدخل الكود من تطبيق المصادقة، أو فعّل العاملا لأول مرة.
+          لوحة الإدارة محمية بمصادقة <bdi>TOTP</bdi>. أدخل الرمز من تطبيق المصادقة، أو فعّل المصادقة
+          لأول مرة.
         </p>
 
         {factors === null ? <p className="text-[15px] text-muted">جارٍ التحميل…</p> : null}
@@ -75,7 +76,7 @@ export function MfaGate({ onVerified }: { onVerified: () => void }) {
             <img
               src={qr}
               alt="رمز QR لتفعيل المصادقة الثنائية"
-              className="h-44 w-44 rounded-[8px] border border-border"
+              className="h-44 w-44 rounded-control border-2 border-border"
             />
             {secret ? (
               <p className="text-[15px] text-muted">

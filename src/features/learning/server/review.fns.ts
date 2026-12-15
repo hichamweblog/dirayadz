@@ -84,11 +84,13 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
         context.supabase
           .from('user_card_states')
           .select('card_id, due_at, last_review_at')
+          .eq('user_id', context.userId)
           .eq('season_id', access.season.id)
           .eq('unit_id', data.unitId),
         context.supabase
           .from('user_card_states')
           .select('card_id', { count: 'exact', head: true })
+          .eq('user_id', context.userId)
           .eq('season_id', access.season.id)
           .eq('introduced_on', algiersDayKey()),
       ])
@@ -264,6 +266,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
       context.supabase
         .from('user_card_states')
         .select('card_id, due_at')
+        .eq('user_id', context.userId)
         .eq('season_id', season.id)
         .lte('due_at', nowIso)
         .order('due_at', { ascending: true })
@@ -277,6 +280,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
       context.supabase
         .from('user_card_states')
         .select('card_id, introduced_on')
+        .eq('user_id', context.userId)
         .eq('season_id', season.id),
       context.supabase.from('units').select('id, title_ar').eq('is_deleted', false),
     ])
@@ -363,6 +367,7 @@ export const reviewFlashcardFn = createServerFn({ method: 'POST' })
       const { data: existing, error: stateError } = await context.supabase
         .from('user_card_states')
         .select('state, due_at, last_review_at')
+        .eq('user_id', context.userId)
         .eq('season_id', season.id)
         .eq('card_id', data.cardId)
         .maybeSingle()
@@ -373,6 +378,7 @@ export const reviewFlashcardFn = createServerFn({ method: 'POST' })
         const { count, error: countError } = await context.supabase
           .from('user_card_states')
           .select('card_id', { count: 'exact', head: true })
+          .eq('user_id', context.userId)
           .eq('season_id', season.id)
           .eq('introduced_on', algiersDayKey())
 

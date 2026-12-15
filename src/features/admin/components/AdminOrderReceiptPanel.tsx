@@ -1,10 +1,11 @@
-import { Alert, Badge } from '#/components/ui/primitives'
+import { useEffect, useState } from 'react'
+import { Alert, Badge, Button } from '#/components/ui/primitives'
 import { formatFraudFlagAr } from '#/features/billing/logic/receipt'
 import { formatArabicDate } from '#/lib/dates'
+import { openReceiptFn } from '../server/orders.fns'
 
 export type AdminReceiptView = {
   order_id: string
-  receipt_path: string
   receipt_mime: string | null
   receipt_sha256: string | null
   receipt_bytes: number | null
@@ -21,7 +22,6 @@ export function AdminOrderReceiptPanel({
   status,
   amountDzd,
   receipt,
-  receiptUrl,
   userRejectedCount,
   reconciled,
   onToggleReconciled,
@@ -30,7 +30,6 @@ export function AdminOrderReceiptPanel({
   status: string
   amountDzd: number
   receipt: AdminReceiptView | null
-  receiptUrl: string | null
   userRejectedCount: number
   reconciled: boolean
   onToggleReconciled: (checked: boolean) => void
@@ -41,7 +40,7 @@ export function AdminOrderReceiptPanel({
   const hasHighRisk = formattedFlags.some((item) => item.severity === 'high')
 
   return (
-    <div className="space-y-2 rounded-[8px] border border-border bg-surface-soft p-3 text-[15px]">
+    <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-3 text-[15px]">
       {receipt ? (
         <div className="flex flex-wrap items-center gap-2 text-muted">
           <span>
@@ -78,18 +77,7 @@ export function AdminOrderReceiptPanel({
           ) : (
             <Badge tone="danger">غير مفحوص خادماً</Badge>
           )}
-          {receiptUrl ? (
-            <a
-              href={receiptUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-link underline"
-            >
-              عرض الوصل (رابط مؤقت)
-            </a>
-          ) : (
-            <span className="text-danger">تعذّر إنشاء رابط الوصل</span>
-          )}
+          <PrivateReceipt orderId={receipt.order_id} />
         </div>
       ) : null}
 
@@ -114,19 +102,60 @@ export function AdminOrderReceiptPanel({
       ) : null}
 
       {status === 'pending_review' ? (
-        <label className="flex min-h-12 cursor-pointer items-start gap-2 rounded-[8px] bg-surface p-2.5 text-[15px] font-semibold text-text">
+        <label className="flex min-h-12 cursor-pointer items-start gap-2 rounded-control border-2 border-border bg-surface p-2.5 text-[15px] font-semibold text-text">
           <input
             type="checkbox"
             checked={reconciled}
             onChange={(event) => onToggleReconciled(event.target.checked)}
-            className="mt-1 h-5 w-5 accent-[#315787]"
+            className="mt-1 h-5 w-5 accent-primary"
           />
           <span>
-            تحقّقت من وصول المبلغ (<bdi dir="ltr">{amountDzd} دج</bdi>) ومطابقة رقم العملية في كشف
+            تحقّقت من وصول المبلغ (<bdi dir="ltr">{amountDzd}</bdi> دج) ومطابقة رقم العملية في كشف
             حساب بريدي موب / <bdi dir="ltr">CCP</bdi> قبل التفعيل.
           </span>
         </label>
       ) : null}
     </div>
+  )
+}
+
+function PrivateReceipt({ orderId }: { orderId: string }) {
+  const [link, setLink] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!link) return
+    const timer = setTimeout(() => setLink(''), 110000)
+    return () => clearTimeout(timer)
+  }, [link])
+  async function prepare() {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await openReceiptFn({ data: { orderId } })
+      if (result.ok) setLink(result.data.url)
+      else setError(result.message)
+    } catch {
+      setError('تعذّر تحميل الوصل. تحقّق من اتصالك ثم أعد المحاولة.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return link ? (
+    <a
+      href={link}
+      className="inline-flex min-h-12 items-center text-link underline"
+      rel="noreferrer"
+      target="_blank"
+    >
+      عرض الوصل في تبويب جديد · رابط مؤقت
+    </a>
+  ) : (
+    <>
+      <Button tone="secondary" disabled={busy} onClick={() => void prepare()}>
+        {busy ? 'جارٍ التحضير…' : 'تحضير رابط الوصل الخاص'}
+      </Button>
+      {error && <Alert tone="danger">{error}</Alert>}
+    </>
   )
 }

@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs'
+import { parseConfigFileTextToJson } from 'typescript'
 import { evaluateLaunchReadiness } from '../src/lib/launch-readiness'
 import { normalizeExternalSupportUrl, normalizeSupportEmail } from '../src/lib/support-links'
 
 const env = process.env
+const config = parseConfigFileTextToJson(
+  'wrangler.jsonc',
+  readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'),
+)
 const result = evaluateLaunchReadiness({
   supabaseUrl: env.VITE_SUPABASE_URL,
   supabasePublishableKey: env.VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -11,7 +17,8 @@ const result = evaluateLaunchReadiness({
   voucherSecretsConfigured: Boolean(
     env.VOUCHER_HMAC_SECRET && env.VOUCHER_ENCRYPTION_KEY && env.VOUCHER_ENCRYPTION_KEY_VERSION,
   ),
-  observabilityEnabled: true,
+  serverKeyConfigured: Boolean(env.SUPABASE_SECRET_KEY?.trim()),
+  observabilityEnabled: !config.error && config.config?.observability?.enabled === true,
 })
 
 if (result.failures.length > 0) {

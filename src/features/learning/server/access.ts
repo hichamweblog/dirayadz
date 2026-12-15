@@ -53,10 +53,10 @@ export async function getSubscription(
   supabase: SupabaseServer,
   userId: string,
   seasonId: string,
-): Promise<{ endsAt: string; isActive: boolean; source: string } | null> {
+): Promise<{ startsAt: string; endsAt: string; isActive: boolean; source: string } | null> {
   const { data, error } = await supabase
     .from('subscriptions')
-    .select('ends_at, is_active, source')
+    .select('starts_at, ends_at, is_active, source')
     .eq('user_id', userId)
     .eq('season_id', seasonId)
     .eq('is_active', true)
@@ -64,7 +64,12 @@ export async function getSubscription(
 
   if (error) throw toAppError(error)
   if (!data) return null
-  return { endsAt: data.ends_at, isActive: isSubscriptionActive(data.ends_at), source: data.source }
+  return {
+    startsAt: data.starts_at,
+    endsAt: data.ends_at,
+    isActive: isSubscriptionActive(data.ends_at),
+    source: data.source,
+  }
 }
 
 export type UnitRecord = {
@@ -87,6 +92,7 @@ export async function loadUnit(supabase: SupabaseServer, unitId: string): Promis
       'id, slug, app_number, title_ar, subtitle_ar, learning_objective, official_unit_numbers, is_free, status, position',
     )
     .eq('id', unitId)
+    .eq('is_deleted', false)
     .maybeSingle()
 
   if (error) throw toAppError(error)

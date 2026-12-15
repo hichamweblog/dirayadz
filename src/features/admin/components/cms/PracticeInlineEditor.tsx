@@ -1,10 +1,10 @@
-import { useState } from 'react'
 import { Button, Field, inputClass } from '#/components/ui/primitives'
 import {
   InlineFormattedText,
   ScripturalSourceCard,
 } from '#/features/learning/components/lesson/BookSegments'
 import type { ReligiousText } from '#/features/learning/server/lesson.fns'
+import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { type FormState, text } from './form-state'
 import { PracticeForm } from './PracticeAndExamForms'
 
@@ -25,7 +25,12 @@ export function PracticeInlineEditor({
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
-  const [values, setValues] = useState<FormState>(initialValues)
+  const { values, setValues, cancel } = useEditorialForm(
+    'practice',
+    editingId,
+    initialValues,
+    onCancel,
+  )
   const selectedTextId = text(values, 'textId')
   const matchedText = selectedTextId ? texts.find((t) => t.id === selectedTextId) : null
   const promptText = text(values, 'prompt')
@@ -50,7 +55,7 @@ export function PracticeInlineEditor({
       {matchedText ? <ScripturalSourceCard source={matchedText} /> : null}
 
       {promptText.trim() ? (
-        <div className="rounded-[10px] border border-border bg-surface-soft/50 p-3">
+        <div className="rounded-control border-2 border-border bg-surface-soft p-3">
           <p className="mb-1 text-[13px] font-bold text-secondary">معاينة عرض السؤال للطالب</p>
           <p className="lesson-prose text-[18px]">
             <InlineFormattedText text={promptText} />
@@ -65,7 +70,7 @@ export function PracticeInlineEditor({
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
             {busy ? 'جارٍ الحفظ…' : 'حفظ السؤال'}
           </Button>
-          <Button size="sm" tone="ghost" disabled={busy} onClick={onCancel}>
+          <Button size="sm" tone="ghost" disabled={busy} onClick={cancel}>
             إلغاء
           </Button>
         </div>

@@ -1,5 +1,6 @@
 import type { CmsRow } from '#/features/admin/components/cms/form-state'
 import { type CmsEntity, linesToStringMatrix, tableRowsToLines } from '#/features/admin/logic/cms'
+import { modes } from '#/features/learning/logic/path'
 import type {
   ContentTable,
   DistinctionTable,
@@ -10,12 +11,10 @@ import type {
 
 export type WorkspaceTab = 'lesson' | 'review' | 'practice' | 'exam'
 
-export const WORKSPACE_TABS: { tab: WorkspaceTab; label: string }[] = [
-  { tab: 'lesson', label: 'الدرس' },
-  { tab: 'review', label: 'المراجعة' },
-  { tab: 'practice', label: 'التدريب' },
-  { tab: 'exam', label: 'الامتحان' },
-]
+export const WORKSPACE_TABS = (Object.keys(modes) as WorkspaceTab[]).map((tab) => ({
+  tab,
+  label: modes[tab],
+}))
 
 export function entityToWorkspaceTab(entity: CmsEntity): WorkspaceTab {
   switch (entity) {

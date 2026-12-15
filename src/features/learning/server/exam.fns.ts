@@ -4,13 +4,17 @@ import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import type { SourceTextView } from '../logic/book-parser'
 import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
+import { activityPosition } from './progress.fns'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
-const attemptSchema = z.object({
-  subQuestionId: z.string().min(2).max(64),
-  studentAnswer: z.string().max(4000).optional().default(''),
-  idempotencyKey: z.string().uuid(),
-})
+const attemptSchema = z
+  .object({
+    subQuestionId: z.string().min(2).max(64),
+    studentAnswer: z.string().max(4000).optional().default(''),
+    idempotencyKey: z.string().uuid(),
+    confirmedOnPaper: z.boolean().optional(),
+  })
+  .refine((a) => a.studentAnswer.trim().length > 0 || a.confirmedOnPaper === true)
 const attemptBatchSchema = z.object({
   attempts: z.array(attemptSchema).min(1).max(50),
 })
@@ -24,6 +28,8 @@ export type ExamSubQuestionView = {
   commandVerb: string | null
 }
 export type ExamQuestionView = {
+  source?: string | null
+  draft?: boolean
   id: string
   kind: 'bac' | 'suggested' | 'extraction'
   year: number | null
@@ -31,7 +37,6 @@ export type ExamQuestionView = {
   passage: string | null
   sourceText: SourceTextView | null
   prompt: string
-  methodologyTip: string | null
   subQuestions: ExamSubQuestionView[]
 }
 export type ExamAttemptView = {
@@ -58,10 +63,11 @@ export const getUnitExamFn = createServerFn({ method: 'GET' })
       }
       assertAccessible(access)
 
-      const [questions, attempts] = await Promise.all([
+      const [position, questions, attempts] = await Promise.all([
+        activityPosition(context, access.season.id, data.unitId, 'exam'),
         context.supabase
           .from('exam_questions')
-          .select('id, kind, year, topic, passage, prompt, methodology_tip, text_id, position')
+          .select('id, kind, year, topic, passage, prompt, text_id, position,status,source')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', visibleStatuses(access.isOwner))
@@ -72,6 +78,7 @@ export const getUnitExamFn = createServerFn({ method: 'GET' })
             'id, sub_question_id, model_answer_revealed_at, self_assessment, student_answer, attempted_at',
           )
           .eq('season_id', access.season.id)
+          .eq('user_id', context.userId)
           .eq('unit_id', data.unitId)
           .order('attempted_at', { ascending: false }),
       ])
@@ -126,30 +133,34 @@ export const getUnitExamFn = createServerFn({ method: 'GET' })
         accessible: true as const,
         unitId: access.unit.id,
         unitTitle: access.unit.title_ar,
-        questions: (questions.data ?? []).map<ExamQuestionView>((question) => {
-          const cleanPassage =
-            question.passage && question.passage.trim() !== 'proposed_qa_bank'
-              ? question.passage
-              : null
-          return {
-            id: question.id,
-            kind: question.kind,
-            year: question.year,
-            topic: question.topic,
-            passage: cleanPassage,
-            sourceText: question.text_id ? (textById.get(question.text_id) ?? null) : null,
-            prompt: question.prompt,
-            methodologyTip: question.methodology_tip,
-            subQuestions: (subQuestions.data ?? [])
-              .filter((sub) => sub.question_id === question.id)
-              .map<ExamSubQuestionView>((sub) => ({
-                id: sub.id,
-                label: sub.label,
-                prompt: sub.prompt,
-                commandVerb: sub.command_verb,
-              })),
-          }
-        }),
+        ...position,
+        questions: (questions.data ?? [])
+          .map<ExamQuestionView>((question) => {
+            const cleanPassage =
+              question.passage && question.passage.trim() !== 'proposed_qa_bank'
+                ? question.passage
+                : null
+            return {
+              id: question.id,
+              source: question.source,
+              draft: question.status === 'draft' || access.unit.status === 'draft',
+              kind: question.kind,
+              year: question.year,
+              topic: question.topic,
+              passage: cleanPassage,
+              sourceText: question.text_id ? (textById.get(question.text_id) ?? null) : null,
+              prompt: question.prompt,
+              subQuestions: (subQuestions.data ?? [])
+                .filter((sub) => sub.question_id === question.id)
+                .map<ExamSubQuestionView>((sub) => ({
+                  id: sub.id,
+                  label: sub.label,
+                  prompt: sub.prompt,
+                  commandVerb: sub.command_verb,
+                })),
+            }
+          })
+          .filter((q) => q.subQuestions.length > 0),
         attempts: (attempts.data ?? []).map<ExamAttemptView>((attempt) => ({
           attemptId: attempt.id,
           subQuestionId: attempt.sub_question_id,
@@ -212,6 +223,8 @@ export const revealExamAnswerFn = createServerFn({ method: 'POST' })
 
       return actionSuccess({
         modelAnswer: typeof payload?.model_answer === 'string' ? payload.model_answer : '',
+        methodologyTip:
+          typeof payload?.methodology_tip === 'string' ? payload.methodology_tip : null,
         criteria,
         studentAnswer: typeof payload?.student_answer === 'string' ? payload.student_answer : '',
       })

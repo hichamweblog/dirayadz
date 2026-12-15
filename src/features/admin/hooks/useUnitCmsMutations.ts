@@ -9,7 +9,10 @@ import {
   saveMindmapMetaFn,
 } from '#/features/admin/server/content.fns'
 
-export function useUnitCmsMutations(unitId: string) {
+export function useUnitCmsMutations(
+  unitId: string,
+  clearDraft: (entity: CmsEntity, id: string | null) => void,
+) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -51,8 +54,17 @@ export function useUnitCmsMutations(unitId: string) {
         setError(result.message)
         return null
       }
-      setNotice('تم الحفظ فوراً وتوثيق نسخة قابلة للاسترجاع.')
-      await router.invalidate()
+      clearDraft(entity, id)
+      setNotice(
+        values.status === 'draft'
+          ? 'حُفظت المسودة. لن تظهر للطلاب قبل النشر.'
+          : 'تم الحفظ وتوثيق نسخة قابلة للاسترجاع.',
+      )
+      try {
+        await router.invalidate()
+      } catch {
+        setError('حُفظ العنصر ولكن تعذّر تحديث المعاينة. حدّث الصفحة قبل أي تعديل آخر.')
+      }
       return result.data.id
     } catch {
       setError('تعذّر الحفظ الآن. تحقق من الاتصال وحالة الأمان ثم أعد المحاولة.')
@@ -70,6 +82,7 @@ export function useUnitCmsMutations(unitId: string) {
     clearMessages()
     try {
       const result = await deleteContentFn({ data: { entity, id } })
+      if (result.ok) clearDraft(entity, id)
       return await reportActionResult(result, 'تم الحذف الناعم للعنصر.')
     } catch {
       setBusy(false)

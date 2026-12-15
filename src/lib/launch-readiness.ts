@@ -5,6 +5,7 @@ export type LaunchReadinessInput = {
   supportWhatsApp: string | undefined
   supportTelegram: string | undefined
   voucherSecretsConfigured: boolean
+  serverKeyConfigured: boolean
   observabilityEnabled: boolean
 }
 
@@ -17,6 +18,7 @@ export type LaunchReadinessResult = {
 export function evaluateLaunchReadiness(input: LaunchReadinessInput): LaunchReadinessResult {
   const failures: string[] = []
   const warnings: string[] = []
+  if (!input.serverKeyConfigured) failures.push('missing-supabase-server-key')
 
   if (!input.supabaseUrl || !input.supabasePublishableKey) {
     failures.push('missing-supabase-public-env')

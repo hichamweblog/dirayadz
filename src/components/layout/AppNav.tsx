@@ -13,7 +13,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="التنقل الرئيسي"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-text bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <ul className="mx-auto flex max-w-[1248px] items-stretch">
         {NAV_ITEMS.map(({ to, label, Icon }) => (
@@ -21,7 +21,10 @@ export function BottomNav() {
             <Link
               to={to}
               className="flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 py-2 text-[15px] font-semibold text-muted"
-              activeProps={{ className: 'text-primary', 'aria-current': 'page' }}
+              activeProps={{
+                className: 'bg-primary text-on-primary',
+                'aria-current': 'page',
+              }}
             >
               <Icon className="h-6 w-6" />
               <span>{label}</span>
@@ -45,37 +48,41 @@ export function AppHeader({
   isAdmin: boolean
 }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b-2 border-text bg-surface">
       <div className="mx-auto flex max-w-[1248px] items-center justify-between gap-3 px-4 py-3">
-        <Brand subtitle="العلوم الإسلامية — بكالوريا" />
+        <Brand />
         <div className="flex items-center gap-2">
           {isSubscribed ? (
-            <span className="hidden rounded-full bg-success-soft px-3 py-1 text-[15px] font-semibold text-success sm:inline">
-              اشتراك نشط{endsOnLabel ? ` حتى ${endsOnLabel}` : ''}
+            <span className="hidden rounded-full border-2 border-success bg-success-soft px-3 py-1 text-[15px] font-semibold text-success sm:inline">
+              ✓ اشتراك نشط{endsOnLabel ? ` حتى ${endsOnLabel}` : ''}
             </span>
           ) : null}
           {isAdmin ? (
             <Link
               to="/admin"
-              className="hidden min-h-12 items-center rounded-[8px] border-2 border-control-border px-3 text-[15px] font-semibold text-link sm:inline-flex"
+              className="hidden min-h-12 items-center rounded-control border-2 border-text bg-surface px-3 text-[15px] font-semibold text-text shadow-hard-sm sm:inline-flex"
             >
               الإدارة
             </Link>
           ) : null}
-          <span className="max-w-[130px] truncate text-[15px] text-muted" title={name ?? undefined}>
-            {name ?? 'حسابي'}
-          </span>
+          <Link
+            to="/account"
+            className="inline-flex min-h-12 max-w-[130px] items-center text-base text-link"
+            title={name ?? undefined}
+          >
+            <bdi className="truncate">{name ?? 'حسابي'}</bdi>
+          </Link>
         </div>
       </div>
-      <nav aria-label="تنقل سطح المكتب" className="hidden border-t border-border md:block">
-        <ul className="mx-auto flex max-w-[1248px] gap-1 px-4">
+      <nav aria-label="تنقل سطح المكتب" className="hidden border-t-2 border-text md:block">
+        <ul className="mx-auto flex max-w-[1248px] gap-1 px-4 py-1.5">
           {NAV_ITEMS.map(({ to, label, Icon }) => (
             <li key={to}>
               <Link
                 to={to}
-                className="flex min-h-12 items-center gap-2 px-4 text-[17px] font-semibold text-muted"
+                className="flex min-h-12 items-center gap-2 rounded-control px-4 text-[17px] font-semibold text-muted hover:bg-surface-soft"
                 activeProps={{
-                  className: 'text-primary border-b-2 border-primary',
+                  className: 'bg-primary text-on-primary shadow-hard-sm',
                   'aria-current': 'page',
                 }}
               >

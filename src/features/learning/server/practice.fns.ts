@@ -5,6 +5,7 @@ import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import type { SourceTextView } from '../logic/book-parser'
 import { assertAccessible, isOwnerAccount, loadUnitAccess, visibleStatuses } from './access'
+import { activityPosition } from './progress.fns'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 const submitSchema = z.object({
@@ -21,6 +22,8 @@ const assessmentSchema = z.object({
 export type PracticeSelectionMode = 'single' | 'multiple' | 'open'
 
 export type PracticeItemView = {
+  source?: string | null
+  draft?: boolean
   id: string
   kind: 'practice' | 'comprehension' | 'drill'
   skill: string | null
@@ -47,10 +50,13 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
       }
       assertAccessible(access)
 
-      const [items, attempts] = await Promise.all([
+      const [position, items, attempts] = await Promise.all([
+        activityPosition(context, access.season.id, data.unitId, 'practice'),
         context.supabase
           .from('practice_items')
-          .select('id, kind, skill, prompt, text_id, difficulty, selection_mode, position')
+          .select(
+            'id, kind, skill, prompt, text_id, difficulty, selection_mode, position,status,source',
+          )
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', visibleStatuses(access.isOwner))
@@ -58,6 +64,7 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
         context.supabase
           .from('practice_attempts')
           .select('practice_item_id, is_correct')
+          .eq('user_id', context.userId)
           .eq('season_id', access.season.id)
           .eq('unit_id', data.unitId)
           .not('is_correct', 'is', null),
@@ -122,7 +129,10 @@ export const getUnitPracticeFn = createServerFn({ method: 'GET' })
         accessible: true as const,
         unitId: access.unit.id,
         unitTitle: access.unit.title_ar,
+        ...position,
         items: (items.data ?? []).map<PracticeItemView>((item) => ({
+          source: item.source,
+          draft: item.status === 'draft' || access.unit.status === 'draft',
           id: item.id,
           kind: item.kind,
           skill: item.skill,
@@ -195,23 +205,33 @@ export const submitPracticeFn = createServerFn({ method: 'POST' })
         const [{ data: item }, isOwner] = await Promise.all([
           context.supabase
             .from('practice_items')
-            .select('primary_node_id, id')
+            .select('primary_node_id, id,unit_id')
             .eq('id', data.practiceId)
             .maybeSingle(),
           isOwnerAccount(context.supabase, context.userId),
         ])
 
         if (item?.primary_node_id) {
-          const { data: related } = await context.supabase
-            .from('practice_items')
+          const { data: node } = await context.supabase
+            .from('knowledge_nodes')
             .select('id')
-            .eq('primary_node_id', item.primary_node_id)
-            .neq('id', item.id)
+            .eq('unit_id', item.unit_id)
+            .eq('id', item.primary_node_id)
             .eq('is_deleted', false)
-            .in('status', visibleStatuses(isOwner))
-            .limit(1)
+            .maybeSingle()
+          if (node) {
+            const { data: related } = await context.supabase
+              .from('practice_items')
+              .select('id')
+              .eq('unit_id', item.unit_id)
+              .eq('primary_node_id', item.primary_node_id)
+              .neq('id', item.id)
+              .eq('is_deleted', false)
+              .in('status', visibleStatuses(isOwner))
+              .limit(1)
 
-          relatedPracticeId = related?.[0]?.id ?? null
+            relatedPracticeId = related?.[0]?.id ?? null
+          }
         }
       }
 

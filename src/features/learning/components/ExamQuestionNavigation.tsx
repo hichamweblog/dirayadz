@@ -16,8 +16,8 @@ export function ExamQuestionNavigation({
 }) {
   return (
     <nav
-      aria-label="ترقيم أسئلة الامتحان"
-      className={variant === 'sidebar' ? 'grid gap-1.5' : 'flex flex-wrap gap-1.5'}
+      aria-label="أسئلة التحضير للبكالوريا"
+      className={variant === 'sidebar' ? 'grid grid-cols-4 gap-1.5' : 'flex flex-wrap gap-1.5'}
     >
       {questions.map((item, index) => {
         const isCurrent = index === activeIndex
@@ -30,14 +30,14 @@ export function ExamQuestionNavigation({
             type="button"
             onClick={() => onSelect(index)}
             aria-current={isCurrent ? 'step' : undefined}
-            aria-label={`السؤال ${index + 1}`}
-            className={`inline-flex min-h-12 items-center justify-center gap-1 rounded-[8px] border px-3 text-[15px] font-bold tabular ${
-              variant === 'sidebar' ? 'w-full justify-start' : 'min-w-12'
+            aria-label={`السؤال ${index + 1}${isDone ? '، تمت المحاولة' : ''}`}
+            className={`inline-flex min-h-12 items-center justify-center gap-1 rounded-control border-2 px-1 text-[15px] font-bold tabular transition ${
+              variant === 'sidebar' ? 'w-full' : 'min-w-12'
             } ${
               isCurrent
-                ? 'border-primary bg-primary text-on-primary'
+                ? 'border-primary bg-primary text-on-primary shadow-hard-sm'
                 : isDone
-                  ? 'border-success/50 bg-success-soft text-success'
+                  ? 'border-success bg-success-soft text-success'
                   : 'border-border bg-surface text-text hover:bg-surface-soft'
             }`}
           >

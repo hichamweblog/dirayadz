@@ -35,12 +35,14 @@ export function LearningJourney() {
         <ol className="landing-journey-grid">
           {DAILY_STEPS.map(({ Icon, title, detail }, index) => (
             <li key={title} className="landing-journey-step">
-              <span className="landing-step-number" aria-hidden="true">
-                {index + 1}
-              </span>
-              <span className="landing-step-icon" aria-hidden="true">
-                <Icon />
-              </span>
+              <div className="mb-3 flex items-center gap-3">
+                <span className="landing-step-number" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span className="landing-step-icon" aria-hidden="true">
+                  <Icon />
+                </span>
+              </div>
               <h3>{title}</h3>
               <p>{detail}</p>
             </li>

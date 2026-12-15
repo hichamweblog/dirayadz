@@ -89,7 +89,7 @@ export function ReviewMindmapEditor({
 
   function renderNodeForm(id: string | null) {
     return (
-      <div className="my-2 space-y-2 rounded-[10px] border-2 border-primary bg-surface p-3">
+      <div className="my-2 space-y-2 rounded-control border-2 border-text bg-surface p-3 shadow-hard-sm">
         <div className="grid gap-2 md:grid-cols-[1fr_220px_90px]">
           <Field label="عنوان الفرع">
             <input
@@ -172,7 +172,7 @@ export function ReviewMindmapEditor({
         {isEditing ? (
           renderNodeForm(id)
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border-2 border-border bg-surface px-3 py-2">
             <span className="text-[17px] font-medium text-text">
               <span className="me-1.5 text-secondary">{children.length > 0 ? '+' : '•'}</span>
               {String(node.title ?? '')}
@@ -181,14 +181,14 @@ export function ReviewMindmapEditor({
               <button
                 type="button"
                 onClick={() => startAddChild(id)}
-                className="min-h-8 rounded border border-border px-2 text-[13px] font-semibold text-secondary hover:border-secondary"
+                className="min-h-8 rounded-control border-2 border-border px-2 text-[13px] font-semibold text-secondary hover:bg-surface-soft"
               >
                 + فرعي
               </button>
               <button
                 type="button"
                 onClick={() => startEditNode(node)}
-                className="min-h-8 rounded border border-border px-2 text-[13px] font-semibold text-primary hover:border-primary"
+                className="min-h-8 rounded-control border-2 border-border px-2 text-[13px] font-semibold text-primary hover:bg-surface-soft"
               >
                 تعديل
               </button>

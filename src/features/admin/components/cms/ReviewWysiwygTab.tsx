@@ -129,7 +129,7 @@ export function ReviewWysiwygTab({
                 )
               }
               return (
-                <li key={id} className="rounded-[12px] border border-border bg-surface p-4">
+                <li key={id} className="rounded-card border-2 border-border bg-surface p-4">
                   <div className="mb-1 flex items-center justify-between">
                     <span className="tabular text-[15px] font-semibold text-secondary">
                       {idx + 1}
@@ -137,7 +137,7 @@ export function ReviewWysiwygTab({
                     <button
                       type="button"
                       onClick={() => setEditingMemId(id)}
-                      className="min-h-8 rounded border border-border px-2.5 text-[13px] font-semibold text-primary hover:border-primary"
+                      className="min-h-8 rounded-control border-2 border-border px-2.5 text-[13px] font-semibold text-primary hover:bg-surface-soft"
                     >
                       تعديل
                     </button>
@@ -299,7 +299,7 @@ export function ReviewWysiwygTab({
                   setCardIndex(idx)
                   setFlipped(false)
                 }}
-                className={`inline-flex h-10 min-w-10 items-center justify-center rounded-[8px] border px-2.5 text-[14px] font-bold tabular ${
+                className={`inline-flex h-10 min-w-10 items-center justify-center rounded-control border-2 px-2.5 text-[14px] font-bold tabular ${
                   idx === safeCardIdx
                     ? 'border-primary bg-primary text-on-primary'
                     : 'border-border bg-surface text-text hover:bg-surface-soft'

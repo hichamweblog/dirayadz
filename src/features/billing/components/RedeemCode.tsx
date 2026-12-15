@@ -4,19 +4,22 @@ import { Alert, Button, Card, Field, inputClass, SectionTitle } from '#/componen
 import { redeemCodeFn } from '#/features/billing/server/billing.fns'
 import { formatArabicDate } from '#/lib/dates'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
+import { ContractConsent } from './ContractConsent'
 
 export function RedeemCode() {
   const router = useRouter()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
+  const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [endsAt, setEndsAt] = useState<string | null>(null)
 
   async function submit() {
+    if (busy || !accepted) return
     setBusy(true)
     setError(null)
     try {
-      const response = await redeemCodeFn({ data: { code } })
+      const response = await redeemCodeFn({ data: { code, acceptContract: true } })
       if (!response.ok) {
         setError(appErrorMessage(response.code as AppErrorCode))
         return
@@ -51,7 +54,8 @@ export function RedeemCode() {
         />
       </Field>
       {error ? <Alert tone="danger">{error}</Alert> : null}
-      <Button disabled={busy || code.trim().length < 8} onClick={() => void submit()}>
+      <ContractConsent accepted={accepted} onChange={setAccepted} />
+      <Button disabled={!accepted || busy || code.trim().length < 8} onClick={() => void submit()}>
         {busy ? 'جارٍ التفعيل…' : 'تفعيل الاشتراك'}
       </Button>
     </Card>

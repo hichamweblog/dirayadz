@@ -48,11 +48,17 @@ function AccountPage() {
       ) : (
         <>
           <Card>
-            <SectionTitle title="الملف" hint={result.data.profile?.email ?? ''} />
+            <SectionTitle
+              title="الملف"
+              hint={<bdi className="break-all">{result.data.profile?.email}</bdi>}
+            />
             <p className="text-[19px] font-semibold">
               {result.data.profile?.full_name ?? 'طالب دِراية'}
             </p>
-            <p className="mt-1 text-[16px] text-muted">{result.data.season.nameAr}</p>
+            <p className="mt-1 text-[16px] text-muted">
+              {result.data.season?.nameAr ??
+                'لا يوجد موسم مفتوح حاليًا. يمكنك مراجعة طلباتك السابقة.'}
+            </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {result.data.subscription?.isActive ? (
                 <Badge tone="success">
@@ -71,7 +77,7 @@ function AccountPage() {
               <li key={link.to}>
                 <Link
                   to={link.to}
-                  className="flex min-h-[80px] items-center justify-between gap-3 rounded-[12px] border border-border p-4"
+                  className="flex min-h-[80px] items-center justify-between gap-3 rounded-card border-2 border-border bg-surface p-4 transition hover:border-text hover:shadow-hard-sm"
                 >
                   <span>
                     <span className="block text-[19px] font-semibold">{link.title}</span>
@@ -88,7 +94,7 @@ function AccountPage() {
             {result.data.orders.length === 0 ? (
               <p className="text-[16px] text-muted">لا توجد طلبات بعد.</p>
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-border-soft">
                 {result.data.orders.slice(0, 5).map((order) => (
                   <li
                     key={order.id}
@@ -126,7 +132,7 @@ function AccountPage() {
               {SUPPORT_LINKS.whatsapp ? (
                 <a
                   href={SUPPORT_LINKS.whatsapp}
-                  className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
+                  className="inline-flex h-12 items-center rounded-control border-2 border-text bg-surface px-4 font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
                 >
                   واتساب
                 </a>
@@ -134,7 +140,7 @@ function AccountPage() {
               {SUPPORT_LINKS.telegram ? (
                 <a
                   href={SUPPORT_LINKS.telegram}
-                  className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
+                  className="inline-flex h-12 items-center rounded-control border-2 border-text bg-surface px-4 font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
                 >
                   تلغرام
                 </a>
@@ -142,7 +148,7 @@ function AccountPage() {
               {SUPPORT_LINKS.email ? (
                 <a
                   href={`mailto:${SUPPORT_LINKS.email}`}
-                  className="inline-flex h-12 items-center rounded-[8px] border-2 border-control-border px-4 font-semibold text-link"
+                  className="inline-flex h-12 items-center rounded-control border-2 border-text bg-surface px-4 font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
                 >
                   البريد الإلكتروني
                 </a>
@@ -151,7 +157,7 @@ function AccountPage() {
             <button
               type="button"
               onClick={() => void signOut()}
-              className="inline-flex h-12 items-center rounded-[8px] bg-danger px-4 font-semibold text-white"
+              className="inline-flex h-12 items-center rounded-control border-2 border-text bg-danger px-4 font-semibold text-on-primary shadow-hard-sm transition hover:brightness-95"
             >
               تسجيل الخروج من هذا الجهاز
             </button>

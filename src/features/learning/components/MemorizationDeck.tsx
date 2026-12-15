@@ -47,10 +47,10 @@ export function MemorizationDeck({ items }: { items: { id: string; body: string 
           const firstLine = item.body.split('\n')[0]?.trim() ?? ''
           return (
             <li key={item.id}>
-              <Card className="overflow-hidden border-border p-0">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-soft/75 px-4 py-2.5">
+              <Card className="overflow-hidden p-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-border bg-surface-soft px-4 py-2.5">
                   <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-primary text-[14px] font-extrabold text-on-primary tabular">
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border-2 border-text bg-primary text-[14px] font-extrabold text-on-primary tabular">
                       <bdi>{String(index + 1).padStart(2, '0')}</bdi>
                     </span>
                     <span className="line-clamp-1 text-[16px] font-bold text-primary">
@@ -61,7 +61,7 @@ export function MemorizationDeck({ items }: { items: { id: string; body: string 
                     <button
                       type="button"
                       onClick={() => toggleItem(item.id)}
-                      className="min-h-10 rounded-[8px] border border-border bg-surface px-3 text-[14px] font-bold text-secondary hover:border-primary hover:text-primary"
+                      className="min-h-12 rounded-control border-2 border-text bg-surface px-3 text-base font-bold text-secondary shadow-hard-sm transition hover:bg-accent-yellow"
                     >
                       {isHidden ? 'اكشف للمراجعة' : 'أخفِ مجدداً'}
                     </button>
@@ -72,12 +72,12 @@ export function MemorizationDeck({ items }: { items: { id: string; body: string 
                   <button
                     type="button"
                     onClick={() => toggleItem(item.id)}
-                    className="flex min-h-24 w-full flex-col items-center justify-center gap-1 bg-surface-soft/30 px-4 py-5 text-center transition hover:bg-surface-soft/60"
+                    className="flex min-h-24 w-full flex-col items-center justify-center gap-1 bg-surface-soft px-4 py-5 text-center transition hover:bg-surface-tint"
                   >
                     <span className="text-[16px] font-bold text-primary">
                       حاول استحضار المحتوى غيباً أولاً
                     </span>
-                    <span className="text-[14px] text-muted">
+                    <span className="text-base text-muted">
                       اضغط هنا لكشف فقرة الحفظ ومقارنة إجابتك
                     </span>
                   </button>

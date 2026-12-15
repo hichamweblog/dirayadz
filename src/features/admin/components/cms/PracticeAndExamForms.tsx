@@ -1,4 +1,5 @@
 import { Button, Field, inputClass } from '#/components/ui/primitives'
+import { PartConcepts, PrimaryConcept } from './ConceptFields'
 import { type FormState, field, num, text } from './form-state'
 
 export function PositionStatus({
@@ -51,6 +52,10 @@ export function PracticeForm({
 
   return (
     <div className="space-y-3">
+      <PrimaryConcept
+        id={text(values, 'primaryNodeId')}
+        change={(id) => update('primaryNodeId', id)}
+      />
       <div className="grid gap-3 md:grid-cols-3">
         <Field label="النوع">
           <select
@@ -214,6 +219,7 @@ export function PracticeForm({
 }
 
 type SubQuestion = {
+  nodeIds?: string[]
   id?: string | null
   uid?: string
   label: string
@@ -252,7 +258,7 @@ export function ExamForm({
             value={text(values, 'kind')}
             onChange={(event) => update('kind', event.target.value)}
           >
-            <option value="bac">بكالوريا</option>
+            <option value="bac">منسوب إلى البكالوريا</option>
             <option value="suggested">مقترح</option>
             <option value="extraction">استخراج</option>
           </select>
@@ -310,7 +316,7 @@ export function ExamForm({
         {subs.map((sub, index) => (
           <div
             key={sub.uid ?? `sub-${sub.position}-${sub.label}`}
-            className="space-y-2 rounded-[8px] border border-border p-3"
+            className="space-y-2 rounded-control border-2 border-border p-3"
           >
             <div className="flex items-center justify-between">
               <span className="text-[15px] font-semibold text-muted">السؤال {index + 1}</span>
@@ -354,6 +360,10 @@ export function ExamForm({
                 }
               />
             </div>
+            <PartConcepts
+              ids={sub.nodeIds ?? []}
+              change={(nodeIds) => updateSub(index, { nodeIds })}
+            />
             <textarea
               className={`${inputClass} min-h-16`}
               placeholder="نص السؤال"

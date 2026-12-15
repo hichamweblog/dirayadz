@@ -1,208 +1,172 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
-  Badge,
   Button,
-  Card,
   EmptyState,
+  inputClass,
   ProgressBar,
   SectionTitle,
 } from '#/components/ui/primitives'
-import { hasAttemptedSubQuestion } from '#/features/learning/logic/exam-presentation'
-import type { ExamAttemptView, ExamQuestionView } from '#/features/learning/server/exam.fns'
+import { formats, latestBy } from '../logic/path'
+import type { ExamAttemptView, ExamQuestionView } from '../server/exam.fns'
+import { Attribution } from './Attribution'
 import { ExamQuestionContent } from './ExamQuestionContent'
 import { ExamQuestionNavigation } from './ExamQuestionNavigation'
-import { InlineFormattedText } from './lesson/BookSegments'
 
-const KIND_LABELS: Record<string, string> = {
-  bac: 'بكالوريا سابقة',
-  suggested: 'أسئلة مقترحة',
-  extraction: 'استخراج من السندات',
-}
-
-type KindFilter = 'all' | ExamQuestionView['kind']
-
-export function ExamRunner({
-  questions,
-  attempts,
-  onActiveItemChange,
-}: {
+type Props = {
   questions: ExamQuestionView[]
   attempts: ExamAttemptView[]
-  onActiveItemChange?: (itemId: string | null) => void
-}) {
-  const [kindFilter, setKindFilter] = useState<KindFilter>('all')
-  const [index, setIndex] = useState(0)
-  const [locallyAttemptedSubQuestionIds, setLocallyAttemptedSubQuestionIds] = useState<Set<string>>(
-    new Set(),
-  )
+  initialId: string | null
+  scope: string
+  onActiveItemChange: (id: string | null) => void
+}
 
-  if (questions.length === 0) {
+export function ExamRunner({ questions, attempts, initialId, scope, onActiveItemChange }: Props) {
+  const [kind, setKind] = useState('')
+  const [year, setYear] = useState('')
+  const [active, setActive] = useState(initialId)
+  const [latest, setLatest] = useState(() => latestBy(attempts, (a) => a.subQuestionId))
+  const kinds = [...new Set(questions.map((q) => q.kind))]
+  const years = [
+    ...new Set(questions.flatMap((q) => (q.year && (!kind || kind === q.kind) ? [q.year] : []))),
+  ].sort((a, b) => b - a)
+  const filtered = questions.filter(
+    (q) => (!kind || q.kind === kind) && (!year || q.year === Number(year)),
+  )
+  const index = Math.max(
+    0,
+    filtered.findIndex((q) => q.id === active),
+  )
+  const question = filtered[index]
+  const published = filtered.filter((q) => !q.draft).length
+  const completed = filtered.filter((q) => q.subQuestions.every((s) => latest.has(s.id))).length
+  useEffect(() => {
+    if (question) onActiveItemChange(question.id)
+  }, [question, onActiveItemChange])
+  if (!question)
     return (
       <EmptyState
-        title="لا توجد أسئلة امتحان منشورة"
-        description="لم تُضف أسئلة بكالوريا أو أسئلة مقترحة لهذه الوحدة بعد."
+        title="لا توجد أسئلة كتابية متاحة"
+        description="يمكنك متابعة الدرس أو التدريب في هذه الوحدة."
       />
     )
+  function select(i: number) {
+    setActive(filtered[i].id)
+    requestAnimationFrame(() => {
+      const title = document.getElementById('exam-position')
+      title?.focus({ preventScroll: true })
+      title?.scrollIntoView({ block: 'start' })
+    })
   }
-
-  const availableKinds = (['bac', 'suggested', 'extraction'] as const).filter((kind) =>
-    questions.some((question) => question.kind === kind),
-  )
-  const filtered =
-    kindFilter === 'all' ? questions : questions.filter((question) => question.kind === kindFilter)
-  const safeIndex = Math.min(index, Math.max(filtered.length - 1, 0))
-  const question = filtered[safeIndex] ?? filtered[0]
-
-  const attemptedSubIds = new Set([
-    ...attempts.map((attempt) => attempt.subQuestionId),
-    ...locallyAttemptedSubQuestionIds,
-  ])
-  const completedCount = filtered.filter((item) =>
-    item.subQuestions.every((sub) => attemptedSubIds.has(sub.id)),
-  ).length
-  const pct = filtered.length > 0 ? Math.round((completedCount / filtered.length) * 100) : 0
-
-  function selectIndex(next: number) {
-    const clamped = Math.max(0, Math.min(next, filtered.length - 1))
-    setIndex(clamped)
-    onActiveItemChange?.(filtered[clamped]?.id ?? null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  const navigation = {
+    questions: filtered,
+    activeIndex: index,
+    attemptedSubQuestionIds: new Set(latest.keys()),
+    onSelect: select,
   }
-
-  function selectKind(nextKind: KindFilter) {
-    setKindFilter(nextKind)
-    setIndex(0)
-  }
-
-  if (!question) return null
-
-  const questionHasAttempt = hasAttemptedSubQuestion(
-    question.subQuestions.map((sub) => sub.id),
-    attemptedSubIds,
-  )
-
   return (
-    <div className="mx-auto max-w-[1080px] space-y-5">
+    <div className="mx-auto max-w-[1080px] space-y-4">
       <SectionTitle
-        title="الامتحان"
-        action={
-          <Badge>
-            {safeIndex + 1} / {filtered.length}
-          </Badge>
-        }
+        title="التحضير الكتابي للبكالوريا"
+        hint="اكتب إجابتك، ثم قارنها بالنموذج وقيّم ما تحتاج إلى مراجعته."
       />
-
-      {availableKinds.length > 1 ? (
-        <fieldset className="flex flex-wrap gap-2">
-          <legend className="sr-only">تصفية نوع الأسئلة</legend>
-          <button
-            type="button"
-            onClick={() => selectKind('all')}
-            aria-pressed={kindFilter === 'all'}
-            className={`min-h-12 rounded-[8px] border px-3 text-[15px] font-semibold ${
-              kindFilter === 'all'
-                ? 'border-primary bg-primary text-on-primary'
-                : 'border-border bg-surface text-text'
-            }`}
-          >
-            الكل ({questions.length})
-          </button>
-          {availableKinds.map((kind) => {
-            const count = questions.filter((q) => q.kind === kind).length
-            return (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => selectKind(kind)}
-                aria-pressed={kindFilter === kind}
-                className={`min-h-12 rounded-[8px] border px-3 text-[15px] font-semibold ${
-                  kindFilter === kind
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-surface text-text'
-                }`}
+      <details className="border-y-2 border-border">
+        <summary className="py-3 text-base text-link">
+          تصفية الأسئلة · {kind ? formats[kind as ExamQuestionView['kind']] : 'كل الأنواع'} {year}
+        </summary>
+        <div className="grid gap-3 pb-4 sm:grid-cols-2">
+          <label className="flex min-w-0 flex-col gap-1">
+            نوع السؤال
+            <select
+              className={inputClass}
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value)
+                setYear('')
+                setActive(null)
+              }}
+            >
+              <option value="">الكل ({questions.length})</option>
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {formats[k]} ({questions.filter((q) => q.kind === k).length})
+                </option>
+              ))}
+            </select>
+          </label>
+          {years.length && (!kind || kind === 'bac') ? (
+            <label className="flex min-w-0 flex-col gap-1">
+              السنة
+              <select
+                className={inputClass}
+                value={year}
+                onChange={(e) => {
+                  setYear(e.target.value)
+                  setActive(null)
+                }}
               >
-                {KIND_LABELS[kind] ?? kind} ({count})
-              </button>
-            )
-          })}
-        </fieldset>
-      ) : null}
-
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <div className="min-w-0 space-y-4">
-          <div className="space-y-4 lg:hidden">
-            <ProgressBar
-              value={pct}
-              label={`التقدّم في هذه السلسلة (${completedCount} من ${filtered.length})`}
-            />
-            {filtered.length > 1 ? (
-              <ExamQuestionNavigation
-                questions={filtered}
-                activeIndex={safeIndex}
-                attemptedSubQuestionIds={attemptedSubIds}
-                variant="mobile"
-                onSelect={selectIndex}
-              />
-            ) : null}
-          </div>
-
-          <Card key={question.id} className="space-y-4 border-2 border-primary/15">
-            <ExamQuestionContent
-              question={question}
-              attempts={attempts}
-              onAttemptSaved={(subQuestionId) =>
-                setLocallyAttemptedSubQuestionIds((current) => new Set(current).add(subQuestionId))
-              }
-              onFocusItem={() => onActiveItemChange?.(question.id)}
-            />
-
-            {questionHasAttempt && question.methodologyTip ? (
-              <p className="rounded-[8px] border-s-4 border-[#c98a00] bg-warning-soft/70 px-3.5 py-2.5 text-[16px] leading-7 text-text">
-                <strong className="font-bold text-warning">نصيحة التصحيح: </strong>
-                <InlineFormattedText text={question.methodologyTip} />
-              </p>
-            ) : null}
-
-            {filtered.length > 1 ? (
-              <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
-                <Button
-                  size="sm"
-                  tone="ghost"
-                  disabled={safeIndex === 0}
-                  onClick={() => selectIndex(safeIndex - 1)}
-                >
-                  السؤال السابق
-                </Button>
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  disabled={safeIndex >= filtered.length - 1}
-                  onClick={() => selectIndex(safeIndex + 1)}
-                >
-                  السؤال التالي
-                </Button>
-              </div>
-            ) : null}
-          </Card>
+                <option value="">كل السنوات</option>
+                {years.map((y) => (
+                  <option key={y}>{y}</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
         </div>
-
-        <aside className="hidden space-y-4 lg:block">
-          <Card className="space-y-4 p-4">
-            <ProgressBar
-              value={pct}
-              label={`التقدّم في هذه السلسلة (${completedCount} من ${filtered.length})`}
-            />
-            {filtered.length > 1 ? (
-              <ExamQuestionNavigation
-                questions={filtered}
-                activeIndex={safeIndex}
-                attemptedSubQuestionIds={attemptedSubIds}
-                variant="sidebar"
-                onSelect={selectIndex}
-              />
-            ) : null}
-          </Card>
+      </details>
+      {published < filtered.length ? (
+        <p className="rounded-control border-2 border-warning bg-warning-soft p-3 text-warning">
+          معاينة المالك · {published} منشور للطلبة المؤهلين · {filtered.length - published} ضمن
+          المسودات
+        </p>
+      ) : null}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
+        <aside className="min-w-0 space-y-4 lg:col-start-2 lg:row-start-1">
+          <ProgressBar
+            value={Math.round((100 * completed) / filtered.length)}
+            label={`حاولت كل أجزاء ${completed} من ${filtered.length} أسئلة`}
+          />
+          <details className="lg:hidden">
+            <summary className="min-h-12 cursor-pointer py-3 font-semibold text-link">
+              انتقل إلى سؤال · الحالي {index + 1} من {filtered.length}
+            </summary>
+            <ExamQuestionNavigation {...navigation} variant="mobile" />
+          </details>
+          <div className="hidden lg:block">
+            <ExamQuestionNavigation {...navigation} variant="sidebar" />
+          </div>
         </aside>
+        <article key={question.id} className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
+          <h3 tabIndex={-1} id="exam-position" className="text-xl text-secondary">
+            السؤال {index + 1} من {filtered.length}
+          </h3>
+          <Attribution
+            format={question.kind}
+            year={question.year}
+            source={question.source}
+            draft={question.draft}
+          />
+          <ExamQuestionContent
+            question={question}
+            scope={scope}
+            attempts={[...latest.values()]}
+            onAttemptSaved={(a) => setLatest((current) => new Map(current).set(a.subQuestionId, a))}
+            onFocusItem={() => setActive(question.id)}
+          />
+          {filtered.length > 1 ? (
+            <div className="flex flex-wrap justify-between gap-2 border-t-2 border-border pt-4">
+              <Button tone="ghost" disabled={index === 0} onClick={() => select(index - 1)}>
+                السابق
+              </Button>
+              <Button
+                tone="secondary"
+                disabled={index === filtered.length - 1}
+                onClick={() => select(index + 1)}
+              >
+                السؤال التالي
+              </Button>
+            </div>
+          ) : null}
+        </article>
       </div>
     </div>
   )

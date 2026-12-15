@@ -58,7 +58,7 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
       }
     case 'exam_question':
       return {
-        kind: 'bac',
+        kind: 'suggested',
         year: null,
         topic: null,
         passage: null,
@@ -67,7 +67,7 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
         textId: null,
         source: null,
         position,
-        status: 'published',
+        status: 'draft',
         subQuestions: [
           {
             uid: crypto.randomUUID(),
@@ -200,6 +200,7 @@ export function fromRow(
             label: sub.label ?? String(index + 1),
             prompt: sub.prompt ?? '',
             commandVerb: sub.command_verb ?? null,
+            nodeIds: sub.node_ids ?? [],
             modelAnswer: answer?.model_answer ?? '',
             criteria: answer?.self_check_criteria ?? [],
             position: sub.position ?? index,

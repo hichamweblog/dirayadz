@@ -9,6 +9,8 @@ import {
   inputClass,
   SectionTitle,
 } from '#/components/ui/primitives'
+import { Sheet } from '#/components/ui/Sheet'
+import { Pagination } from '#/features/admin/components/Pagination'
 import {
   StudentDetailCard,
   type StudentDetailsPayload,
@@ -25,6 +27,9 @@ export const Route = createFileRoute('/admin/students')({
 function AdminStudentsPage() {
   const result = Route.useLoaderData()
   const [query, setQuery] = useState('')
+  const [account, setAccount] = useState<'active' | 'suspended' | ''>('')
+  const [applied, setApplied] = useState({ query, account })
+  const [page, setPage] = useState(1)
   const [students, setStudents] = useState(() => (result.ok ? result.data.students : []))
   const [total, setTotal] = useState(() => (result.ok ? result.data.total : 0))
   const [selectedDetails, setSelectedDetails] = useState<StudentDetailsPayload | null>(null)
@@ -33,43 +38,68 @@ function AdminStudentsPage() {
 
   if (!result.ok) return <Alert tone="danger">{result.message}</Alert>
 
-  async function search(event?: React.FormEvent) {
-    event?.preventDefault()
+  async function search(next: number, filters = applied) {
     setBusy(true)
     setError(null)
-    const response = await listStudentsFn({ data: { query: query.trim() || undefined } })
-    setBusy(false)
-    if (!response.ok) {
-      setError(response.message)
-      return
+    try {
+      const response = await listStudentsFn({
+        data: {
+          page: next,
+          account: filters.account || undefined,
+          query: filters.query.trim() || undefined,
+        },
+      })
+      if (!response.ok) {
+        setError(response.message)
+        return
+      }
+      setStudents(response.data.students)
+      setTotal(response.data.total)
+      setPage(next)
+      setApplied(filters)
+    } catch {
+      setError('تعذّر تحديث القائمة. أعد المحاولة.')
+    } finally {
+      setBusy(false)
     }
-    setStudents(response.data.students)
-    setTotal(response.data.total)
   }
 
   async function inspectStudent(userId: string) {
     setBusy(true)
     setError(null)
-    const response = await getStudentDetailsFn({ data: { userId } })
-    setBusy(false)
-    if (!response.ok) {
-      setError(response.message)
-      return
+    try {
+      const response = await getStudentDetailsFn({ data: { userId } })
+      if (!response.ok) {
+        setError(response.message)
+        return
+      }
+      setSelectedDetails(response.data)
+    } catch {
+      setError('تعذّر تحميل تفاصيل الطالب.')
+    } finally {
+      setBusy(false)
     }
-    setSelectedDetails(response.data)
   }
 
   return (
     <div className="space-y-4">
+      <h1 className="text-chapter">الطلاب</h1>
       {error ? <Alert tone="danger">{error}</Alert> : null}
 
       <Card className="space-y-3">
-        <SectionTitle title="الطلاب" hint={`${total} حساب مطابق.`} />
+        <SectionTitle title="دليل الحسابات" hint={`${total} حساب مطابق.`} />
         <search>
-          <form onSubmit={(event) => void search(event)} className="flex flex-wrap items-end gap-2">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              void search(1, { query, account })
+            }}
+            className="flex flex-wrap items-end gap-2"
+          >
             <Field label="بحث بالبريد">
               <input
                 type="search"
+                maxLength={120}
                 className={inputClass}
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -80,18 +110,37 @@ function AdminStudentsPage() {
                 spellCheck={false}
               />
             </Field>
+            <Field label="حالة الحساب">
+              <select
+                className={inputClass}
+                value={account}
+                onChange={(e) =>
+                  setAccount(
+                    e.target.value === 'active'
+                      ? 'active'
+                      : e.target.value === 'suspended'
+                        ? 'suspended'
+                        : '',
+                  )
+                }
+              >
+                <option value="">كل الحسابات</option>
+                <option value="active">نشط</option>
+                <option value="suspended">موقوف</option>
+              </select>
+            </Field>
             <Button type="submit" disabled={busy}>
               {busy ? 'جارٍ البحث…' : 'بحث'}
             </Button>
           </form>
         </search>
 
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-soft">
           {students.map((student) => (
             <li key={student.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <div>
                 <p className="text-[16px] font-semibold" dir="ltr">
-                  {student.email}
+                  <bdi className="break-all">{student.email}</bdi>
                 </p>
                 <p className="text-[15px] text-muted">
                   {student.full_name ?? '—'} · {formatArabicDate(student.created_at)}
@@ -121,16 +170,19 @@ function AdminStudentsPage() {
             <li className="py-3 text-[15px] text-muted">لا نتائج.</li>
           ) : null}
         </ul>
+        <Pagination total={total} page={page} onChange={(p) => void search(p)} disabled={busy} />
       </Card>
 
       {selectedDetails ? (
-        <StudentDetailCard
-          details={selectedDetails}
-          onReload={async () => {
-            await inspectStudent(selectedDetails.profile.id)
-            await search()
-          }}
-        />
+        <Sheet title="ملف الطالب" onDismiss={() => setSelectedDetails(null)}>
+          <StudentDetailCard
+            details={selectedDetails}
+            onReload={async () => {
+              await inspectStudent(selectedDetails.profile.id)
+              await search(page)
+            }}
+          />
+        </Sheet>
       ) : null}
     </div>
   )

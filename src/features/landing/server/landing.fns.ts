@@ -19,6 +19,7 @@ export type LandingData = {
     messageAr: string | null
   } | null
   priceDzd: number | null
+  deliveryFeeDzd: number | null
 }
 
 /**
@@ -32,6 +33,8 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
       supabase
         .from('units')
         .select('id, app_number, title_ar, is_free, official_unit_numbers')
+        .eq('status', 'published')
+        .eq('is_deleted', false)
         .order('position', { ascending: true }),
       supabase
         .from('seasons')
@@ -43,11 +46,19 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
     if (unitsResult.error) throw toAppError(unitsResult.error)
     if (seasonResult.error) throw toAppError(seasonResult.error)
 
+    const units = (unitsResult.data ?? []).map<LandingUnit>((unit) => ({
+      id: unit.id,
+      appNumber: unit.app_number,
+      title: unit.title_ar,
+      isFree: unit.is_free,
+      officialUnitNumbers: unit.official_unit_numbers ?? [],
+    }))
     if (!seasonResult.data) {
       return actionSuccess({
-        units: [] as LandingUnit[],
+        units,
         season: null,
         priceDzd: null as number | null,
+        deliveryFeeDzd: null,
       })
     }
 
@@ -61,13 +72,7 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
     if (planResult.error) throw toAppError(planResult.error)
 
     return actionSuccess({
-      units: (unitsResult.data ?? []).map<LandingUnit>((unit) => ({
-        id: unit.id,
-        appNumber: unit.app_number,
-        title: unit.title_ar,
-        isFree: unit.is_free,
-        officialUnitNumbers: unit.official_unit_numbers ?? [],
-      })),
+      units,
       season: {
         nameAr: seasonResult.data.name_ar,
         endsOn: seasonResult.data.ends_on,
@@ -75,6 +80,7 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
         messageAr: seasonResult.data.message_ar,
       },
       priceDzd: planResult.data?.price_dzd ?? null,
+      deliveryFeeDzd: planResult.data?.delivery_fee_dzd ?? null,
     })
   } catch (error) {
     return actionFailure(error)

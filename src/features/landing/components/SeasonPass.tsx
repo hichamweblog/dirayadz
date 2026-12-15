@@ -1,85 +1,143 @@
 import { Link } from '@tanstack/react-router'
-import { Button } from '#/components/ui/primitives'
-import type { LandingData } from '#/features/landing/server/landing.fns'
+import { Alert, Button } from '#/components/ui/primitives'
+import { canEnroll } from '#/features/billing/logic/checkout'
 import { formatArabicDate } from '#/lib/dates'
 import { SUPPORT_LINKS } from '#/lib/env'
+import type { LandingData } from '../server/landing.fns'
 
+const questions = [
+  [
+    'متى يبدأ الوصول؟',
+    'بعد تفعيل الاشتراك في حسابك. إنشاء الطلب أو رفع الوصل وحده لا يفتح الوحدات المدفوعة.',
+  ],
+  [
+    'كيف أتابع طلبي؟',
+    'من حسابي ← الاشتراك والدفع. إذا رُفض الوصل يظهر السبب ويمكنك تصحيح الإرسال. لا تكرّر التحويل عند تأخر المراجعة.',
+  ],
+  [
+    'كيف أجدّد للموسم المقبل؟',
+    'ينتهي الوصول في 30 جوان ولا يوجد اقتطاع تلقائي. عند فتح الموسم الجديد اشترك من حسابك نفسه. يبقى سجل الموسم السابق محفوظًا ويبدأ التقدّم والمراجعة من جديد.',
+  ],
+  [
+    'هل يمكنني إهداء الاشتراك؟',
+    'بعد قبول التحويل يمكنك نسخ الكود قبل تفعيله وإرساله للمستفيد. يُستخدم الكود مرة واحدة والحساب شخصي.',
+  ],
+]
 export function SeasonPass({
   season,
   priceDzd,
+  deliveryFeeDzd,
+  units,
   signIn,
   loading,
-}: {
-  season: LandingData['season']
-  priceDzd: number | null
-  signIn: () => void
-  loading: boolean
-}) {
+  error,
+}: LandingData & { signIn: () => void; loading: boolean; error: string | null }) {
+  const open = canEnroll(season, priceDzd)
   return (
-    <section aria-labelledby="pass-title" className="landing-section">
+    <section id="subscription" aria-labelledby="pass-title" className="landing-section">
       <div className="landing-section-heading">
-        <p className="landing-eyebrow">اشتراك موسم البكالوريا</p>
-        <h2 id="pass-title">وصول كامل للمحتوى المدفوع خلال الموسم</h2>
+        <p className="landing-eyebrow">خيارات الوصول</p>
+        <h2 id="pass-title">ابدأ مجانًا أو اشترك للموسم</h2>
       </div>
       <div className="landing-offer-grid">
         <div className="landing-pass-card">
-          <p className="landing-pass-label">{season?.nameAr ?? 'اشتراك الموسم الدراسي'}</p>
-          <p className="landing-pass-price">
-            <bdi>{(priceDzd ?? 2000).toLocaleString('en-US')}</bdi>
-            <span>دج فقط للموسم كامل</span>
+          <span className="mb-3 inline-flex rounded-control border-2 border-text bg-surface px-2.5 py-0.5 text-[15px] font-bold">
+            وصول كامل للموسم
+          </span>
+          <p className="landing-pass-label">
+            اشتراك موسم البكالوريا{season && ` · ${season.nameAr}`}
           </p>
-          <p className="landing-pass-detail">
-            صلاحية الاشتراك حتى 30 جوان من الموسم النشط، لا 365 يوماً من تاريخ الشراء. يبقى حسابك
-            محفوظاً، ويبدأ تقدمك الدراسي من جديد مع الموسم التالي.
-          </p>
-          {season ? (
-            <p className="landing-pass-date">
-              {season.messageAr ?? `ينتهي الاشتراك في ${formatArabicDate(season.endsOn)}.`}
-            </p>
+          {open && season && priceDzd !== null ? (
+            <>
+              <p className="landing-pass-price">
+                <bdi>{priceDzd.toLocaleString('en-US')}</bdi> دج <span>دفعة واحدة</span>
+              </p>
+              <p className="landing-pass-detail">
+                من التفعيل حتى {formatArabicDate(season.endsOn)}، دون تجديد تلقائي.
+              </p>
+            </>
           ) : (
-            <p className="landing-pass-date">لا يوجد موسم اشتراك نشط حالياً.</p>
+            <p className="my-4 font-semibold">الاشتراك غير متاح حاليًا.</p>
           )}
-          {season?.enrollmentOpen === false ? (
-            <p className="landing-pass-status">
-              الاشتراك غير متاح حالياً؛ يمكنك البدء بالوحدات المجانية.
-            </p>
-          ) : null}
-          <Button size="lg" onClick={signIn} disabled={loading} className="mt-5 w-full sm:w-auto">
-            {loading ? 'جارٍ التحويل…' : 'ابدأ بالوحدتين المجانيتين'}
-          </Button>
+          <dl className="mt-5 divide-y divide-border-soft border-y-2 border-border text-base">
+            <div className="py-3">
+              <dt className="font-semibold">مجاني بعد الدخول</dt>
+              <dd>جميع أنشطة الوحدتين 01 و02.</dd>
+            </div>
+            <div className="py-3">
+              <dt className="font-semibold">اشتراك الموسم</dt>
+              <dd>
+                كل الوحدات المنشورة ({units.length} حاليًا من أصل 18)، بما فيها الدروس والبطاقات
+                والتدريب والتحضير الكتابي.
+              </dd>
+            </div>
+          </dl>
+          {open && (
+            <Button className="mt-5 w-full" onClick={signIn} disabled={loading}>
+              {loading ? (
+                'جارٍ التحويل…'
+              ) : (
+                <>
+                  متابعة الاشتراك عبر <bdi>Google</bdi>
+                </>
+              )}
+            </Button>
+          )}
+          {error && <Alert tone="danger">{error}</Alert>}
+          <p className="mt-3 text-base text-muted">
+            تراجع المبلغ والطريقة قبل إنشاء الطلب.{' '}
+            <Link to="/terms" className="text-link underline">
+              شروط الاشتراك
+            </Link>
+          </p>
         </div>
-
         <div className="landing-payment-card">
-          <h3>طرق الدفع عند فتح الاشتراك</h3>
+          <h3>كيف تدفع وتفعّل الاشتراك؟</h3>
           <ul>
             <li>
-              <strong>CCP أو BaridiMob</strong>
-              <span>ارفع الوصل من حسابك، ثم تتم مراجعته يدوياً.</span>
+              <strong>
+                <bdi>BaridiMob</bdi> أو <bdi>CCP</bdi>
+              </strong>
+              <span>
+                أنشئ الطلب أولًا، ثم حوّل المبلغ وارفع الوصل من حسابك. بعد المطابقة اليدوية اضغط
+                «تفعيل اشتراكي».
+              </span>
             </li>
             <li>
-              <strong>الدفع عند الاستلام</strong>
-              <span>بطاقة تفعيل مطبوعة عبر Yalidine؛ يُفعّل الكود بعد تأكيد التسليم.</span>
+              <strong>بطاقة مع الدفع عند الاستلام</strong>
+              <span>
+                ادفع عند استلام البطاقة عبر <bdi>Yalidine</bdi>، ثم أدخل الكود بعد تأكيد التسليم.{' '}
+                {open && deliveryFeeDzd !== null && `رسوم التوصيل: ${deliveryFeeDzd} دج.`}
+              </span>
             </li>
           </ul>
-          <Link to="/units" className="landing-text-link">
-            تعرّف على الوحدات
-          </Link>
-          {SUPPORT_LINKS.telegram ? (
-            <a href={SUPPORT_LINKS.telegram} className="landing-text-link">
+          <h3 className="mt-6">تحتاج إلى مساعدة؟</h3>
+          {SUPPORT_LINKS.telegram && (
+            <a className="landing-text-link" href={SUPPORT_LINKS.telegram}>
               تلغرام
             </a>
-          ) : null}
-          {SUPPORT_LINKS.whatsapp ? (
-            <a href={SUPPORT_LINKS.whatsapp} className="landing-text-link">
+          )}
+          {SUPPORT_LINKS.whatsapp && (
+            <a className="landing-text-link" href={SUPPORT_LINKS.whatsapp}>
               واتساب
             </a>
-          ) : null}
-          {SUPPORT_LINKS.email ? (
-            <a href={`mailto:${SUPPORT_LINKS.email}`} className="landing-text-link">
+          )}
+          {SUPPORT_LINKS.email && (
+            <a className="landing-text-link" href={`mailto:${SUPPORT_LINKS.email}`}>
               البريد الإلكتروني
             </a>
-          ) : null}
+          )}
+          {season?.messageAr && <p className="landing-pass-date">{season.messageAr}</p>}
         </div>
+      </div>
+      <div className="mx-auto mt-12 max-w-reader divide-y divide-border-soft">
+        <h3 className="pb-4 text-2xl">أسئلة متكررة</h3>
+        {questions.map(([q, a]) => (
+          <details key={q}>
+            <summary className="py-4 font-semibold text-link">{q}</summary>
+            <p className="pb-5 leading-9">{a}</p>
+          </details>
+        ))}
       </div>
     </section>
   )

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { ALGERIAN_WILAYAS } from '../data/algerian-administrative-divisions'
+import { deliverySchema } from './delivery'
 import {
   canCancelUnpaidOrder,
-  deliverySchema,
   generateOrderReference,
   ORDER_STATUS_LABELS,
   orderTotal,
@@ -46,6 +46,7 @@ describe('delivery schema', () => {
               wilaya: wilaya.name,
               commune,
               deliveryType: 'home',
+              address: 'حي النور',
             }).success,
         )
         .map((commune) => `${wilaya.name}/${commune}`),
@@ -88,10 +89,10 @@ describe('delivery schema', () => {
     expect(deliverySchema.safeParse({ ...base, phone: '12345' }).success).toBe(false)
   })
 
-  it('keeps the address optional in the shared schema', () => {
+  it('requires an address only for home delivery', () => {
     const { address: _address, ...withoutAddress } = base
-    expect(deliverySchema.safeParse(withoutAddress).success).toBe(true)
-    expect(deliverySchema.parse(withoutAddress).address).toBe('')
+    expect(deliverySchema.safeParse(withoutAddress).success).toBe(false)
+    expect(deliverySchema.parse({ ...withoutAddress, deliveryType: 'office' }).address).toBe('')
   })
 
   it('rejects an unknown delivery type', () => {

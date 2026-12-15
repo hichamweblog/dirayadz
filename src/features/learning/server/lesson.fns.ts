@@ -2,13 +2,14 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { sectionLinks } from '../logic/section-links'
 import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 
 export type Emphasis = { text: string; role?: string }
 
-export type LessonSection = { id: string; title: string; intro: string | null }
+export type LessonSection = { id: string; title: string; intro: string | null; practiceId?: string }
 export type LessonBlock = {
   id: string
   sectionId: string | null
@@ -125,6 +126,8 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         benefits,
         progress,
         sectionProgress,
+        nodes,
+        checks,
       ] = await Promise.all([
         context.supabase
           .from('unit_sections')
@@ -182,14 +185,29 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         context.supabase
           .from('user_unit_progress')
           .select('reading_completed_at, last_item_id, last_tab, last_seen_at')
+          .eq('user_id', context.userId)
           .eq('unit_id', data.unitId)
           .eq('season_id', seasonId)
           .maybeSingle(),
         context.supabase
           .from('user_section_progress')
           .select('section_id')
+          .eq('user_id', context.userId)
           .eq('unit_id', data.unitId)
           .eq('season_id', seasonId),
+        context.supabase
+          .from('knowledge_nodes')
+          .select('id,section_id,unit_id')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false),
+        context.supabase
+          .from('practice_items')
+          .select('id,primary_node_id')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses)
+          .not('primary_node_id', 'is', null)
+          .order('position'),
       ])
 
       for (const result of [
@@ -203,12 +221,20 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         benefits,
         progress,
         sectionProgress,
+        nodes,
+        checks,
       ]) {
         if (result.error) throw toAppError(result.error)
       }
 
+      const linked = sectionLinks(
+        data.unitId,
+        nodes.data ?? [],
+        sections.data?.map((s) => s.id) ?? [],
+      )
       return actionSuccess({
         accessible: true as const,
+        scope: `${context.userId}:${seasonId}:${data.unitId}`,
         unitTitle: access.unit.title_ar,
         officialUnitNumbers: access.unit.official_unit_numbers ?? [],
         unit: {
@@ -221,6 +247,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           isFree: access.unit.is_free,
         },
         sections: (sections.data ?? []).map<LessonSection>((row) => ({
+          practiceId: checks.data?.find((p) => linked([p.primary_node_id]).includes(row.id))?.id,
           id: row.id,
           title: row.title,
           intro: row.intro,
@@ -274,7 +301,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         })),
         progress: {
           readingCompletedAt: progress.data?.reading_completed_at ?? null,
-          lastItemId: progress.data?.last_item_id ?? null,
+          lastItemId: progress.data?.last_tab === 'lesson' ? progress.data.last_item_id : null,
           lastSeenAt: progress.data?.last_seen_at ?? null,
           completedSectionIds: (sectionProgress.data ?? []).map((row) => row.section_id),
         },

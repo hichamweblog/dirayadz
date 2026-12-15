@@ -1,8 +1,8 @@
-import { type AuthContext, getAuthContext } from '#/features/auth/server/session'
+import { type AuthContext, requireUser } from '#/features/auth/server/session'
 import { AppError, toAppError } from '#/lib/errors'
 
 export type AdminContext = AuthContext & {
-  role: 'owner' | 'admin'
+  role: 'owner' | 'admin' | 'order_manager'
   aal2: boolean
 }
 
@@ -10,9 +10,10 @@ export type AdminContext = AuthContext & {
  * Verifies admin RBAC from database tables (never user metadata).
  * AAL2 (TOTP MFA) is required for every admin server function by default.
  */
-export async function requireAdmin(options: { mfa?: boolean } = {}): Promise<AdminContext> {
-  const context = await getAuthContext()
-  if (!context) throw new AppError('AUTH_REQUIRED')
+export async function requireAdmin(
+  options: { mfa?: true; orders?: true } = {},
+): Promise<AdminContext> {
+  const context = await requireUser()
 
   const { data, error } = await context.supabase
     .from('admin_roles')
@@ -21,10 +22,11 @@ export async function requireAdmin(options: { mfa?: boolean } = {}): Promise<Adm
     .maybeSingle()
 
   if (error) throw toAppError(error)
-  if (!data) throw new AppError('ADMIN_REQUIRED')
+  if (!data || (data.role === 'order_manager' && !options.orders))
+    throw new AppError('ADMIN_REQUIRED')
 
   const aal2 = context.aal === 'aal2'
-  if ((options.mfa ?? true) && !aal2) throw new AppError('ADMIN_AAL2_REQUIRED')
+  if (!aal2) throw new AppError('ADMIN_AAL2_REQUIRED')
 
   return { ...context, role: data.role, aal2 }
 }

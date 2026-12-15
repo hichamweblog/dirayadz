@@ -1,286 +1,157 @@
-import { useRouter } from '@tanstack/react-router'
-import { useState } from 'react'
-import { Alert, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
-import {
-  ALGERIAN_WILAYAS,
-  getCommunesForWilaya,
-} from '#/features/billing/data/algerian-administrative-divisions'
-import { CONTRACT_SUMMARY_AR, deliverySchema, orderTotal } from '#/features/billing/logic/order'
-import type { PaymentInfo } from '#/features/billing/logic/receipt'
-import { createOrderFn } from '#/features/billing/server/billing.fns'
-import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
-import { OrderListCard, type StudentOrderView } from './OrderListCard'
-import { PaymentInstructionsCard } from './PaymentInstructionsCard'
-import { ReceiptUploadForm } from './ReceiptUploadForm'
+import { Link } from '@tanstack/react-router'
+import { Alert } from '#/components/ui/primitives'
+import { algiersDayKey, daysUntil, formatArabicDate } from '#/lib/dates'
+import { SUPPORT_LINKS } from '#/lib/env'
+import { canEnroll, orderStep } from '../logic/checkout'
+import { ORDER_STATUS_LABELS } from '../logic/order'
+import type { getSubscriptionPageFn } from '../server/billing.fns'
+import { Checkout } from './Checkout'
+import { OrderListCard } from './OrderListCard'
+import { RedeemCode } from './RedeemCode'
 
-type Plan = { id: string; name: string; priceDzd: number; deliveryFeeDzd: number }
+type Page = Extract<Awaited<ReturnType<typeof getSubscriptionPageFn>>, { ok: true }>['data']
 
-export function SubscriptionPanel({
-  userId,
-  plan,
-  payment,
-  hasActiveSubscription,
-  orders,
-}: {
-  userId: string
-  plan: Plan | null
-  payment: PaymentInfo
-  hasActiveSubscription: boolean
-  orders: StudentOrderView[]
-}) {
-  const router = useRouter()
-  const [method, setMethod] = useState<'ccp' | 'baridimob' | 'cod'>('baridimob')
-  const [accepted, setAccepted] = useState(false)
-  const [delivery, setDelivery] = useState({
-    fullName: '',
-    phone: '',
-    wilaya: '',
-    commune: '',
-    deliveryType: 'office' as 'office' | 'home',
-    address: '',
-  })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-
-  if (!plan) {
-    return (
-      <Alert tone="warning" title="لا توجد خطة اشتراك نشطة">
-        لم يضبط المالك بعد سعر الاشتراك لهذا الموسم. تواصل مع الدعم.
-      </Alert>
-    )
-  }
-
-  const openOrder = orders.find(
-    (order) => order.status === 'awaiting_payment' || order.status === 'pending_review',
-  )
-  const openDigitalOrder =
-    openOrder && openOrder.payment_method !== 'cod' && openOrder.status === 'awaiting_payment'
-      ? openOrder
-      : null
-
-  async function submitOrder(event: React.FormEvent) {
-    event.preventDefault()
-    if (!accepted || busy) return
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const parsedDelivery = method === 'cod' ? deliverySchema.safeParse(delivery) : null
-      if (parsedDelivery && !parsedDelivery.success) {
-        setError(parsedDelivery.error.issues[0]?.message ?? 'بيانات التوصيل غير مكتملة')
-        return
-      }
-      const response = await createOrderFn({
-        data: {
-          method,
-          acceptContract: true,
-          ...(parsedDelivery?.success ? { delivery: parsedDelivery.data } : {}),
-        },
-      })
-      if (!response.ok) {
-        setError(appErrorMessage(response.code as AppErrorCode))
-        return
-      }
-      setNotice(
-        method === 'cod'
-          ? 'سُجّل طلب الدفع عند الاستلام. سيُؤكَّد هاتفياً، ويبقى كود البطاقة غير قابل للتفعيل قبل التسليم.'
-          : 'سُجّل الطلب. حوّل المبلغ ثم أرفق صورة الوصل أو ملف PDF أسفله.',
-      )
-      await router.invalidate()
-    } catch {
-      setError(appErrorMessage('DATABASE_UNAVAILABLE'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
+export function SubscriptionPanel({ data }: { data: Page }) {
   return (
-    <div className="space-y-5">
-      <Card className="space-y-3">
-        <SectionTitle title="الاشتراك والدفع وتفعيل الموسم" hint={plan.name} />
-        <div className="rounded-[12px] border-2 border-primary/20 bg-surface-soft p-4">
-          <p className="text-[16px] font-semibold text-muted">قيمة الاشتراك لهذا الموسم</p>
-          <div className="mt-1 flex flex-wrap items-end gap-2">
-            <span className="font-heading text-[38px] font-extrabold text-primary tabular">
-              {plan.priceDzd.toLocaleString('en-US')}
-            </span>
-            <span className="pb-1 text-[18px] font-bold text-text">دج فقط</span>
-          </div>
-          <p className="mt-1 text-[16px] text-muted">تفعيل الموسم حتى 30 جوان</p>
-        </div>
-        {plan.deliveryFeeDzd > 0 ? (
-          <p className="text-[15px] text-muted">
-            الدفع عند الاستلام: تُضاف رسوم توصيل {plan.deliveryFeeDzd} دج. المجموع{' '}
-            {orderTotal(plan.priceDzd, plan.deliveryFeeDzd)} دج.
+    <div className="space-y-8">
+      {data.season ? (
+        <SeasonPanel data={data} />
+      ) : (
+        <Alert title="بين موسمين">
+          لا يوجد موسم نشط. يبقى حسابك وسجل طلباتك محفوظين. يمكنك الاشتراك عند فتح الموسم التالي.
+        </Alert>
+      )}
+      {(data.pastPasses.length > 0 || data.pastOrders.length > 0) && (
+        <details className="border-y-2 border-border py-2 text-base">
+          <summary className="py-3 font-semibold text-link">سجل المواسم السابقة</summary>
+          {data.pastPasses.map((p) => (
+            <p key={p.id}>
+              اشتراك من {formatArabicDate(p.starts_at)} إلى {formatArabicDate(p.ends_at)}
+            </p>
+          ))}
+          {data.pastOrders.length > 0 && (
+            <h2 className="mt-4 text-xl">آخر الطلبات السابقة (حتى 30)</h2>
+          )}
+          <ul className="divide-y divide-border-soft">
+            {data.pastOrders.map((o) => (
+              <li key={o.id} className="flex flex-wrap justify-between gap-2 py-3">
+                <bdi>{o.reference}</bdi>
+                <span>{formatArabicDate(o.created_at)}</span>
+                <span>{o.amount_dzd + o.delivery_fee_dzd} دج</span>
+                <span>{ORDER_STATUS_LABELS[o.status]}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <footer className="flex flex-wrap items-center gap-4 text-base">
+        <Link to="/account" className="inline-flex min-h-12 items-center text-link underline">
+          الحساب والدعم
+        </Link>
+        {SUPPORT_LINKS.email && (
+          <a className="text-link underline" href={`mailto:${SUPPORT_LINKS.email}`}>
+            تواصل بالبريد الإلكتروني
+          </a>
+        )}
+        <Link to="/terms" className="text-link underline">
+          الشروط
+        </Link>
+        <Link to="/privacy" className="text-link underline">
+          الخصوصية
+        </Link>
+      </footer>
+    </div>
+  )
+}
+
+function SeasonPanel({ data }: { data: Exclude<Page, { season: null }> }) {
+  const { season, subscription, plan, orders, payment, userId, pastPasses } = data
+  const active = !!subscription?.isActive
+  const expired = season.endsOn < algiersDayKey()
+  const pending = orders.find((o) =>
+    ['upload', 'review', 'delivery', 'activate', 'card', 'verify'].includes(orderStep(o)),
+  )
+  const renewing = pastPasses.length > 0
+  const canBuy = plan && canEnroll(season, plan.priceDzd) && !active && !pending
+  const list = (
+    <OrderListCard
+      key={orders[0]?.id}
+      orders={orders}
+      payment={payment}
+      userId={userId}
+      expired={expired}
+      hasActiveSubscription={active}
+    />
+  )
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-5">
+        <section className="rounded-card border-2 border-text bg-secondary-soft p-5 shadow-hard-sm">
+          <p className="text-base font-semibold text-secondary">{season.nameAr}</p>
+          <h2 aria-live="polite" className="mt-2 text-2xl">
+            {active
+              ? renewing
+                ? '✓ اشتراكك للموسم الجديد نشط'
+                : '✓ اشتراكك نشط'
+              : expired || subscription
+                ? subscription
+                  ? 'انتهت صلاحية الاشتراك'
+                  : 'انتهى الموسم'
+                : pending
+                  ? 'تابع طلبك لإتمام الاشتراك'
+                  : renewing
+                    ? 'جدّد للموسم الجديد'
+                    : 'الوصول المجاني'}
+          </h2>
+          {subscription && (
+            <p className="mt-2 text-base">
+              تاريخ التفعيل: {formatArabicDate(subscription.startsAt)}
+            </p>
+          )}
+          <p className="text-base">
+            نهاية {subscription ? 'الاشتراك' : 'الموسم'}:{' '}
+            {formatArabicDate(subscription?.endsAt ?? season.endsOn)}
           </p>
-        ) : null}
-        {hasActiveSubscription ? (
-          <Alert tone="success">لديك اشتراك نشط لهذا الموسم — لا حاجة لطلب جديد.</Alert>
-        ) : null}
-      </Card>
-
-      {!hasActiveSubscription && !openOrder ? (
-        <Card className="space-y-4">
-          <SectionTitle
-            title="طلب الاشتراك"
-            hint="اختر الطريقة الأنسب لك ثم أنشئ الطلب لإرفاق الوصل."
+          {subscription?.isActive && (
+            <>
+              <p className="text-base">
+                الأيام المتبقية: {Math.max(0, daysUntil(subscription.endsAt))}
+              </p>
+              <Link
+                to="/units"
+                className="mt-3 inline-flex min-h-[52px] items-center rounded-control border-2 border-text bg-primary px-5 text-on-primary shadow-hard-sm transition hover:bg-primary-hover"
+              >
+                متابعة التعلّم
+              </Link>
+            </>
+          )}
+        </section>
+        {!active && !pending && !canBuy && (
+          <Alert title="الشراء غير متاح الآن">
+            يمكنك متابعة طلباتك هنا والاشتراك عند فتح التسجيل.
+          </Alert>
+        )}
+        {list}
+        {canBuy && plan && (
+          <Checkout
+            key={`${plan.id}:${plan.priceDzd}:${plan.deliveryFeeDzd}`}
+            plan={plan}
+            payment={payment}
+            renewing={renewing}
           />
-          <form onSubmit={(event) => void submitOrder(event)} className="space-y-4">
-            <fieldset>
-              <legend className="mb-2 text-[16px] font-semibold">طريقة الدفع</legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {[
-                  { value: 'baridimob', label: 'بريدي موب (BaridiMob)' },
-                  { value: 'ccp', label: 'مكتب البريد (CCP)' },
-                  { value: 'cod', label: 'الدفع عند الاستلام' },
-                ].map((option) => (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => setMethod(option.value as 'ccp' | 'baridimob' | 'cod')}
-                    aria-pressed={method === option.value}
-                    className={`min-h-[52px] rounded-[8px] border-2 px-3 text-[16px] font-semibold ${
-                      method === option.value
-                        ? 'border-primary bg-surface-soft text-primary'
-                        : 'border-border'
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-
-            {method === 'cod' ? (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="الاسم الكامل">
-                  <input
-                    name="fullName"
-                    autoComplete="name"
-                    className={inputClass}
-                    value={delivery.fullName}
-                    onChange={(event) => setDelivery({ ...delivery, fullName: event.target.value })}
-                  />
-                </Field>
-                <Field label="رقم الهاتف" hint="مثال: 0551234567">
-                  <input
-                    name="phone"
-                    autoComplete="tel"
-                    className={inputClass}
-                    inputMode="tel"
-                    dir="ltr"
-                    value={delivery.phone}
-                    onChange={(event) => setDelivery({ ...delivery, phone: event.target.value })}
-                  />
-                </Field>
-                <Field label="الولاية">
-                  <select
-                    name="wilaya"
-                    className={inputClass}
-                    value={delivery.wilaya}
-                    required
-                    onChange={(event) =>
-                      setDelivery({ ...delivery, wilaya: event.target.value, commune: '' })
-                    }
-                  >
-                    <option value="">اختر الولاية</option>
-                    {ALGERIAN_WILAYAS.map((wilaya) => (
-                      <option key={wilaya.id} value={wilaya.name}>
-                        {wilaya.name}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="البلدية">
-                  <select
-                    name="commune"
-                    className={inputClass}
-                    value={delivery.commune}
-                    required
-                    disabled={!delivery.wilaya}
-                    onChange={(event) => setDelivery({ ...delivery, commune: event.target.value })}
-                  >
-                    <option value="">اختر البلدية</option>
-                    {getCommunesForWilaya(delivery.wilaya).map((commune) => (
-                      <option key={commune} value={commune}>
-                        {commune}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="نوع التوصيل">
-                  <select
-                    name="deliveryType"
-                    className={inputClass}
-                    value={delivery.deliveryType}
-                    onChange={(event) =>
-                      setDelivery({
-                        ...delivery,
-                        deliveryType: event.target.value as 'office' | 'home',
-                      })
-                    }
-                  >
-                    <option value="office">مكتب التوصيل</option>
-                    <option value="home">إلى المنزل</option>
-                  </select>
-                </Field>
-                <Field label="العنوان" hint="مطلوب عند التوصيل إلى المنزل">
-                  <input
-                    name="address"
-                    autoComplete="street-address"
-                    className={inputClass}
-                    value={delivery.address}
-                    onChange={(event) => setDelivery({ ...delivery, address: event.target.value })}
-                  />
-                </Field>
-              </div>
-            ) : (
-              <PaymentInstructionsCard
-                method={method}
-                payment={payment}
-                amountDzd={plan.priceDzd}
-              />
-            )}
-
-            <label className="flex items-start gap-2 text-[15px] leading-7">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(event) => setAccepted(event.target.checked)}
-                className="mt-1 h-5 w-5 accent-[#315787]"
-              />
-              <span>{CONTRACT_SUMMARY_AR}</span>
-            </label>
-
-            {error ? <Alert tone="danger">{error}</Alert> : null}
-            {notice ? <Alert tone="success">{notice}</Alert> : null}
-
-            <Button type="submit" size="lg" disabled={!accepted || busy}>
-              {busy ? 'جارٍ إنشاء الطلب…' : 'إنشاء طلب الاشتراك'}
-            </Button>
-          </form>
-        </Card>
-      ) : null}
-
-      {openDigitalOrder && openDigitalOrder.payment_method !== 'cod' ? (
-        <ReceiptUploadForm
-          userId={userId}
-          orderId={openDigitalOrder.id}
-          reference={openDigitalOrder.reference}
-          method={openDigitalOrder.payment_method}
-          payment={payment}
-          amountDzd={openDigitalOrder.amount_dzd}
-          onUploaded={() => router.invalidate()}
-        />
-      ) : null}
-
-      <OrderListCard
-        userId={userId}
-        orders={orders}
-        payment={payment}
-        hasActiveSubscription={hasActiveSubscription}
-      />
+        )}
+      </div>
+      <aside className="min-w-0 space-y-5">
+        {!active && !expired && <RedeemCode />}
+        <div className="space-y-2 rounded-card border-2 border-border bg-surface p-4 text-base leading-8 text-muted">
+          <h2 className="text-xl text-text">اشتراك موسم البكالوريا</h2>
+          <p>بعد التفعيل، تفتح جميع الوحدات المنشورة مع الدروس والمراجعة والتدريب والامتحان.</p>
+          <p>
+            لا تجديد تلقائي. اشترك من حسابك نفسه عند فتح الموسم التالي. يبدأ تقدّم جديد وتُحفظ بيانات
+            الموسم السابق في الأرشيف.
+          </p>
+        </div>
+      </aside>
     </div>
   )
 }

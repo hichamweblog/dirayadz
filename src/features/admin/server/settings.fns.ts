@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { getAuthContext } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { bounds, studentsFilter } from '../logic/queues'
 import { assertOwner, requireAdmin } from './guard'
 
 export const getAdminGateFn = createServerFn({ method: 'GET' }).handler(async () => {
@@ -34,40 +35,50 @@ export const getAdminDashboardFn = createServerFn({ method: 'GET' }).handler(asy
     const admin = await requireAdmin()
     const supabase = admin.supabase
 
-    const [students, subscriptions, orders, reports, vouchers, units] = await Promise.all([
-      supabase.from('profiles').select('id', { count: 'exact', head: true }),
-      supabase
-        .from('subscriptions')
-        .select('id', { count: 'exact', head: true })
-        .eq('is_active', true),
-      supabase.from('orders').select('status'),
-      supabase.from('content_reports').select('status'),
-      supabase.from('vouchers').select('status'),
-      supabase.from('units').select('id, status, is_free, app_number, title_ar').order('position'),
-    ])
+    const [students, subscriptions, orders, reports, available, reserved, units] =
+      await Promise.all([
+        supabase.from('profiles').select('id', { count: 'exact', head: true }),
+        supabase
+          .from('subscriptions')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .gt('ends_at', new Date().toISOString()),
+        supabase
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'pending_review'),
+        supabase
+          .from('content_reports')
+          .select('id', { count: 'exact', head: true })
+          .in('status', ['new', 'reviewing']),
+        supabase
+          .from('vouchers')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'available'),
+        supabase
+          .from('vouchers')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'reserved'),
+        supabase
+          .from('units')
+          .select('id, status, is_free, app_number, title_ar')
+          .eq('is_deleted', false)
+          .order('position'),
+      ])
 
-    for (const result of [students, subscriptions, orders, reports, vouchers, units]) {
+    for (const result of [students, subscriptions, orders, reports, available, reserved, units]) {
       if (result.error) throw toAppError(result.error)
     }
-
-    const orderRows = orders.data ?? []
-    const voucherRows = vouchers.data ?? []
 
     return actionSuccess({
       role: admin.role,
       students: students.count ?? 0,
       activeSubscriptions: subscriptions.count ?? 0,
-      pendingOrders: orderRows.filter((row) => row.status === 'pending_review').length,
-      approvedOrders: orderRows.filter((row) => row.status === 'approved').length,
-      openReports: (reports.data ?? []).filter(
-        (row) => row.status === 'new' || row.status === 'reviewing',
-      ).length,
+      pendingOrders: orders.count ?? 0,
+      openReports: reports.count ?? 0,
       vouchers: {
-        available: voucherRows.filter((row) => row.status === 'available').length,
-        reserved: voucherRows.filter((row) => row.status === 'reserved').length,
-        active: voucherRows.filter((row) => row.status === 'active').length,
-        redeemed: voucherRows.filter((row) => row.status === 'redeemed').length,
-        revoked: voucherRows.filter((row) => row.status === 'revoked').length,
+        available: available.count ?? 0,
+        reserved: reserved.count ?? 0,
       },
       units: units.data ?? [],
     })
@@ -606,47 +617,39 @@ export const updatePaymentSettingsFn = createServerFn({ method: 'POST' })
     }
   })
 
-export const listStudentsFn = createServerFn({ method: 'GET' })
-  .validator((input: unknown) =>
-    z.object({ query: z.string().trim().max(120).optional() }).parse(input),
-  )
+export const listStudentsFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => studentsFilter.parse(input))
   .handler(async ({ data }) => {
     try {
       const admin = await requireAdmin()
       let query = admin.supabase
         .from('profiles')
-        .select('id', { count: 'exact' })
+        .select('id,email,full_name,is_suspended,created_at', { count: 'exact' })
         .order('created_at', { ascending: false })
-        .limit(30)
+        .order('id')
+        .range(...bounds(data.page))
 
       if (data.query) query = query.ilike('email', `%${data.query}%`)
+      if (data.account) query = query.eq('is_suspended', data.account === 'suspended')
 
       const { data: profiles, error, count } = await query
       if (error) throw toAppError(error)
 
       const ids = (profiles ?? []).map((profile) => profile.id)
-      const details = ids.length
-        ? await admin.supabase
-            .from('profiles')
-            .select('id, email, full_name, is_suspended, created_at')
-            .in('id', ids)
-        : { data: [], error: null }
-
-      if (details.error) throw toAppError(details.error)
-
       const subscriptions = ids.length
         ? await admin.supabase
             .from('subscriptions')
             .select('user_id, ends_at, is_active, source')
             .in('user_id', ids)
             .eq('is_active', true)
+            .gt('ends_at', new Date().toISOString())
         : { data: [], error: null }
 
       if (subscriptions.error) throw toAppError(subscriptions.error)
 
       return actionSuccess({
         total: count ?? 0,
-        students: (details.data ?? []).map((profile) => ({
+        students: (profiles ?? []).map((profile) => ({
           ...profile,
           subscription: subscriptions.data?.find((row) => row.user_id === profile.id) ?? null,
         })),

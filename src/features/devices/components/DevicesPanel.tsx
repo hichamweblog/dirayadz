@@ -1,6 +1,7 @@
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, EmptyState, inputClass } from '#/components/ui/primitives'
+import { afterLogin } from '#/features/auth/logic/checkout-intent'
 import { registerThisDeviceFn } from '#/features/auth/server/auth.fns'
 import { describeUserAgent } from '#/features/devices/logic/device-label'
 import {
@@ -60,6 +61,8 @@ export function DevicesPanel({
     }
     setNotice('تم تسجيل هذا الجهاز بنجاح.')
     await router.invalidate()
+    if (afterLogin() === '/account/subscription')
+      await router.navigate({ to: '/account/subscription' })
   }
 
   return (

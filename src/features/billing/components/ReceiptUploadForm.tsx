@@ -234,7 +234,7 @@ export function ReceiptUploadForm({
             disabled={busy}
             required
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            className="block min-h-12 w-full rounded-[8px] border-2 border-control-border p-2 text-[16px]"
+            className="block min-h-12 w-full rounded-control border-2 border-control-border bg-surface p-2 text-[16px]"
           />
         </label>
 

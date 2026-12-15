@@ -3,6 +3,7 @@ export type SourceTextView = {
   body: string
   reference: string | null
   surah: string | null
+  ayah?: string | null
 }
 
 export type InlineRun =

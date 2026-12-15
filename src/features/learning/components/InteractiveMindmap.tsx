@@ -19,9 +19,7 @@ function NestedBranchChildren({
   return (
     <ul
       className={
-        depth === 0
-          ? 'grid gap-3 md:grid-cols-2'
-          : 'mt-2 space-y-1.5 border-s-2 border-primary/25 ps-3'
+        depth === 0 ? 'grid gap-3 md:grid-cols-2' : 'mt-2 space-y-1.5 border-s-4 border-border ps-3'
       }
     >
       {nodes.map((child) => (
@@ -29,7 +27,7 @@ function NestedBranchChildren({
           key={child.id}
           className={
             depth === 0
-              ? 'min-w-0 rounded-[12px] border border-border bg-surface-soft/65 p-3.5'
+              ? 'min-w-0 rounded-card border-2 border-border bg-surface-soft p-3.5'
               : 'min-w-0 text-[16px] leading-7 text-text'
           }
         >
@@ -88,9 +86,9 @@ export function InteractiveMindmap({
                 type="button"
                 aria-pressed={viewMode === 'interactive'}
                 onClick={() => setViewMode('interactive')}
-                className={`min-h-11 rounded-[8px] border px-3 text-[14px] font-bold transition-colors ${
+                className={`min-h-12 rounded-control border-2 px-3 text-base font-bold transition ${
                   viewMode === 'interactive'
-                    ? 'border-primary bg-primary text-on-primary'
+                    ? 'border-text bg-primary text-on-primary shadow-hard-sm'
                     : 'border-border bg-surface text-text hover:bg-surface-soft'
                 }`}
               >
@@ -100,9 +98,9 @@ export function InteractiveMindmap({
                 type="button"
                 aria-pressed={viewMode === 'full'}
                 onClick={() => setViewMode('full')}
-                className={`min-h-11 rounded-[8px] border px-3 text-[14px] font-bold transition-colors ${
+                className={`min-h-12 rounded-control border-2 px-3 text-base font-bold transition ${
                   viewMode === 'full'
-                    ? 'border-primary bg-primary text-on-primary'
+                    ? 'border-text bg-primary text-on-primary shadow-hard-sm'
                     : 'border-border bg-surface text-text hover:bg-surface-soft'
                 }`}
               >
@@ -119,12 +117,12 @@ export function InteractiveMindmap({
           <p className="mt-2 text-[16px] text-muted">لم تُضف فروع لهذه الخريطة بعد.</p>
         </Card>
       ) : (
-        <Card className="space-y-5 border-2 border-primary/15 bg-surface-soft/35 p-4 sm:p-6">
-          <div className="mx-auto max-w-[540px] rounded-[16px] border-2 border-accent-cyan/40 bg-gradient-to-br from-primary to-[#1e3d66] p-4 text-center text-on-primary shadow-md">
-            <span className="inline-block rounded-full bg-accent-cyan/20 px-3 py-0.5 text-[13px] font-bold text-accent-cyan">
+        <Card className="space-y-5 border-2 border-border bg-surface-soft p-4 sm:p-6">
+          <div className="mx-auto max-w-[540px] rounded-card border-2 border-text bg-primary p-4 text-center text-on-primary shadow-hard">
+            <span className="inline-block rounded-full border-2 border-text bg-accent-cyan px-3 py-0.5 text-base font-bold text-text">
               الموضوع الرئيس
             </span>
-            <h3 className="mt-1.5 text-[21px] leading-8 font-extrabold text-white sm:text-[23px]">
+            <h3 className="mt-1.5 text-[21px] leading-8 font-extrabold text-on-primary sm:text-[23px]">
               {rootTitle}
             </h3>
           </div>
@@ -144,10 +142,10 @@ export function InteractiveMindmap({
                   return (
                     <li
                       key={branch.id}
-                      className={`rounded-[14px] border-2 bg-surface transition-all ${
+                      className={`rounded-card border-2 bg-surface transition-all ${
                         selected
-                          ? 'border-primary shadow-md ring-2 ring-primary/15'
-                          : 'border-border hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-sm'
+                          ? 'border-text shadow-hard-sm'
+                          : 'border-border hover:-translate-y-0.5 hover:border-text'
                       }`}
                     >
                       <button
@@ -157,10 +155,8 @@ export function InteractiveMindmap({
                         className="flex min-h-[72px] w-full items-start gap-2.5 p-3.5 text-start"
                       >
                         <span
-                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[14px] font-extrabold tabular ${
-                            selected
-                              ? 'bg-primary text-on-primary'
-                              : 'border border-border bg-surface-soft text-primary'
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border-2 border-text text-[14px] font-extrabold tabular ${
+                            selected ? 'bg-primary text-on-primary' : 'bg-accent-yellow text-text'
                           }`}
                         >
                           <bdi>{String(idx + 1).padStart(2, '0')}</bdi>
@@ -178,10 +174,10 @@ export function InteractiveMindmap({
                             </span>
                           </div>
                           {preview ? (
-                            <p className="line-clamp-1 text-[14px] text-muted">{preview}</p>
+                            <p className="line-clamp-1 text-base text-muted">{preview}</p>
                           ) : null}
                           {count > 0 ? (
-                            <p className="text-[13px] font-semibold text-secondary tabular">
+                            <p className="text-base font-semibold text-secondary tabular">
                               {count} عناصر فرعية
                             </p>
                           ) : null}
@@ -195,15 +191,15 @@ export function InteractiveMindmap({
               {activeBranch ? (
                 <div
                   aria-live="polite"
-                  className="mt-5 space-y-4 rounded-[16px] border border-border bg-surface p-4 shadow-sm sm:p-5"
+                  className="mt-5 space-y-4 rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm sm:p-5"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-border pb-3">
                     <div className="flex items-center gap-3">
-                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-primary text-[16px] font-extrabold text-accent-yellow tabular">
+                      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border-2 border-text bg-primary text-[16px] font-extrabold text-on-primary tabular">
                         <bdi>{String(safeIndex + 1).padStart(2, '0')}</bdi>
                       </span>
                       <div>
-                        <p className="text-[13px] font-bold text-secondary">تفاصيل المحور</p>
+                        <p className="text-base font-bold text-secondary">تفاصيل المحور</p>
                         <h4 className="text-[20px] font-extrabold text-primary">
                           {activeBranch.title}
                         </h4>
@@ -247,11 +243,11 @@ export function InteractiveMindmap({
               {roots.map((branch, idx) => (
                 <div
                   key={branch.id}
-                  className="space-y-3 rounded-[14px] border border-border bg-surface p-4 shadow-sm"
+                  className="space-y-3 rounded-card border-2 border-border bg-surface p-4"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-border pb-2.5">
                     <div className="flex items-center gap-2.5">
-                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-primary text-[14px] font-extrabold text-on-primary tabular">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control border-2 border-text bg-primary text-[14px] font-extrabold text-on-primary tabular">
                         <bdi>{String(idx + 1).padStart(2, '0')}</bdi>
                       </span>
                       <h4 className="text-[18px] font-extrabold text-primary">{branch.title}</h4>

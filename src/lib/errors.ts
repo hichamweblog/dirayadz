@@ -9,6 +9,7 @@ export type AppErrorCode =
   | 'UNIT_LOCKED'
   | 'UNIT_NOT_FOUND'
   | 'NO_ACTIVE_SEASON'
+  | 'OFFER_CHANGED'
   | 'INVALID_CODE'
   | 'CODE_NOT_ACTIVE'
   | 'ALREADY_SUBSCRIBED'
@@ -45,6 +46,8 @@ const MESSAGES: Record<AppErrorCode, string> = {
   UNIT_LOCKED: 'هذه الوحدة تتطلب اشتراك موسم البكالوريا.',
   UNIT_NOT_FOUND: 'الوحدة المطلوبة غير متاحة.',
   NO_ACTIVE_SEASON: 'لا يوجد موسم نشط حالياً.',
+  OFFER_CHANGED:
+    'تغيّرت تفاصيل العرض أو أُغلق التسجيل. حدّث الصفحة وراجع السعر والموسم قبل إنشاء الطلب.',
   INVALID_CODE: 'الكود غير صحيح. تحقق من الرموز وأعد المحاولة.',
   CODE_NOT_ACTIVE: 'هذا الكود غير قابل للتفعيل بعد أو تم استعماله.',
   ALREADY_SUBSCRIBED: 'لديك اشتراك نشط في هذا الموسم بالفعل.',
@@ -89,7 +92,13 @@ const KNOWN_CODES = new Set(Object.keys(MESSAGES) as AppErrorCode[])
 /** Maps thrown values (Supabase/Postgres errors included) to a stable app code. */
 export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error
-  const raw = error instanceof Error ? error.message : String(error)
+  const raw =
+    typeof error === 'object' &&
+    error !== null &&
+    'message' in error &&
+    typeof error.message === 'string'
+      ? error.message
+      : String(error)
   for (const code of KNOWN_CODES) {
     if (raw.includes(code)) return new AppError(code)
   }

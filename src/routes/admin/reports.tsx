@@ -65,7 +65,7 @@ function AdminReportsPage() {
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-soft">
           {result.data.reports.map((report) => (
             <li key={report.id} className="space-y-2 py-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -74,7 +74,7 @@ function AdminReportsPage() {
                 </Badge>
                 <Badge>{KIND_LABELS[report.kind] ?? report.kind}</Badge>
                 <span className="text-[15px] text-muted">
-                  {report.email ?? '—'} ·{' '}
+                  <bdi>{report.email ?? '—'}</bdi> ·{' '}
                   {report.unit_id ? <bdi dir="ltr">{report.unit_id}</bdi> : 'عام'} ·{' '}
                   {report.tab ?? '—'}
                   {report.item_id ? (
@@ -101,7 +101,7 @@ function AdminReportsPage() {
                       entity: reportTabToCmsEntity(report.tab),
                       itemId: report.item_id ?? undefined,
                     }}
-                    className="inline-flex min-h-12 items-center rounded-[8px] border-2 border-control-border px-3 text-[15px] font-semibold text-link"
+                    className="inline-flex min-h-12 items-center rounded-control border-2 border-text bg-surface px-3 text-[15px] font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
                   >
                     فتح في المحرر
                   </Link>

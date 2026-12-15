@@ -1,11 +1,16 @@
 import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Card, SectionTitle } from '#/components/ui/primitives'
-import { canCancelUnpaidOrder, ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
+import {
+  canCancelUnpaidOrder,
+  ORDER_STATUS_LABELS,
+  SHIPMENT_STATUS_LABELS,
+} from '#/features/billing/logic/order'
 import type { PaymentInfo } from '#/features/billing/logic/receipt'
 import { activateOrderFn, getOrderVoucherCodeFn } from '#/features/billing/server/billing.fns'
 import { formatArabicDate } from '#/lib/dates'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
+import { nextAction, orderStep } from '../logic/checkout'
 import { CancelOrderButton } from './CancelOrderButton'
 import { ReceiptUploadForm } from './ReceiptUploadForm'
 
@@ -22,7 +27,7 @@ export type StudentOrderView = {
   voucherRedeemedAt: string | null
   voucherRedeemedBySelf: boolean
   hasReceipt: boolean
-  transactionRef: string | null
+  shipmentStatus: string | null
 }
 
 const METHOD_LABELS: Record<StudentOrderView['payment_method'], string> = {
@@ -36,44 +41,62 @@ export function OrderListCard({
   orders,
   payment,
   hasActiveSubscription,
+  expired,
 }: {
   userId: string
   orders: StudentOrderView[]
   payment: PaymentInfo
   hasActiveSubscription: boolean
+  expired: boolean
 }) {
   const router = useRouter()
-  const [uploadOrderId, setUploadOrderId] = useState<string | null>(null)
+  const [uploadOrderId, setUploadOrderId] = useState<string | null>(
+    () => orders.find((o) => orderStep(o) === 'upload')?.id ?? null,
+  )
   const [cancelNotice, setCancelNotice] = useState<string | null>(null)
 
   if (orders.length === 0) return null
 
   return (
     <Card>
-      <SectionTitle title="طلباتك" />
+      <SectionTitle
+        title="طلبات الموسم"
+        action={
+          <Button tone="ghost" onClick={() => void router.invalidate()}>
+            تحديث الحالة
+          </Button>
+        }
+      />
       {cancelNotice ? <Alert tone="success">{cancelNotice}</Alert> : null}
-      <ul className="divide-y divide-border">
+      <ul className="divide-y divide-border-soft">
         {orders.map((order) => {
+          const step = orderStep(order)
           const canUpload =
-            order.payment_method !== 'cod' &&
-            (order.status === 'awaiting_payment' || order.status === 'rejected')
-          const canActivateOrGift =
-            order.payment_method !== 'cod' &&
-            order.status === 'approved' &&
-            order.voucherStatus !== 'redeemed' &&
-            order.voucherStatus !== 'revoked'
+            !expired && !hasActiveSubscription && (step === 'upload' || step === 'correct')
+          const canActivateOrGift = !expired && step === 'activate'
 
           return (
             <li key={order.id} className="space-y-3 py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[16px] font-semibold">
-                    <bdi dir="ltr">{order.reference}</bdi> · {METHOD_LABELS[order.payment_method]}
+                    <bdi dir="ltr">{order.reference}</bdi> ·{' '}
+                    <bdi>{METHOD_LABELS[order.payment_method]}</bdi>
                   </p>
                   <p className="text-[15px] text-muted">
                     {formatArabicDate(order.created_at)} —{' '}
                     {order.amount_dzd + order.delivery_fee_dzd} دج
                   </p>
+                  {order.shipmentStatus && (
+                    <p className="text-base">
+                      التوصيل: {SHIPMENT_STATUS_LABELS[order.shipmentStatus]}
+                    </p>
+                  )}
+                  {!expired &&
+                    step !== 'redeemed' &&
+                    !(hasActiveSubscription && step === 'card') && (
+                      <p className="mt-2 text-base text-secondary">{nextAction[step]}</p>
+                    )}
                   {order.rejection_reason ? (
                     <p className="mt-1 text-[15px] text-danger">
                       سبب الرفض: {order.rejection_reason}
@@ -111,14 +134,18 @@ export function OrderListCard({
                         setUploadOrderId((current) => (current === order.id ? null : order.id))
                       }
                     >
-                      {order.status === 'rejected' ? 'إعادة رفع الوصل' : 'رفع الوصل'}
+                      {uploadOrderId === order.id
+                        ? 'طيّ تعليمات الدفع'
+                        : order.status === 'rejected'
+                          ? 'إعادة رفع الوصل'
+                          : 'رفع الوصل'}
                     </Button>
                   ) : null}
 
                   {canActivateOrGift && !hasActiveSubscription ? (
                     <ActivateButton orderId={order.id} />
                   ) : null}
-                  {canCancelUnpaidOrder(order.status, order.hasReceipt) ? (
+                  {!expired && canCancelUnpaidOrder(order.status, order.hasReceipt) ? (
                     <CancelOrderButton
                       orderId={order.id}
                       onCancelled={() =>
@@ -131,7 +158,7 @@ export function OrderListCard({
 
               {canActivateOrGift ? <GiftCodeBox orderId={order.id} /> : null}
 
-              {uploadOrderId === order.id && order.payment_method !== 'cod' ? (
+              {canUpload && uploadOrderId === order.id && order.payment_method !== 'cod' ? (
                 <ReceiptUploadForm
                   userId={userId}
                   orderId={order.id}
@@ -211,7 +238,7 @@ function GiftCodeBox({ orderId }: { orderId: string }) {
   }
 
   return (
-    <div className="space-y-2 rounded-[8px] bg-surface-soft p-3">
+    <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-3">
       {!code ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[15px] text-muted">

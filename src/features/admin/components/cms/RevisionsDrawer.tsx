@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Badge, Button, Card } from '#/components/ui/primitives'
 import { formatArabicDateTime } from '#/lib/dates'
+import { previewRevisionFn } from '../../server/content.fns'
 import type { CmsRow } from './form-state'
 
 const TABLE_ARABIC: Record<string, string> = {
@@ -62,7 +64,7 @@ export function RevisionsDrawer({
             return (
               <li
                 key={revId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-surface px-3 py-2 text-[15px]"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-control border-2 border-border bg-surface px-3 py-2 text-[15px]"
               >
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -76,6 +78,7 @@ export function RevisionsDrawer({
                     {createdAt ? formatArabicDateTime(createdAt) : ''}
                   </p>
                 </div>
+                <RevisionPreview id={revId} />
                 <Button
                   size="sm"
                   tone="secondary"
@@ -90,5 +93,46 @@ export function RevisionsDrawer({
         </ul>
       )}
     </Card>
+  )
+}
+
+function RevisionPreview({ id }: { id: string }) {
+  const [preview, setPreview] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  async function toggle() {
+    if (preview) {
+      setPreview(null)
+      return
+    }
+    setLoading(true)
+    try {
+      const result = await previewRevisionFn({ data: { revisionId: id } })
+      setPreview(
+        result.ok
+          ? result.data.lines.join('\n\n') || 'لا تتوفر معاينة نصية لهذا النوع.'
+          : result.message,
+      )
+    } catch {
+      setPreview('تعذّر تحميل النسخة. أغلق المعاينة ثم أعد المحاولة.')
+    } finally {
+      setLoading(false)
+    }
+  }
+  return (
+    <>
+      <Button
+        tone="ghost"
+        disabled={loading}
+        aria-expanded={!!preview}
+        onClick={() => void toggle()}
+      >
+        {loading ? 'جارٍ التحميل…' : preview ? 'إغلاق المعاينة' : 'معاينة النص'}
+      </Button>
+      {preview && (
+        <p className="basis-full whitespace-pre-wrap border-s-2 border-secondary ps-3 leading-9">
+          {preview}
+        </p>
+      )}
+    </>
   )
 }

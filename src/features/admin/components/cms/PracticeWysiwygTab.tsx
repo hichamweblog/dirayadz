@@ -12,6 +12,7 @@ import {
   InlineFormattedText,
   ScripturalSourceCard,
 } from '#/features/learning/components/lesson/BookSegments'
+import { DuplicateQuestion } from './DuplicateQuestion'
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
 import { PracticeInlineEditor } from './PracticeInlineEditor'
 
@@ -101,9 +102,19 @@ export function PracticeWysiwygTab({
         title="التدريب"
         hint="تعديل مباشر على بطاقة السؤال كما يراها الطالب (اختيارات، إجابة نموذجية، وسند شرعي)."
         action={
-          <Button size="sm" tone="secondary" onClick={() => setEditing(null)}>
-            + سؤال تدريب جديد
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {current && editing === undefined && (
+              <DuplicateQuestion
+                entity="practice"
+                position={sorted.length}
+                values={fromRow('practice', current, rowChoices, rowKey, [], [])}
+                onOpen={() => setEditing(null)}
+              />
+            )}
+            <Button size="sm" tone="secondary" onClick={() => setEditing(null)}>
+              + سؤال تدريب جديد
+            </Button>
+          </div>
         }
       />
 
@@ -123,7 +134,7 @@ export function PracticeWysiwygTab({
                   setIndex(0)
                   setEditing(undefined)
                 }}
-                className={`min-h-10 rounded-[8px] border px-3 text-[14px] font-semibold ${
+                className={`min-h-10 rounded-control border-2 px-3 text-[14px] font-semibold ${
                   kindFilter === kind
                     ? 'border-primary bg-primary text-on-primary'
                     : 'border-border bg-surface text-text'
@@ -146,7 +157,7 @@ export function PracticeWysiwygTab({
                 setIndex(idx)
                 setEditing(undefined)
               }}
-              className={`inline-flex h-10 min-w-10 items-center justify-center rounded-[8px] border px-2.5 text-[14px] font-bold tabular ${
+              className={`inline-flex h-10 min-w-10 items-center justify-center rounded-control border-2 px-2.5 text-[14px] font-bold tabular ${
                 idx === safeIndex
                   ? 'border-primary bg-primary text-on-primary'
                   : 'border-border bg-surface text-text hover:bg-surface-soft'
@@ -208,7 +219,7 @@ export function PracticeWysiwygTab({
           </p>
 
           {current.selection_mode === 'open' ? (
-            <div className="space-y-2 rounded-[10px] border border-border bg-surface-soft p-3.5">
+            <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-3.5">
               <p className="text-[14px] font-bold text-secondary">
                 الإجابة النموذجية (سرية قبل تسليم الطالب)
               </p>
@@ -224,13 +235,13 @@ export function PracticeWysiwygTab({
                 return (
                   <li
                     key={choiceId}
-                    className={`flex min-h-12 items-center gap-2.5 rounded-[10px] border-2 px-3.5 py-2 text-[17px] ${
+                    className={`flex min-h-12 items-center gap-2.5 rounded-control border-2 px-3.5 py-2 text-[17px] ${
                       isCorrect
                         ? 'border-success bg-success-soft/75 font-semibold text-success'
                         : 'border-border bg-surface text-text'
                     }`}
                   >
-                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-current text-[14px] font-bold">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 border-current text-[14px] font-bold">
                       {isCorrect ? <CheckIcon className="h-4 w-4" /> : choiceId}
                     </span>
                     <span className="flex-1">{String(choice.body ?? '')}</span>
@@ -247,7 +258,7 @@ export function PracticeWysiwygTab({
           ) : null}
 
           {filtered.length > 1 ? (
-            <div className="flex justify-between border-t border-border pt-3">
+            <div className="flex justify-between border-t border-border-soft pt-3">
               <Button
                 size="sm"
                 tone="ghost"

@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import { Button, Field, inputClass } from '#/components/ui/primitives'
 import { gridToRowLines, normalizeEditableGrid } from '#/features/admin/logic/wysiwyg'
 import { withUniqueKeys } from '#/features/learning/logic/book-parser'
+import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { type CmsRow, type FormState, field, text } from './form-state'
 
 export function InlineTableGridEditor({
@@ -23,7 +23,7 @@ export function InlineTableGridEditor({
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
-  const [values, setValues] = useState<FormState>(initialValues)
+  const { values, setValues, cancel } = useEditorialForm(entity, editingId, initialValues, onCancel)
   const colKey = entity === 'content_table' ? 'header' : 'columns'
   const rawCols = (field(values, colKey) as string[]) ?? []
   const rawRows = (field(values, 'rows') as string[]) ?? []
@@ -83,8 +83,8 @@ export function InlineTableGridEditor({
   const keyedRows = withUniqueKeys(grid, (row) => `row-${row.join('|')}`)
 
   return (
-    <div className="space-y-4 rounded-[12px] border-2 border-primary bg-surface p-4 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+    <div className="space-y-4 rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-border pb-3">
         <h4 className="text-[18px] font-bold text-primary">
           {entity === 'content_table' ? 'تعديل الجدول مباشرة' : 'تعديل جدول الفروق والتمييز'}
         </h4>
@@ -148,16 +148,16 @@ export function InlineTableGridEditor({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-[10px] border border-border">
+      <div className="overflow-x-auto rounded-control border-2 border-border">
         <table className="w-full border-collapse text-start text-[15px]">
           <thead className="bg-surface-soft">
             <tr>
               {keyedColumns.map((col, colIdx) => (
-                <th key={col.key} className="min-w-[160px] border border-border p-2">
+                <th key={col.key} className="min-w-[160px] border border-border-soft p-2">
                   <div className="flex items-center gap-1">
                     <input
                       aria-label={`رأس العمود ${colIdx + 1}`}
-                      className="w-full rounded-[6px] border border-control-border bg-surface px-2 py-1.5 text-[15px] font-bold text-primary"
+                      className="w-full rounded-control border-2 border-control-border bg-surface px-2 py-1.5 text-[15px] font-bold text-primary"
                       value={col.value}
                       onChange={(event) => updateColTitle(colIdx, event.target.value)}
                     />
@@ -166,7 +166,7 @@ export function InlineTableGridEditor({
                         type="button"
                         onClick={() => removeColumn(colIdx)}
                         title="حذف العمود"
-                        className="rounded px-1.5 py-1 text-[14px] font-bold text-danger hover:bg-danger-soft"
+                        className="rounded-control px-1.5 py-1 text-[14px] font-bold text-danger hover:bg-danger-soft"
                       >
                         ×
                       </button>
@@ -174,30 +174,30 @@ export function InlineTableGridEditor({
                   </div>
                 </th>
               ))}
-              <th className="w-12 border border-border p-2 text-center text-muted">صف</th>
+              <th className="w-12 border border-border-soft p-2 text-center text-muted">صف</th>
             </tr>
           </thead>
           <tbody>
             {keyedRows.map((row, rowIdx) => (
               <tr key={row.key} className="align-top">
                 {keyedColumns.map((col, colIdx) => (
-                  <td key={`${row.key}-${col.key}`} className="border border-border p-1.5">
+                  <td key={`${row.key}-${col.key}`} className="border border-border-soft p-1.5">
                     <textarea
                       rows={2}
                       aria-label={`صف ${rowIdx + 1} عمود ${colIdx + 1}`}
-                      className="w-full rounded-[6px] border border-border bg-surface px-2 py-1.5 text-[15px] leading-7 focus:border-primary"
+                      className="w-full rounded-control border-2 border-border bg-surface px-2 py-1.5 text-[15px] leading-7 focus:border-primary"
                       value={row.value[colIdx] ?? ''}
                       onChange={(event) => updateCell(rowIdx, colIdx, event.target.value)}
                     />
                   </td>
                 ))}
-                <td className="border border-border p-1.5 text-center">
+                <td className="border border-border-soft p-1.5 text-center">
                   {grid.length > 1 ? (
                     <button
                       type="button"
                       onClick={() => removeRow(rowIdx)}
                       title="حذف الصف"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded text-[16px] font-bold text-danger hover:bg-danger-soft"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-control text-[16px] font-bold text-danger hover:bg-danger-soft"
                     >
                       ×
                     </button>
@@ -247,7 +247,7 @@ export function InlineTableGridEditor({
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
             {busy ? 'جارٍ الحفظ…' : 'حفظ الجدول'}
           </Button>
-          <Button size="sm" tone="ghost" disabled={busy} onClick={onCancel}>
+          <Button size="sm" tone="ghost" disabled={busy} onClick={cancel}>
             إلغاء
           </Button>
         </div>

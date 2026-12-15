@@ -128,6 +128,7 @@ const practiceValues = z
   })
 
 const subQuestionSchema = z.object({
+  nodeIds: z.array(idSchema).max(40).optional(),
   id: z.string().max(80).nullable().optional(),
   label: z.string().trim().max(4).nullable().default(null),
   prompt: z.string().trim().min(3).max(4000),
@@ -139,7 +140,7 @@ const subQuestionSchema = z.object({
 
 const examValues = z
   .object({
-    kind: z.enum(['bac', 'suggested', 'extraction']).default('bac'),
+    kind: z.enum(['bac', 'suggested', 'extraction']).default('suggested'),
     year: z.number().int().min(1990).max(2100).nullable().default(null),
     topic: z.string().trim().max(120).nullable().default(null),
     passage: z.string().trim().max(8000).nullable().default(null),
@@ -148,7 +149,7 @@ const examValues = z
     textId: z.string().trim().max(64).nullable().default(null),
     source: z.string().trim().max(240).nullable().default(null),
     position: z.number().int().min(0).max(100000).default(0),
-    status: z.enum(['draft', 'published', 'archived']).default('published'),
+    status: z.enum(['draft', 'published', 'archived']).default('draft'),
     subQuestions: z.array(subQuestionSchema).min(1).max(8),
   })
   .superRefine((values, context) => {
@@ -166,10 +167,13 @@ const examValues = z
 
 const textValues = z.object({
   kind: z.enum(['quran', 'hadith', 'athar', 'figh_text', 'historical_document']),
-  body: z.string().trim().min(3).max(10000),
-  reference: z.string().trim().max(160).nullable().default(null),
-  surah: z.string().trim().max(80).nullable().default(null),
-  ayah: z.string().trim().max(20).nullable().default(null),
+  body: z
+    .string()
+    .max(10000)
+    .refine((value) => value.trim().length >= 3),
+  reference: z.string().max(160).nullable().default(null),
+  surah: z.string().max(80).nullable().default(null),
+  ayah: z.string().max(20).nullable().default(null),
   sourceKind: z.string().trim().max(60).default(''),
   position: z.number().int().min(0).max(100000).default(0),
 })
@@ -292,6 +296,19 @@ async function ensureUnitMindmap(
   return { id: mapId, title, root_title: rootTitle }
 }
 
+async function validateConcepts(db: SupabaseServer, unitId: string, ids: string[]) {
+  if (!ids.length) return
+  const { data, error } = await db
+    .from('knowledge_nodes')
+    .select('id')
+    .eq('unit_id', unitId)
+    .eq('is_deleted', false)
+  if (error) throw toAppError(error)
+  const active = new Set(data.map((n) => n.id))
+  if (ids.some((id) => !active.has(id)))
+    throw new AppError('VALIDATION_FAILED', 'راجع ارتباط السؤال بمفاهيم هذه الوحدة.')
+}
+
 async function syncExamSubQuestions(
   supabase: AdminSupabase,
   questionId: string,
@@ -320,6 +337,8 @@ async function syncExamSubQuestions(
       } while (allExistingIds.has(subId) || keptIds.has(subId))
     }
     keptIds.add(subId)
+    // The parsed values are also used for the revision snapshot.
+    sub.id = subId
 
     const { error: subError } = await supabase.from('exam_sub_questions').upsert({
       id: subId,
@@ -327,6 +346,7 @@ async function syncExamSubQuestions(
       label: sub.label,
       prompt: sub.prompt,
       command_verb: sub.commandVerb,
+      ...(sub.nodeIds ? { node_ids: sub.nodeIds } : {}),
       position: index,
       is_deleted: false,
     })
@@ -435,6 +455,8 @@ export const saveContentFn = createServerFn({ method: 'POST' })
 
       if (entity === 'practice') {
         const values = practiceValues.parse(data.values)
+        if (values.primaryNodeId)
+          await validateConcepts(admin.supabase, data.unitId, [values.primaryNodeId])
         const practiceId = data.id ?? `${data.unitId}-P-${Date.now().toString(36)}`
         const { error } = await admin.supabase.from('practice_items').upsert({
           id: practiceId,
@@ -511,6 +533,11 @@ export const saveContentFn = createServerFn({ method: 'POST' })
 
       if (entity === 'exam_question') {
         const values = examValues.parse(data.values)
+        await validateConcepts(
+          admin.supabase,
+          data.unitId,
+          values.subQuestions.flatMap((s) => s.nodeIds ?? []),
+        )
         const questionId = data.id ?? `${data.unitId}-X-${Date.now().toString(36)}`
 
         const { error } = await admin.supabase.from('exam_questions').upsert({
@@ -719,6 +746,39 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null
 }
 
+export const previewRevisionFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => restoreSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin()
+      const result = await admin.supabase
+        .from('content_revisions')
+        .select('snapshot')
+        .eq('id', data.revisionId)
+        .single()
+      if (result.error) throw toAppError(result.error)
+      const snapshot = asRecord(result.data.snapshot)
+      const fields = [
+        'title',
+        'intro',
+        'body',
+        'front',
+        'back',
+        'passage',
+        'prompt',
+        'explanation',
+        'modelAnswer',
+      ]
+      const lines = fields.flatMap((key) => {
+        const value = snapshot?.[key]
+        return typeof value === 'string' && value ? [value] : []
+      })
+      return actionSuccess({ lines })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
 export const restoreRevisionFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => restoreSchema.parse(input))
   .handler(async ({ data }) => {
@@ -838,6 +898,7 @@ export const restoreRevisionFn = createServerFn({ method: 'POST' })
         if (questionError) throw toAppError(questionError)
 
         await syncExamSubQuestions(admin.supabase, questionId, values.subQuestions)
+        snapshot.subQuestions = values.subQuestions
       } else {
         const { error: restoreError } = await writer(admin.supabase, table).upsert({
           ...snapshot,
@@ -870,6 +931,7 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
 
       const [
         unit,
+        nodes,
         sections,
         blocks,
         memorization,
@@ -884,6 +946,12 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
         mindmap,
       ] = await Promise.all([
         supabase.from('units').select('*').eq('id', data.unitId).maybeSingle(),
+        supabase
+          .from('knowledge_nodes')
+          .select('id,title')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position'),
         supabase
           .from('unit_sections')
           .select('*')
@@ -955,6 +1023,7 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
 
       for (const result of [
         unit,
+        nodes,
         sections,
         blocks,
         memorization,
@@ -1025,6 +1094,7 @@ export const listAdminUnitContentFn = createServerFn({ method: 'GET' })
 
       return actionSuccess({
         unit: unit.data,
+        nodes: nodes.data ?? [],
         sections: sections.data ?? [],
         blocks: blocks.data ?? [],
         memorization: memorization.data ?? [],

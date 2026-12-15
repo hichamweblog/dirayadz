@@ -1,6 +1,7 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router'
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
+import { afterLogin } from '#/features/auth/logic/checkout-intent'
 import { exchangeOAuthCodeFn } from '#/features/auth/server/auth.fns'
 
 const callbackSearchSchema = z.object({
@@ -28,7 +29,7 @@ function AuthCallbackPage() {
     exchangeOAuthCodeFn({ data: { code } })
       .then((result) =>
         router.navigate({
-          to: result.deviceStatus === 'limit' ? '/account/devices' : '/today',
+          to: afterLogin(result.deviceStatus === 'limit'),
           replace: true,
         }),
       )
@@ -40,7 +41,10 @@ function AuthCallbackPage() {
   if (!code && !errorMessage) {
     return (
       <main dir="rtl" className="mx-auto max-w-md p-6">
-        <p className="text-red-700">رابط التحقق غير مكتمل.</p>
+        <p className="text-danger">رابط التحقق غير مكتمل.</p>
+        <Link to="/" className="text-link underline">
+          تسجيل الدخول مجددًا
+        </Link>
       </main>
     )
   }
@@ -48,12 +52,15 @@ function AuthCallbackPage() {
   return (
     <main dir="rtl" className="mx-auto max-w-md p-6">
       {errorMessage ? (
-        <div className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-800">
+        <div className="rounded-card border-2 border-danger bg-danger-soft p-4 text-danger">
           <p className="font-semibold">فشل تسجيل الدخول</p>
           <p className="mt-1 text-[15px]">{errorMessage}</p>
+          <Link to="/" className="text-link underline">
+            العودة إلى الرئيسية
+          </Link>
         </div>
       ) : (
-        <p className="text-slate-700">جارٍ إتمام تسجيل الدخول...</p>
+        <p className="text-muted">جارٍ إتمام تسجيل الدخول...</p>
       )}
     </main>
   )

@@ -5,9 +5,13 @@ import { getAuthSessionFn } from '#/features/auth/server/auth.fns'
 import { formatArabicDate } from '#/lib/dates'
 
 export const Route = createFileRoute('/_app')({
-  loader: async () => {
+  loader: async ({ location }) => {
     const session = await getAuthSessionFn()
-    if (!session.authenticated) throw redirect({ to: '/' })
+    if (!session.authenticated)
+      throw redirect({
+        to: '/',
+        search: location.pathname === '/account/subscription' ? { checkout: true } : {},
+      })
     return session
   },
   component: AppLayout,

@@ -25,7 +25,7 @@ wrangler secret put VOUCHER_ENCRYPTION_KEY_VERSION  # مثال: v1
 
 - `SUPABASE_SECRET_KEY` يُستخدم فقط في مسارات إدارية/استيراد بعد التحقق من الدور.
 - لا يُرسل أي سر إلى المتصفح، ولا يُخزَّن في Git.
-- قائمة Project Secrets الحالية في Supabase فارغة؛ لم تُضف مفاتيح HMAC أو تشفير الأكواد. متغيرات الاستيراد المطلوبة يجب ضبطها في بيئة موثوقة، لا في Git أو المحادثة.
+- أسرار Worker مستقلة عن أسرار Supabase. تحقّق من توفر الأسماء المطلوبة في بيئة التشغيل قبل فحص التفعيل. لا تستنتج حالتها من إعدادات المستودع.
 - محلياً: `.dev.vars` (مستثنى من Git) بنفس الأسماء.
 
 ## 3. قاعدة البيانات
@@ -42,8 +42,8 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
   > src/lib/supabase/database.types.ts
 ```
 
-- الحركات المطبّقة على `hmzxismketuqiracixhm`: `20261213210429_init_schema` → `20261214090000_payment_settings_and_antifraud` (8 حركات متطابقة محلياً وبعيداً). تحقّق من `supabase migration list --remote` قبل أي `db push` لاحقاً.
-- البيانات الموجودة حالياً في `hmzxismketuqiracixhm`: موسم `2026-2027` + خطة 2000 دج + `app_settings` + محتوى الوحدات الـ 18 مستورداً عبر `scripts/import-sot.ts` (في حالة `draft` بانتظار النشر من CMS، مع ضبط `U01` و`U02` كمجانيتين).
+- بتاريخ 14 ديسمبر 2026 أظهر `bunx supabase migration list --remote` تطابق 13 ترحيلاً حتى `20261214200004_align_checkout_and_account_guards`. لا حاجة لإعادة تطبيقها. الفرع المرتبط موسوم `production` في CLI وتُستخدم البيئة قبل الإطلاق. لا تفترض أن معاينة Worker تعزل البيانات.
+- حالة المحتوى والموسم الفعلية موثقة في [حالة التنفيذ](IMPLEMENTATION_STATUS.md). الأسعار والرسوم وأعداد العناصر متغيرة.
 - **لا تشغّل `supabase db reset` على الإنتاج.**
 
 ## 4. المصادقة (Google OAuth)
@@ -53,7 +53,7 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
    - `https://diraya.hichamdevpro.workers.dev/auth/callback`
    - `https://dirayadz.com/auth/callback` (عند تفعيل النطاق النهائي)
    - `http://localhost:3000/auth/callback`
-3. لا يوجد أي نموذج تسجيل إضافي: بعد أول دخول يذهب الطالب مباشرة إلى `/today`.
+3. لا يوجد نموذج إضافي. الوجهة العادية `/today`، ومع اختيار الشراء `/account/subscription` بعد اجتياز تسجيل الجهاز. عند بلوغ الحد تكون إدارة الأجهزة أولًا.
 4. أول حساب مالك: أنشئ الحساب ثم:
    ```sql
    insert into public.admin_roles (user_id, role)
@@ -61,7 +61,7 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
    ```
 5. فعّل TOTP للمالك، ثم افتح `/admin` وأكمل التفعيل من شاشة `MfaGate`.
 
-- في مشروع التطوير الحالي، موفّر Google مفعّل، لكن `site_url` وقائمة Redirect URLs لا تتضمن `https://diraya.hichamdevpro.workers.dev/auth/callback` ولا `dirayadz.com` بعد. لم نغيّر إعدادات Auth في هذه الجلسة؛ أضف عنوان `workers.dev` (أو النطاق النهائي عند شرائه) قبل اختبار تسجيل الدخول.
+- راجع `site_url` وقائمة Redirect URLs عند تغيير النطاق. لا يثبت نجاح تحميل الصفحة العامة اكتمال المصادقة.
 
 ## 5. النشر
 
@@ -86,17 +86,14 @@ SUPABASE_URL=... SUPABASE_SECRET_KEY=... bun scripts/import-sot.ts --apply
 ```
 
 - كل ما يُستورد يكون `draft` بانتظار المراجعة العلمية.
-- حالة مشروع التطوير الحالي: لم يُنفّذ `--apply`؛ جداول المحتوى و`import_runs` ما زالت فارغة. الأعداد في dry-run ليست دليلاً على وجود البيانات عن بُعد.
-- التشغيل يتطلب `SUPABASE_URL` و`SUPABASE_SECRET_KEY` في بيئة موثوقة متصلة بالمشروع. لا ترسل المفتاح في المحادثة أو تضعه في Git؛ بيئة هذا العمل لا تحتويهما، وموصل Supabase لا يوفّر رفع ملف المحتوى الكبير، لذلك لم يُستورد أي جزء.
-- اكتُشفت 34 ممارسة بلا مفتاح إجابة (28 قالباً و6 أسئلة فهم مفتوحة)؛ تبقى مسودات وتحتاج معالجة قبل النشر التفاعلي.
-- إعادة التشغيل آمنة (idempotent) ولا تستبدل تعديلات المحرر. بعد الاستيراد، طابق الأعداد في الجداول مع dry-run ثم راجع `import_runs`.
+- هذه الخطوات لتهيئة مشروع فارغ فقط. المشروع المرتبط يحتوي بالفعل على محتوى تم تحريره. لا تعِد تشغيل الاستيراد لمطابقة أرقام الأرشيف، ولا تستبدل تعديلات CMS. يتطلب الاستيراد الأول بيئة موثوقة؛ لا ترسل المفاتيح في المحادثة أو تضعها في Git.
 
 ## 7. PWA
 
 - `public/manifest.webmanifest` + `public/icons/*` + `public/sw.js` (يُسجّل في الإنتاج فقط).
 - صفحات التنقل network-only؛ عند الانقطاع تظهر صفحة «لا يوجد اتصال». لا تُخزَّن صفحات الحساب/الإدارة أو إجابات المحاولات.
 - الأصول الثابتة `/assets` و`/icons` والـmanifest cache-first؛ لا تُخزَّن ردود API أو دوال الخادم.
-- استبدل أيقونات placeholder بأصول هوية دِراية النهائية من حزمة العلامة عند تسلّمها.
+- أيقونات PWA مولدة من `public/brand-mark.svg` على خلفية `#FBF7EE`؛ أعد توليدها عند تغيير العلامة.
 
 ## 8. الدفع
 

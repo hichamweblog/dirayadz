@@ -10,12 +10,14 @@ describe('launch readiness checks', () => {
       supportWhatsApp: undefined,
       supportTelegram: undefined,
       voucherSecretsConfigured: false,
+      serverKeyConfigured: false,
       observabilityEnabled: true,
     })
 
     expect(result.ready).toBe(false)
     expect(result.failures).toContain('missing-supabase-public-env')
     expect(result.failures).toContain('missing-support-channel')
+    expect(result.failures).toContain('missing-supabase-server-key')
   })
 
   it('passes once public configuration and at least one support channel are configured', () => {
@@ -26,6 +28,7 @@ describe('launch readiness checks', () => {
       supportWhatsApp: undefined,
       supportTelegram: undefined,
       voucherSecretsConfigured: true,
+      serverKeyConfigured: true,
       observabilityEnabled: true,
     })
 

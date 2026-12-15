@@ -52,11 +52,13 @@ function AdminUnitEditorPage() {
         / {payload.unit.title_ar}
       </nav>
       <UnitContentEditor
+        key={unitId}
         unit={payload.unit}
         sections={payload.sections}
         initialEntity={(search.entity as CmsEntity | undefined) ?? 'lesson_block'}
         initialItemId={search.itemId ?? null}
         payload={{
+          nodes: payload.nodes,
           sections: payload.sections,
           blocks: payload.blocks,
           memorization: payload.memorization,

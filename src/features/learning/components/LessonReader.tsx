@@ -1,55 +1,30 @@
 import { Link } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { CheckIcon } from '#/components/layout/icons'
-import { Badge, Button, Card, EmptyState } from '#/components/ui/primitives'
-import type { BookElement } from '#/features/learning/logic/lesson-elements'
+import { useEffect, useMemo, useState } from 'react'
+import { Button, EmptyState } from '#/components/ui/primitives'
 import {
+  type BuildBookElementsInput,
   buildBookElements,
   pickInitialElementIndex,
-} from '#/features/learning/logic/lesson-elements'
-import type {
-  ContentTable,
-  DistinctionTable,
-  EnrichmentItem,
-  LessonBlock,
-  LessonSection,
-  ReligiousText,
-} from '#/features/learning/server/lesson.fns'
-import { BookSegments, ScripturalSourceCard } from './lesson/BookSegments'
-import { LessonElementStepper, type StepSummary } from './lesson/LessonElementStepper'
-import { LessonContentTableCard, LessonDistinctionTableCard } from './lesson/LessonTablesSection'
+} from '../logic/lesson-elements'
+import { Chapter } from './lesson/Chapter'
+import { LessonElementStepper } from './lesson/LessonElementStepper'
 
-type LessonData = {
+type LessonData = BuildBookElementsInput & {
   unitId: string
   unitTitle: string
+  scope: string
   officialUnitNumbers: number[]
   objective: string | null
-  sections: LessonSection[]
-  blocks: LessonBlock[]
-  memorization: { id: string; body: string; emphasis: { text: string }[] }[]
-  tables: ContentTable[]
-  distinctionTables: DistinctionTable[]
-  texts: ReligiousText[]
-  rules: EnrichmentItem[]
-  benefits: EnrichmentItem[]
   readingCompletedAt: string | null
   completedSectionIds: string[]
   lastItemId: string | null
 }
-
-function isElementDone(
-  element: BookElement,
-  completedIds: string[],
-  introChecked: boolean,
-  readingCompletedAt: string | null,
-): boolean {
-  if (element.kind === 'intro') {
-    return introChecked || completedIds.length > 0 || Boolean(readingCompletedAt)
-  }
-  if (element.kind === 'synthesis') {
-    return Boolean(readingCompletedAt)
-  }
-  return element.sectionId ? completedIds.includes(element.sectionId) : false
+type Props = {
+  data: LessonData
+  onCompleteReading: () => Promise<void>
+  onCompleteSection: (id: string) => Promise<boolean>
+  onTouchSection: (id: string) => void
+  completing: boolean
 }
 
 export function LessonReader({
@@ -58,242 +33,104 @@ export function LessonReader({
   onCompleteSection,
   onTouchSection,
   completing,
-}: {
-  data: LessonData
-  onCompleteReading: () => void
-  onCompleteSection: (sectionId: string) => Promise<void> | void
-  onTouchSection: (sectionId: string) => void
-  completing: boolean
-}) {
-  const elements = buildBookElements(data)
-  const [completedIds, setCompletedIds] = useState<string[]>(data.completedSectionIds)
-  const [introChecked, setIntroChecked] = useState(false)
-  const [savingSection, setSavingSection] = useState<string | null>(null)
-  const [activeIndex, setActiveIndex] = useState(() =>
-    pickInitialElementIndex(
-      elements,
-      data.completedSectionIds,
-      data.readingCompletedAt,
-      data.lastItemId,
-    ),
+}: Props) {
+  const elements = useMemo(() => buildBookElements(data), [data])
+  const [completed, setCompleted] = useState(data.completedSectionIds)
+  const [saving, setSaving] = useState(false)
+  const [index, setIndex] = useState(() =>
+    pickInitialElementIndex(elements, completed, data.readingCompletedAt, data.lastItemId),
   )
-
-  const current = elements[activeIndex] ?? elements[0]
-
+  const current = elements[index]
   useEffect(() => {
-    if (current?.sectionId) {
-      onTouchSection(current.sectionId)
-    }
-  }, [current?.sectionId, onTouchSection])
-
-  if (!current) {
+    if (current?.id) onTouchSection(current.id)
+  }, [current?.id, onTouchSection])
+  if (!current)
     return (
       <EmptyState
         title="لا يوجد محتوى منشور لهذا الدرس"
         description="لم تُنشر عناصر الدرس بعد لهذه الوحدة."
       />
     )
-  }
-
-  const steps: StepSummary[] = elements.map((element) => ({
-    id: element.id,
-    title: element.title,
-    isDone: isElementDone(element, completedIds, introChecked, data.readingCompletedAt),
+  const steps = elements.map((e) => ({
+    id: e.id,
+    title: e.title,
+    isDone: e.kind === 'synthesis' ? !!data.readingCompletedAt : completed.includes(e.id),
   }))
-
-  const isCurrentDone = steps[activeIndex]?.isDone ?? false
-  const hasNext = activeIndex < elements.length - 1
-  const nextTitle = hasNext ? elements[activeIndex + 1]?.title : null
-
-  function selectStep(nextIndex: number) {
-    if (nextIndex < 0 || nextIndex >= elements.length) return
-    setActiveIndex(nextIndex)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  const next = elements[index + 1]
+  const practiceId = data.sections.find((s) => s.id === current.sectionId)?.practiceId
+  const busy = saving || completing
+  function select(i: number) {
+    setIndex(i)
+    requestAnimationFrame(() => {
+      const heading = document.getElementById('chapter-title')
+      heading?.focus({ preventScroll: true })
+      heading?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    })
   }
-
-  async function handleCheckAndContinue() {
-    if (!current) return
-    if (current.kind === 'intro') {
-      setIntroChecked(true)
-      if (hasNext) selectStep(activeIndex + 1)
-      return
-    }
-    if (current.kind === 'synthesis') {
-      if (!data.readingCompletedAt) {
-        await onCompleteReading()
+  async function advance() {
+    if (busy) return
+    setSaving(true)
+    try {
+      if (!steps[index].isDone && current.kind !== 'synthesis') {
+        if (current.sectionId && !(await onCompleteSection(current.sectionId))) return
+        setCompleted((prev) => [...prev, current.id])
       }
-      return
-    }
-    if (current.sectionId && !completedIds.includes(current.sectionId) && !savingSection) {
-      setSavingSection(current.sectionId)
-      try {
-        await onCompleteSection(current.sectionId)
-        setCompletedIds((prev) =>
-          current.sectionId && !prev.includes(current.sectionId)
-            ? [...prev, current.sectionId]
-            : prev,
-        )
-      } finally {
-        setSavingSection(null)
-      }
-    }
-    if (hasNext) {
-      selectStep(activeIndex + 1)
-    } else if (!data.readingCompletedAt) {
-      await onCompleteReading()
+      if (next) select(index + 1)
+      else if (!data.readingCompletedAt) await onCompleteReading()
+    } finally {
+      setSaving(false)
     }
   }
-
   return (
-    <div className="mx-auto max-w-[720px] space-y-6">
+    <div className="mx-auto grid max-w-reader items-start gap-5 lg:max-w-[1080px] lg:grid-cols-[minmax(14rem,1fr)_minmax(0,720px)] lg:gap-12">
       <LessonElementStepper
         unitTitle={data.unitTitle}
-        objective={data.objective}
         officialUnitNumbers={data.officialUnitNumbers}
+        objective={data.objective}
         steps={steps}
-        activeIndex={activeIndex}
-        onSelectStep={selectStep}
+        activeIndex={index}
+        onSelectStep={select}
+        disabled={busy}
       />
-
-      <Card className="space-y-5 border-2 border-primary/20 p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-          <div className="space-y-1">
-            <Badge tone={current.kind === 'synthesis' ? 'success' : 'info'}>
-              العنصر {activeIndex + 1} من {elements.length}
-            </Badge>
-            <h3 className="text-[22px] leading-9 text-primary">{current.title}</h3>
-            {current.subtitle ? (
-              <p className="text-[16px] leading-7 text-muted">{current.subtitle}</p>
-            ) : null}
-          </div>
-          {isCurrentDone ? <Badge tone="success">تم الاستيعاب</Badge> : null}
-        </div>
-
-        <div className="space-y-4">
-          {current.blocks.map((block, blockIndex) => (
-            <BookSegments
-              key={block.id}
-              body={block.body}
-              leadingHeadingToSkip={
-                blockIndex === 0 && current.kind === 'section' ? current.title : null
-              }
-            />
-          ))}
-
-          {current.memorization.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-[12px] border border-primary/25 bg-surface-soft/55 p-4"
-            >
-              <BookSegments body={item.body} emphasis={item.emphasis} />
-            </div>
-          ))}
-
-          {current.tables.map((table) => (
-            <LessonContentTableCard key={table.id} table={table} />
-          ))}
-
-          {current.distinctionTables.map((table) => (
-            <LessonDistinctionTableCard key={table.id} table={table} />
-          ))}
-
-          {current.rules.length > 0 ? (
-            <div className="space-y-2.5 rounded-[12px] border border-border bg-surface-soft/60 p-4">
-              <h4 className="text-[18px] font-bold text-primary">أحكام وفوائد مستنبطة</h4>
-              <ul className="space-y-2">
-                {current.rules.map((item) => (
-                  <li key={item.id} className="text-[17px] leading-8 text-text">
-                    <strong className="font-bold text-primary">{item.title}: </strong>
-                    {item.body}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {current.benefits.length > 0 ? (
-            <div className="space-y-2.5 rounded-[12px] border border-border bg-success-soft/50 p-4">
-              <h4 className="text-[18px] font-bold text-success">فوائد وإضاءات منهجية</h4>
-              <ul className="space-y-2">
-                {current.benefits.map((item) => (
-                  <li key={item.id} className="text-[17px] leading-8 text-text">
-                    <strong className="font-bold text-success">{item.title}: </strong>
-                    {item.body}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {current.texts.length > 0 ? (
-            <details className="rounded-[12px] border border-border bg-surface-soft/50 p-4">
-              <summary className="cursor-pointer text-[17px] font-bold text-primary">
-                النصوص والشواهد الشرعية المعتمدة في الوحدة ({current.texts.length})
-              </summary>
-              <div className="mt-4 space-y-3">
-                {current.texts.map((item) => (
-                  <ScripturalSourceCard key={item.id} source={item} />
-                ))}
-              </div>
-            </details>
-          ) : null}
-        </div>
-
-        <div className="space-y-3 border-t border-border pt-4">
-          <Button
-            tone={isCurrentDone ? 'secondary' : 'primary'}
-            className="w-full"
-            disabled={savingSection !== null || completing}
-            onClick={() => void handleCheckAndContinue()}
-          >
-            <CheckIcon className="h-5 w-5" />
-            <span>
-              {current.kind === 'synthesis'
-                ? data.readingCompletedAt
-                  ? 'اكتملت دراسة عناصر الدرس'
-                  : completing
-                    ? 'جاري تسجيل الإتمام...'
-                    : 'أتممت قراءة الدرس وفهمت عناصره'
-                : hasNext
-                  ? isCurrentDone
-                    ? `انتقل إلى العنصر التالي: ${nextTitle}`
-                    : `فهمت هذا العنصر — انتقل إلى التالي`
-                  : isCurrentDone
-                    ? 'تم التحقق من هذا العنصر'
-                    : 'فهمت هذا العنصر'}
-            </span>
-          </Button>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Button
-              size="sm"
-              tone="ghost"
-              disabled={activeIndex === 0}
-              onClick={() => selectStep(activeIndex - 1)}
-            >
-              العنصر السابق
+      <div className="min-w-0">
+        <Chapter key={current.id} current={current} scope={data.scope} done={steps[index].isDone} />
+        <footer className="mt-10 space-y-3 border-t-2 border-border pt-6">
+          {(next || !data.readingCompletedAt) && (
+            <Button disabled={busy} onClick={() => void advance()} className="w-full">
+              {busy
+                ? 'جارٍ تسجيل القراءة…'
+                : next
+                  ? steps[index].isDone
+                    ? 'القسم التالي'
+                    : 'أتممت القراءة — انتقل إلى التالي'
+                  : 'أتممت قراءة الدرس'}
             </Button>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to="/units/$unitId"
-                params={{ unitId: data.unitId }}
-                search={{ tab: 'practice' }}
-                className="inline-flex min-h-[44px] items-center rounded-[8px] border border-border px-3 text-[15px] font-semibold text-primary hover:bg-surface-soft"
-              >
-                انتقل إلى التدريب
-              </Link>
-              <Link
-                to="/units/$unitId"
-                params={{ unitId: data.unitId }}
-                search={{ tab: 'exam' }}
-                className="inline-flex min-h-[44px] items-center rounded-[8px] border border-border px-3 text-[15px] font-semibold text-secondary hover:bg-surface-soft"
-              >
-                انتقل إلى الامتحان
-              </Link>
-            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 text-base font-semibold text-link">
+            {index > 0 && (
+              <Button tone="ghost" disabled={busy} onClick={() => select(index - 1)}>
+                السابق
+              </Button>
+            )}
+            <Link
+              className="inline-flex min-h-12 items-center underline"
+              to="/units/$unitId"
+              params={{ unitId: data.unitId }}
+              search={{ tab: 'practice', item: practiceId }}
+            >
+              {practiceId ? 'تحقّق من فهم هذا المحور' : 'تدريبات الوحدة'}
+            </Link>
+            <Link
+              className="inline-flex min-h-12 items-center underline"
+              to="/units/$unitId"
+              params={{ unitId: data.unitId }}
+              search={{ tab: 'exam' }}
+            >
+              تدرّب للبكالوريا
+            </Link>
           </div>
-        </div>
-      </Card>
+        </footer>
+      </div>
     </div>
   )
 }

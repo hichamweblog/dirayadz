@@ -54,13 +54,13 @@ export function ReportDialog({
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
-        className="inline-flex min-h-12 items-center gap-2 rounded-[8px] border border-border px-3 text-[15px] font-semibold text-link"
+        className="inline-flex min-h-12 items-center gap-2 rounded-control border-2 border-text bg-surface px-3 text-[15px] font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
       >
         <FlagIcon className="h-4 w-4" /> الإبلاغ عن خطأ
       </button>
 
       {open ? (
-        <div className="mt-3 space-y-3 rounded-[12px] border border-border bg-surface p-4">
+        <div className="mt-3 space-y-3 rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm">
           <p className="text-[15px] text-muted">
             يُرفق البلاغ تلقائياً بالوحدة والتبويب الحالي حتى يصل إلى لوحة المراجعة.
           </p>

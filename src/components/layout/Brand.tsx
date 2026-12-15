@@ -16,7 +16,11 @@ export function Brand({ subtitle }: { subtitle?: string }) {
   return (
     <Link to="/" className="flex items-center gap-3" aria-label="دِراية — الصفحة الرئيسية">
       <img src="/brand-logo.svg" alt="" className="h-10 w-auto shrink-0 sm:h-11" />
-      {subtitle ? <span className="hidden text-[14px] text-muted sm:block">{subtitle}</span> : null}
+      {subtitle ? (
+        <span className="hidden border-s-2 border-border ps-3 text-base text-muted lg:block">
+          {subtitle}
+        </span>
+      ) : null}
     </Link>
   )
 }

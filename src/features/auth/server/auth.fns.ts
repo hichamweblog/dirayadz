@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { isSubscriptionActive } from '#/features/access/logic/entitlement'
 import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { createSupabaseServerClient } from '#/lib/supabase/server'
 import {
@@ -63,7 +64,8 @@ export const getAuthSessionFn = createServerFn({ method: 'GET' }).handler(async 
         .eq('season_id', season.id)
         .eq('is_active', true)
         .maybeSingle()
-      subscriptionEndsAt = subscription?.ends_at ?? null
+      subscriptionEndsAt =
+        subscription && isSubscriptionActive(subscription.ends_at) ? subscription.ends_at : null
     }
 
     const deviceCookie = readDeviceCookie()

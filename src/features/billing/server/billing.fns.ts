@@ -6,7 +6,9 @@ import { getVoucherSecrets } from '#/lib/env'
 import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { decryptSecret, hashIp, hashVoucherCode } from '#/lib/security/crypto'
 import { createSupabaseAdminClient } from '#/lib/supabase/server'
-import { CONTRACT_VERSION, deliverySchema, generateOrderReference } from '../logic/order'
+import { canEnroll } from '../logic/checkout'
+import { deliverySchema } from '../logic/delivery'
+import { CONTRACT_VERSION, generateOrderReference } from '../logic/order'
 import {
   evaluateTimestampFlags,
   inspectReceiptBytes,
@@ -19,6 +21,9 @@ const createOrderSchema = z
   .object({
     method: z.enum(['ccp', 'baridimob', 'cod']),
     acceptContract: z.literal(true),
+    planId: z.string().uuid(),
+    priceDzd: z.number().int().positive(),
+    deliveryFeeDzd: z.number().int().nonnegative(),
     delivery: deliverySchema.optional(),
   })
   .refine((input) => input.method !== 'cod' || input.delivery !== undefined, {
@@ -33,16 +38,17 @@ type OrderVoucherStatusRow = {
 }
 
 async function loadPaymentSettings(supabase: SupabaseServer): Promise<PaymentInfo> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('app_settings')
     .select('value')
     .eq('key', 'payment')
     .maybeSingle()
+  if (error) throw toAppError(error)
   const value = (data?.value ?? {}) as Partial<PaymentInfo>
   return {
-    baridimobRip: value.baridimobRip || '00799999000861232457',
-    ccpAccount: value.ccpAccount || '0008612324',
-    ccpKey: value.ccpKey || '57',
+    baridimobRip: value.baridimobRip ?? '',
+    ccpAccount: value.ccpAccount ?? '',
+    ccpKey: value.ccpKey ?? '',
     ccpHolderName: value.ccpHolderName ?? '',
     ccpWilaya: value.ccpWilaya ?? '',
     baridimobPhone: value.baridimobPhone ?? '',
@@ -50,10 +56,37 @@ async function loadPaymentSettings(supabase: SupabaseServer): Promise<PaymentInf
   }
 }
 
+async function billingSeason(db: SupabaseServer) {
+  try {
+    return await getActiveSeason(db)
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'NO_ACTIVE_SEASON') return null
+    throw error
+  }
+}
+
 export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(async () => {
   try {
     const context = await requireUser()
-    const season = await getActiveSeason(context.supabase)
+    const season = await billingSeason(context.supabase)
+    const history = await context.supabase
+      .from('subscriptions')
+      .select('id,season_id,starts_at,ends_at')
+      .eq('user_id', context.userId)
+      .order('starts_at', { ascending: false })
+      .limit(20)
+    if (history.error) throw toAppError(history.error)
+    const pastPasses = (history.data ?? []).filter((row) => row.season_id !== season?.id)
+    const pastQuery = context.supabase
+      .from('orders')
+      .select('id,reference,payment_method,status,amount_dzd,delivery_fee_dzd,created_at')
+      .eq('user_id', context.userId)
+      .order('created_at', { ascending: false })
+      .limit(30)
+    const past = await (season ? pastQuery.neq('season_id', season.id) : pastQuery)
+    if (past.error) throw toAppError(past.error)
+    const archive = { pastPasses, pastOrders: past.data ?? [] }
+    if (!season) return actionSuccess({ ...archive, season: null })
     const [planResult, subscription, ordersResult, settings, voucherStatusesResult] =
       await Promise.all([
         context.supabase
@@ -77,13 +110,18 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
 
     if (planResult.error) throw toAppError(planResult.error)
     if (ordersResult.error) throw toAppError(ordersResult.error)
+    if (voucherStatusesResult.error) throw toAppError(voucherStatusesResult.error)
 
     const orderIds = (ordersResult.data ?? []).map((order) => order.id)
-    const submissionsResult = orderIds.length
+    const shipments = orderIds.length
       ? await context.supabase
-          .from('ccp_submissions')
-          .select('order_id, transaction_ref, submitted_at')
+          .from('cod_shipments')
+          .select('order_id,status')
           .in('order_id', orderIds)
+      : { data: [], error: null }
+    if (shipments.error) throw toAppError(shipments.error)
+    const submissionsResult = orderIds.length
+      ? await context.supabase.from('ccp_submissions').select('order_id').in('order_id', orderIds)
       : { data: [], error: null }
     if (submissionsResult.error) throw toAppError(submissionsResult.error)
 
@@ -97,6 +135,8 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
     )
 
     return actionSuccess({
+      ...archive,
+      userId: context.userId,
       season,
       plan: planResult.data
         ? {
@@ -116,7 +156,7 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
           voucherRedeemedAt: voucher?.redeemed_at ?? null,
           voucherRedeemedBySelf: voucher?.redeemed_by_self ?? false,
           hasReceipt: Boolean(submission),
-          transactionRef: submission?.transaction_ref ?? null,
+          shipmentStatus: shipments.data?.find((row) => row.order_id === order.id)?.status ?? null,
         }
       }),
       payment: settings,
@@ -133,83 +173,58 @@ export const createOrderFn = createServerFn({ method: 'POST' })
     try {
       const context = await requireUser()
       const season = await getActiveSeason(context.supabase)
-      if (!season.enrollmentOpen) {
-        throw new AppError('ORDER_NOT_REVIEWABLE', 'الاشتراكات مغلقة حالياً')
-      }
-
-      const existingSubscription = await getSubscription(
-        context.supabase,
-        context.userId,
-        season.id,
-      )
-      if (existingSubscription?.isActive) throw new AppError('ALREADY_SUBSCRIBED')
-
-      const { data: plan, error: planError } = await context.supabase
+      const offer = await context.supabase
         .from('plans')
-        .select('id, price_dzd, delivery_fee_dzd')
+        .select('price_dzd,delivery_fee_dzd')
+        .eq('id', data.planId)
         .eq('season_id', season.id)
         .eq('is_active', true)
         .maybeSingle()
-
-      if (planError) throw toAppError(planError)
-      if (!plan) throw new AppError('CONFIGURATION_MISSING', 'لا توجد خطة نشطة')
-
-      const { data: pendingOrder } = await context.supabase
-        .from('orders')
-        .select('id, reference, payment_method, status')
-        .eq('season_id', season.id)
-        .eq('user_id', context.userId)
-        .in('status', ['awaiting_payment', 'pending_review'])
-        .maybeSingle()
-
-      if (pendingOrder) {
-        return actionSuccess({
-          orderId: pendingOrder.id,
-          reference: pendingOrder.reference,
-          method: pendingOrder.payment_method,
-          reused: true as const,
-        })
+      if (offer.error) throw toAppError(offer.error)
+      if (
+        !offer.data ||
+        !canEnroll(season, offer.data.price_dzd) ||
+        data.priceDzd !== offer.data.price_dzd ||
+        data.deliveryFeeDzd !== (data.method === 'cod' ? offer.data.delivery_fee_dzd : 0)
+      )
+        throw new AppError('OFFER_CHANGED')
+      if (data.method !== 'cod') {
+        const settings = await loadPaymentSettings(context.supabase)
+        if (
+          data.method === 'ccp' ? !settings.ccpAccount || !settings.ccpKey : !settings.baridimobRip
+        )
+          throw new AppError('CONFIGURATION_MISSING', 'بيانات الدفع غير متاحة حاليًا')
       }
-
-      const deliveryFee = data.method === 'cod' ? (plan.delivery_fee_dzd ?? 0) : 0
-
-      const { data: order, error: orderError } = await context.supabase
-        .from('orders')
-        .insert({
-          reference: generateOrderReference(),
-          user_id: context.userId,
-          season_id: season.id,
-          plan_id: plan.id,
-          payment_method: data.method,
-          status: 'awaiting_payment',
-          amount_dzd: plan.price_dzd,
-          delivery_fee_dzd: deliveryFee,
-          contract_version: CONTRACT_VERSION,
-          contract_accepted_at: new Date().toISOString(),
+      const d = data.method === 'cod' ? data.delivery : undefined
+      const { data: result, error } = await context.supabase.rpc('create_payment_order', {
+        p_method: data.method,
+        p_reference: generateOrderReference(),
+        p_contract_version: CONTRACT_VERSION,
+        ...(d
+          ? {
+              p_full_name: d.fullName,
+              p_phone: d.phone,
+              p_wilaya: d.wilaya,
+              p_commune: d.commune,
+              p_delivery_type: d.deliveryType,
+              p_address: d.address,
+            }
+          : {}),
+      })
+      if (error) throw toAppError(error)
+      const order = z
+        .object({
+          order_id: z.string().uuid(),
+          reference: z.string(),
+          method: z.enum(['ccp', 'baridimob', 'cod']),
+          reused: z.boolean(),
         })
-        .select('id, reference, payment_method')
-        .single()
-
-      if (orderError || !order) throw toAppError(orderError ?? 'UNKNOWN')
-
-      if (data.method === 'cod' && data.delivery) {
-        const { error: shipmentError } = await context.supabase.from('cod_shipments').insert({
-          order_id: order.id,
-          full_name: data.delivery.fullName,
-          phone: data.delivery.phone,
-          wilaya: data.delivery.wilaya,
-          commune: data.delivery.commune,
-          delivery_type: data.delivery.deliveryType,
-          address: data.delivery.address ?? null,
-        })
-        if (shipmentError) throw toAppError(shipmentError)
-      }
-
+        .parse(result)
       return actionSuccess({
-        orderId: order.id,
+        orderId: order.order_id,
         reference: order.reference,
-        method: order.payment_method,
-        reused: false as const,
+        method: order.method,
+        reused: order.reused,
       })
     } catch (error) {
       return actionFailure(error)
@@ -419,7 +434,11 @@ export const getOrderVoucherCodeFn = createServerFn({ method: 'POST' })
   })
 
 export const redeemCodeFn = createServerFn({ method: 'POST' })
-  .validator((input: unknown) => z.object({ code: z.string().trim().min(8).max(40) }).parse(input))
+  .validator((input: unknown) =>
+    z
+      .object({ code: z.string().trim().min(8).max(40), acceptContract: z.literal(true) })
+      .parse(input),
+  )
   .handler(async ({ data }) => {
     try {
       const context = await requireUser()
@@ -448,14 +467,14 @@ export const redeemCodeFn = createServerFn({ method: 'POST' })
 export const getAccountOverviewFn = createServerFn({ method: 'GET' }).handler(async () => {
   try {
     const context = await requireUser({ allowUnregisteredDevice: true })
-    const season = await getActiveSeason(context.supabase)
+    const season = await billingSeason(context.supabase)
     const [profile, subscription, orders, devices, reports] = await Promise.all([
       context.supabase
         .from('profiles')
         .select('full_name, email, avatar_url')
         .eq('id', context.userId)
         .maybeSingle(),
-      getSubscription(context.supabase, context.userId, season.id),
+      season ? getSubscription(context.supabase, context.userId, season.id) : null,
       context.supabase
         .from('orders')
         .select('id, reference, payment_method, status, amount_dzd, delivery_fee_dzd, created_at')

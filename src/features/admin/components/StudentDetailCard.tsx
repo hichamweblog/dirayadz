@@ -6,6 +6,7 @@ import {
   adminSetSuspensionFn,
 } from '#/features/admin/server/students.fns'
 import { ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
+import { modes } from '#/features/learning/logic/path'
 import { formatArabicDate, formatArabicDateTime } from '#/lib/dates'
 
 export type StudentDetailsPayload = {
@@ -45,6 +46,12 @@ export type StudentDetailsPayload = {
     revoked_at: string | null
   }[]
   reportsCount: number
+  progress: {
+    unit_id: string
+    last_seen_at: string | null
+    last_tab: keyof typeof modes
+    reading_completed_at: string | null
+  }[]
 }
 
 export function StudentDetailCard({
@@ -68,22 +75,32 @@ export function StudentDetailCard({
     setBusy(true)
     setError(null)
     setNotice(null)
-    const response = await fn()
-    setBusy(false)
-    if (!response.ok) {
-      setError(response.message ?? 'تعذّر تنفيذ الإجراء')
-      return
+    try {
+      const response = await fn()
+      if (!response.ok) {
+        setError(response.message ?? 'تعذّر تنفيذ الإجراء')
+        return
+      }
+      setNotice(successMsg)
+      setReason('')
+      await onReload()
+    } catch {
+      setError('تعذّر تأكيد نتيجة الإجراء. حدّث ملف الطالب قبل إعادة المحاولة.')
+    } finally {
+      setBusy(false)
     }
-    setNotice(successMsg)
-    setReason('')
-    await onReload()
   }
 
   return (
     <Card className="space-y-4">
       <SectionTitle
         title={details.profile.full_name ?? details.profile.email}
-        hint={`${details.profile.email} · البلاغات: ${details.reportsCount}`}
+        hint={
+          <>
+            <bdi className="break-all">{details.profile.email}</bdi> · البلاغات:{' '}
+            {details.reportsCount} · تاريخ التسجيل: {formatArabicDate(details.profile.created_at)}
+          </>
+        }
         action={
           details.profile.is_suspended ? (
             <Badge tone="danger">موقوف</Badge>
@@ -95,6 +112,17 @@ export function StudentDetailCard({
 
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
+      <details>
+        <summary className="py-3 font-semibold text-link">آخر الأنشطة عبر المواسم</summary>
+        {details.progress.length === 0 && <p>لا نشاط مسجّل.</p>}
+        {details.progress.map((p) => (
+          <p key={`${p.unit_id}:${p.last_seen_at}`}>
+            <bdi>{p.unit_id}</bdi> · {modes[p.last_tab]} ·{' '}
+            {p.last_seen_at && formatArabicDateTime(p.last_seen_at)}
+            {p.reading_completed_at ? ' · تمت القراءة' : ''}
+          </p>
+        ))}
+      </details>
 
       {details.profile.is_suspended && details.profile.suspended_reason ? (
         <Alert tone="warning" title="سبب الإيقاف">
@@ -141,7 +169,7 @@ export function StudentDetailCard({
             </Button>
           ) : null}
         </div>
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-soft">
           {details.devices.map((device) => (
             <li key={device.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div>
@@ -185,7 +213,7 @@ export function StudentDetailCard({
 
       <div className="space-y-2">
         <p className="text-[16px] font-semibold">الطلبات ({details.orders.length})</p>
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-soft">
           {details.orders.map((order) => (
             <li
               key={order.id}

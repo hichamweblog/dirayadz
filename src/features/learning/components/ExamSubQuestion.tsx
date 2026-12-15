@@ -15,6 +15,7 @@ const SELF_ASSESSMENT = [
 export function ExamSubQuestion({
   subQuestion,
   attempt,
+  onSaved,
   answer,
   busy,
   onAnswerChange,
@@ -23,6 +24,7 @@ export function ExamSubQuestion({
 }: {
   subQuestion: ExamQuestionView['subQuestions'][number]
   attempt: ExamAttemptView | null
+  onSaved: (attempt: ExamAttemptView) => void
   answer: string
   busy: boolean
   onAnswerChange: (answer: string) => void
@@ -32,6 +34,7 @@ export function ExamSubQuestion({
   const [revealed, setRevealed] = useState(false)
   const [revealedStudentAnswer, setRevealedStudentAnswer] = useState<string | null>(null)
   const [modelAnswer, setModelAnswer] = useState<string | null>(null)
+  const [tip, setTip] = useState<string | null>(null)
   const [criteria, setCriteria] = useState<string[]>([])
   const [assessment, setAssessment] = useState(attempt?.selfAssessment ?? null)
   const [requestBusy, setRequestBusy] = useState(false)
@@ -50,8 +53,10 @@ export function ExamSubQuestion({
       } else {
         setRevealedStudentAnswer(response.data.studentAnswer)
         setModelAnswer(response.data.modelAnswer)
+        setTip(response.data.methodologyTip)
         setCriteria(response.data.criteria)
         setRevealed(true)
+        onSaved({ ...attempt, revealed: true, selfAssessment: assessment })
       }
     } catch {
       setError(appErrorMessage('DATABASE_UNAVAILABLE'))
@@ -70,7 +75,10 @@ export function ExamSubQuestion({
         data: { attemptId: attempt.attemptId, assessment: value },
       })
       if (!response.ok) setError(appErrorMessage(response.code as AppErrorCode))
-      else setAssessment(value)
+      else {
+        setAssessment(value)
+        onSaved({ ...attempt, revealed: true, selfAssessment: value })
+      }
     } catch {
       setError(appErrorMessage('DATABASE_UNAVAILABLE'))
     } finally {
@@ -79,8 +87,8 @@ export function ExamSubQuestion({
   }
 
   return (
-    <div className="space-y-3 rounded-[12px] border border-border p-4">
-      <p className="text-[18px] leading-8">
+    <div className="space-y-3 border-t-2 border-border py-4">
+      <p className="lesson-prose">
         {subQuestion.label ? <span className="font-semibold">{subQuestion.label}) </span> : null}
         <InlineFormattedText text={subQuestion.prompt} />
       </p>
@@ -97,7 +105,7 @@ export function ExamSubQuestion({
               maxLength={4000}
               disabled={Boolean(attempt) || disabled}
               placeholder="اكتب محاولتك هنا"
-              className="w-full rounded-[8px] border-2 border-control-border px-3 py-2 text-[17px] leading-8 disabled:bg-surface-soft"
+              className="w-full rounded-control border-2 border-control-border bg-surface px-3 py-2 text-[17px] leading-8 disabled:bg-surface-soft"
             />
           </label>
           {attempt ? (
@@ -110,7 +118,7 @@ export function ExamSubQuestion({
                 type="button"
                 onClick={() => void reveal()}
                 disabled={disabled}
-                className="inline-flex h-[52px] w-full items-center justify-center rounded-[8px] border-2 border-control-border px-5 text-[17px] font-semibold text-link disabled:opacity-60"
+                className="inline-flex min-h-[52px] w-full items-center justify-center rounded-control border-2 border-text bg-surface px-5 py-2 text-[17px] font-semibold text-text shadow-hard-sm disabled:opacity-60"
               >
                 {requestBusy
                   ? 'جارٍ التحميل…'
@@ -123,7 +131,7 @@ export function ExamSubQuestion({
         </>
       ) : (
         <>
-          <div className="rounded-[8px] border border-border bg-surface p-3.5">
+          <div className="rounded-control border-2 border-border bg-surface p-3.5">
             <p className="text-[15px] font-semibold text-muted">إجابتك</p>
             <p className="mt-1 whitespace-pre-line text-[17px] leading-8">
               {getRevealedStudentAnswer(revealedStudentAnswer, attempt?.studentAnswer ?? null) ||
@@ -131,12 +139,18 @@ export function ExamSubQuestion({
             </p>
           </div>
           {modelAnswer ? (
-            <div className="rounded-[8px] bg-surface-soft p-3.5">
+            <div className="rounded-control border-2 border-text bg-surface-soft p-3.5 shadow-hard-sm">
               <p className="text-[15px] font-semibold text-secondary">الإجابة النموذجية</p>
               <p className="mt-1 whitespace-pre-line text-[17px] leading-8">
                 <InlineFormattedText text={modelAnswer} />
               </p>
             </div>
+          ) : null}
+          {tip ? (
+            <p className="rounded-control border-2 border-warning bg-warning-soft p-4 leading-7">
+              <strong>نصيحة التصحيح: </strong>
+              <InlineFormattedText text={tip} />
+            </p>
           ) : null}
           {criteria.length > 0 ? (
             <div>
@@ -160,10 +174,10 @@ export function ExamSubQuestion({
                   disabled={disabled}
                   onClick={() => void assess(option.value)}
                   aria-pressed={assessment === option.value}
-                  className={`min-h-[52px] flex-1 rounded-[8px] border-2 px-3 text-[16px] font-semibold ${
+                  className={`min-h-[52px] flex-1 rounded-control border-2 px-3 text-[16px] font-semibold transition ${
                     assessment === option.value
-                      ? 'border-primary bg-surface-soft text-primary'
-                      : 'border-border text-text'
+                      ? 'border-primary bg-surface-soft text-primary shadow-hard-sm'
+                      : 'border-border bg-surface text-text hover:bg-surface-soft'
                   }`}
                 >
                   {option.label}
@@ -171,7 +185,12 @@ export function ExamSubQuestion({
               ))}
             </div>
             {assessment ? (
-              <p className="mt-2 text-[15px] text-success">حُفظ تقييمك الذاتي.</p>
+              <p className="mt-2 text-base text-success" role="status">
+                ✓ حُفظ تقييمك الذاتي.{' '}
+                {assessment === 'precise'
+                  ? 'انتقل إلى سؤال آخر.'
+                  : 'راجع ما فاتك، ثم حاول من جديد دون النظر إلى النموذج.'}
+              </p>
             ) : null}
           </div>
           <Button type="button" size="sm" tone="ghost" disabled={disabled} onClick={onNewAttempt}>

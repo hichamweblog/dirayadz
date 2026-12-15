@@ -6,6 +6,27 @@ import { assertAccessible, getActiveSeason, loadUnitAccess } from './access'
 
 const tabSchema = z.enum(['lesson', 'review', 'practice', 'exam'])
 
+export async function activityPosition(
+  context: Awaited<ReturnType<typeof requireUser>>,
+  seasonId: string,
+  unitId: string,
+  tab: 'practice' | 'exam',
+) {
+  const { data, error } = await context.supabase
+    .from('user_unit_progress')
+    .select('last_item_id')
+    .eq('season_id', seasonId)
+    .eq('user_id', context.userId)
+    .eq('unit_id', unitId)
+    .eq('last_tab', tab)
+    .maybeSingle()
+  if (error) throw toAppError(error)
+  return {
+    scope: `diraya:${context.userId}:${seasonId}:${unitId}:${tab}`,
+    lastItemId: data?.last_item_id ?? null,
+  }
+}
+
 const touchSchema = z.object({
   unitId: z.string().min(2).max(16),
   tab: tabSchema,

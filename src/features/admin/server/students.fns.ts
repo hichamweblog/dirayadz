@@ -10,7 +10,7 @@ export const getStudentDetailsFn = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     try {
       const admin = await requireAdmin()
-      const [profile, subscriptions, orders, devices, reports] = await Promise.all([
+      const [profile, subscriptions, orders, devices, reports, progress] = await Promise.all([
         admin.supabase
           .from('profiles')
           .select('id, email, full_name, is_suspended, suspended_reason, created_at')
@@ -38,9 +38,15 @@ export const getStudentDetailsFn = createServerFn({ method: 'GET' })
           .from('content_reports')
           .select('id', { count: 'exact', head: true })
           .eq('user_id', data.userId),
+        admin.supabase
+          .from('user_unit_progress')
+          .select('unit_id,last_seen_at,last_tab,reading_completed_at')
+          .eq('user_id', data.userId)
+          .order('last_seen_at', { ascending: false })
+          .limit(5),
       ])
 
-      for (const result of [profile, subscriptions, orders, devices, reports]) {
+      for (const result of [profile, subscriptions, orders, devices, reports, progress]) {
         if (result.error) throw toAppError(result.error)
       }
       if (!profile.data) throw new AppError('VALIDATION_FAILED', 'الحساب غير موجود')
@@ -51,6 +57,7 @@ export const getStudentDetailsFn = createServerFn({ method: 'GET' })
         orders: orders.data ?? [],
         devices: devices.data ?? [],
         reportsCount: reports.count ?? 0,
+        progress: progress.data ?? [],
       })
     } catch (error) {
       return actionFailure(error)

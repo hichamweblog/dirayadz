@@ -7,6 +7,7 @@ import {
   ScripturalSourceCard,
 } from '#/features/learning/components/lesson/BookSegments'
 import type { ReligiousText } from '#/features/learning/server/lesson.fns'
+import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { BookFormatToolbar } from './BookFormatToolbar'
 import { type CmsRow, type FormState, text } from './form-state'
 
@@ -29,14 +30,14 @@ export function InlineTextBlockEditor({
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
-  const [values, setValues] = useState<FormState>(initialValues)
+  const { values, setValues, cancel } = useEditorialForm(entity, editingId, initialValues, onCancel)
   const [livePreview, setLivePreview] = useState(true)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const body = text(values, 'body')
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
 
   return (
-    <div className="space-y-3 rounded-[12px] border-2 border-primary bg-surface p-4 shadow-sm">
+    <div className="space-y-3 rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm">
       <BookFormatToolbar
         textareaRef={textareaRef}
         value={body}
@@ -56,7 +57,7 @@ export function InlineTextBlockEditor({
               onChange={(event) => update('body', event.target.value)}
             />
           </Field>
-          <div className="grid gap-2 sm:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2">
             {entity === 'lesson_block' ? (
               <Field label="النوع">
                 <select
@@ -96,11 +97,21 @@ export function InlineTextBlockEditor({
                 <option value="archived">مؤرشف</option>
               </select>
             </Field>
+            <Field label="ترتيب العرض">
+              <input
+                className={inputClass}
+                type="number"
+                min={0}
+                max={100000}
+                value={text(values, 'position')}
+                onChange={(event) => update('position', Number(event.target.value))}
+              />
+            </Field>
           </div>
         </div>
 
         {livePreview ? (
-          <div className="rounded-[10px] border border-border bg-surface-soft/35 p-3.5">
+          <div className="rounded-control border-2 border-border bg-surface-soft p-3.5">
             <p className="mb-2 text-[13px] font-bold text-secondary">معاينة عرض الطالب مباشرة</p>
             {body.trim() ? (
               <BookSegments body={body} />
@@ -116,7 +127,7 @@ export function InlineTextBlockEditor({
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
             {busy ? 'جارٍ الحفظ…' : 'حفظ التعديلات'}
           </Button>
-          <Button size="sm" tone="ghost" disabled={busy} onClick={onCancel}>
+          <Button size="sm" tone="ghost" disabled={busy} onClick={cancel}>
             إلغاء
           </Button>
         </div>
@@ -145,11 +156,16 @@ export function InlineSectionHeaderEditor({
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
-  const [values, setValues] = useState<FormState>(initialValues)
+  const { values, setValues, cancel } = useEditorialForm(
+    'section',
+    editingId,
+    initialValues,
+    onCancel,
+  )
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
 
   return (
-    <div className="space-y-3 rounded-[12px] border-2 border-primary bg-surface-soft/55 p-4">
+    <div className="space-y-3 rounded-card border-2 border-text bg-surface-soft p-4">
       <div className="grid gap-3 md:grid-cols-[1fr_110px]">
         <Field label="عنوان العنصر / القسم">
           <input
@@ -181,7 +197,7 @@ export function InlineSectionHeaderEditor({
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
             حفظ القسم
           </Button>
-          <Button size="sm" tone="ghost" disabled={busy} onClick={onCancel}>
+          <Button size="sm" tone="ghost" disabled={busy} onClick={cancel}>
             إلغاء
           </Button>
         </div>
@@ -216,22 +232,27 @@ export function InlineSimpleItemCard({
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
-  const [values, setValues] = useState<FormState>(() => ({
-    kind: rawRow?.kind ?? 'quran',
-    title: rawRow?.title ?? '',
-    body: rawRow?.body ?? '',
-    reference: rawRow?.reference ?? null,
-    surah: rawRow?.surah ?? null,
-    ayah: rawRow?.ayah ?? null,
-    sourceKind: rawRow?.source_kind ?? rawRow?.kind ?? 'quran',
-    position: Number(rawRow?.position ?? 0),
-  }))
+  const { values, setValues, cancel } = useEditorialForm(
+    entity,
+    rawRow ? item.id : null,
+    {
+      kind: rawRow?.kind ?? 'quran',
+      title: rawRow?.title ?? '',
+      body: rawRow?.body ?? '',
+      reference: rawRow?.reference ?? null,
+      surah: rawRow?.surah ?? null,
+      ayah: rawRow?.ayah ?? null,
+      sourceKind: rawRow?.source_kind ?? rawRow?.kind ?? 'quran',
+      position: Number(rawRow?.position ?? 0),
+    },
+    onCancel,
+  )
 
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
 
   if (isEditing) {
     return (
-      <div className="space-y-3 rounded-[10px] border-2 border-primary bg-surface p-3.5">
+      <div className="space-y-3 rounded-control border-2 border-text bg-surface p-3.5">
         {entity === 'religious_text' ? (
           <div className="grid gap-2 md:grid-cols-4">
             <Field label="النوع">
@@ -291,7 +312,7 @@ export function InlineSimpleItemCard({
             <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
               حفظ
             </Button>
-            <Button size="sm" tone="ghost" disabled={busy} onClick={onCancel}>
+            <Button size="sm" tone="ghost" disabled={busy} onClick={cancel}>
               إلغاء
             </Button>
           </div>
@@ -306,12 +327,12 @@ export function InlineSimpleItemCard({
   }
 
   return (
-    <div className="group relative rounded-[10px] border border-transparent p-2 transition hover:border-primary/40 hover:bg-surface/70">
+    <div className="group relative rounded-control border-2 border-transparent p-2 transition hover:border-border hover:bg-surface">
       <div className="mb-1 flex justify-end">
         <button
           type="button"
           onClick={onStartEdit}
-          className="min-h-8 rounded-[6px] border border-border bg-surface px-2.5 text-[13px] font-semibold text-primary hover:border-primary"
+          className="min-h-8 rounded-control border-2 border-border bg-surface px-2.5 text-[13px] font-semibold text-primary hover:bg-surface-soft"
         >
           تعديل
         </button>
@@ -337,7 +358,7 @@ export function EditableStatusRibbon({ status, onEdit }: { status?: string; onEd
       <button
         type="button"
         onClick={onEdit}
-        className="min-h-8 rounded-[6px] border border-border bg-surface px-2.5 text-[13px] font-bold text-primary hover:border-primary hover:bg-surface-soft"
+        className="min-h-8 rounded-control border-2 border-border bg-surface px-2.5 text-[13px] font-bold text-primary hover:bg-surface-soft"
       >
         تعديل مباشر
       </button>

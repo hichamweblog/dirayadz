@@ -96,9 +96,9 @@ function SettingsForms({
     isActive: plan?.is_active ?? true,
   })
   const [paymentForm, setPaymentForm] = useState({
-    baridimobRip: payment.baridimobRip || '00799999000861232457',
-    ccpAccount: payment.ccpAccount || '0008612324',
-    ccpKey: payment.ccpKey || '57',
+    baridimobRip: payment.baridimobRip ?? '',
+    ccpAccount: payment.ccpAccount ?? '',
+    ccpKey: payment.ccpKey ?? '',
     ccpHolderName: payment.ccpHolderName ?? '',
     ccpWilaya: payment.ccpWilaya ?? '',
     baridimobPhone: payment.baridimobPhone ?? '',
@@ -240,7 +240,7 @@ function SettingsForms({
               onChange={(event) =>
                 setPaymentForm({ ...paymentForm, baridimobRip: event.target.value })
               }
-              placeholder="00799999000861232457"
+              placeholder="رقم الحساب البريدي الكامل"
             />
           </Field>
           <Field label="رقم حساب CCP">
@@ -251,7 +251,7 @@ function SettingsForms({
               onChange={(event) =>
                 setPaymentForm({ ...paymentForm, ccpAccount: event.target.value })
               }
-              placeholder="0008612324"
+              placeholder="رقم الحساب"
             />
           </Field>
           <Field label="المفتاح (Clé)">
@@ -260,7 +260,7 @@ function SettingsForms({
               dir="ltr"
               value={paymentForm.ccpKey}
               onChange={(event) => setPaymentForm({ ...paymentForm, ccpKey: event.target.value })}
-              placeholder="57"
+              placeholder="المفتاح"
             />
           </Field>
         </div>

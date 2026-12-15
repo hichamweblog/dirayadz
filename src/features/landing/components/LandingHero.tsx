@@ -1,84 +1,81 @@
-import { Link } from '@tanstack/react-router'
-import { BookIcon, CardsIcon, CheckIcon, LockIcon } from '#/components/layout/icons'
-import { Alert, Badge, Button } from '#/components/ui/primitives'
-
-const FEATURES = [
-  { Icon: BookIcon, title: 'درس واضح', body: 'شرح منظّم وأهداف لكل درس' },
-  { Icon: CardsIcon, title: 'مراجعة ذكية', body: 'خرائط ذهنية وبطاقات متباعدة' },
-  { Icon: CheckIcon, title: 'تدريب معلّل', body: 'تصحيح يشرح سبب الإجابة' },
-  { Icon: LockIcon, title: 'تطبيق بكالوريا', body: 'محاولة ثم كشف النموذج' },
-]
+import { GeoStar } from '#/components/ui/Decorative'
+import { Alert, Button } from '#/components/ui/primitives'
+import type { LandingUnit } from '../server/landing.fns'
 
 export function LandingHero({
   signIn,
   loading,
   error,
+  units,
 }: {
   signIn: () => void
   loading: boolean
   error: string | null
+  units: LandingUnit[]
 }) {
+  const first = units.find((unit) => unit.isFree)
   return (
     <section className="landing-hero">
       <div className="landing-hero-copy">
-        <Badge tone="info">العلوم الإسلامية · السنة الثالثة ثانوي</Badge>
+        <p className="landing-eyebrow">العلوم الإسلامية · بكالوريا الجزائر</p>
         <h1 className="landing-title">
-          دِراية: من الحفظ إلى <span className="landing-highlight">الإجابة المنهجية.</span>
+          افهمها.
+          <br />
+          <span className="landing-highlight">أجب بثقة.</span>
         </h1>
-        <p className="landing-tagline">افهم. احفظ. أجب بمنهجية.</p>
-        <p className="landing-lead">
-          دروس العلوم الإسلامية للبكالوريا: تفهم المعنى، تحفظ الدرس، وتتعلّم منهجية الإجابة خطوة
-          بخطوة.
+        <p className="landing-lead max-w-lg">
+          اقرأ الدرس، وثبّت أفكاره بالمراجعة المتباعدة، ثم تدرّب على بناء إجابة البكالوريا خطوة بخطوة.
         </p>
-        <p className="landing-campaign">تعلّم كيف تُجيب، لا ماذا تحفظ فقط.</p>
         <div className="landing-actions">
           <Button size="lg" onClick={signIn} disabled={loading}>
-            {loading ? 'جارٍ التحويل…' : 'ابدأ مجاناً باستخدام Google'}
+            {loading ? (
+              'جارٍ التحويل…'
+            ) : (
+              <>
+                ابدأ مجانًا باستخدام <bdi>Google</bdi>
+              </>
+            )}
           </Button>
-          <Link to="/units" className="landing-secondary-action">
-            استكشف الوحدات
-          </Link>
+          <a
+            className="landing-secondary-action"
+            href={units.length ? '#curriculum' : '#subscription'}
+          >
+            {units.length ? 'استكشف الوحدات' : 'تفاصيل الاشتراك'}
+          </a>
         </div>
-        {error ? (
-          <div className="mt-4">
-            <Alert tone="danger" title="تعذّر تسجيل الدخول">
-              {error}
-            </Alert>
-          </div>
-        ) : null}
-        <p className="landing-note">
-          الوحدتان 01 و02 مجانيتان بعد تسجيل الدخول. لا نطلب الشعبة أو الولاية أو رقم الهاتف.
-        </p>
+        {error && <Alert tone="danger">{error}</Alert>}
+        <p className="landing-note">الوحدتان 01 و02 مجانيتان بعد تسجيل الدخول.</p>
       </div>
-
-      <aside className="landing-feature-board" aria-labelledby="landing-board-title">
-        <div className="landing-feature-board-head">
-          <span className="landing-board-mark" aria-hidden="true">
-            <BookIcon />
+      {first && (
+        <aside
+          aria-label="بداية المنهج"
+          className="relative isolate overflow-hidden rounded-card border-2 border-text bg-accent-yellow p-6 text-text shadow-hard-lg sm:p-8"
+        >
+          <GeoStar className="pointer-events-none absolute -end-8 -top-8 size-32 text-accent-cyan" />
+          <span className="inline-flex rounded-control border-2 border-text bg-surface px-3 py-1 text-base font-bold">
+            من كتاب دِراية
           </span>
-          <div>
-            <p className="landing-board-eyebrow">رحلة التعلّم</p>
-            <p id="landing-board-title" className="landing-board-title">
-              من الدرس إلى الإجابة
-            </p>
-          </div>
-        </div>
-        <ol className="landing-feature-list">
-          {FEATURES.map(({ Icon, title, body }, index) => (
-            <li key={title}>
-              <span className="landing-feature-number">{index + 1}</span>
-              <span className="landing-feature-icon" aria-hidden="true">
-                <Icon />
-              </span>
-              <span className="landing-feature-copy">
-                <strong>{title}</strong>
-                <span>{body}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="landing-board-caption">كل مرحلة لها هدفها وتقدّمها الخاص.</p>
-      </aside>
+          <p className="mt-4 text-base font-semibold">
+            الوحدة <bdi>{String(first.appNumber).padStart(2, '0')}</bdi>
+          </p>
+          <h2 className="my-5 text-chapter leading-relaxed">{first.title}</h2>
+          <ol className="divide-y-2 divide-text/15 text-base">
+            {[
+              'اقرأ الشرح والشواهد',
+              'استرجع الأفكار بالبطاقات',
+              'أجب واقرأ التعليل',
+              'قارن إجابتك بالنموذج',
+            ].map((line, i) => (
+              <li className="flex items-center gap-4 py-3" key={line}>
+                <span className="grid size-8 shrink-0 place-items-center rounded-control border-2 border-text bg-surface font-heading text-[15px] font-extrabold tabular">
+                  0{i + 1}
+                </span>
+                {line}
+              </li>
+            ))}
+          </ol>
+        </aside>
+      )}
     </section>
   )
 }

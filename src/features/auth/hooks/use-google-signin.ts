@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { createSupabaseBrowserClient } from '#/lib/supabase/client'
+import { rememberCheckout } from '../logic/checkout-intent'
 
 export function useGoogleSignIn() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function signIn() {
+  async function start(checkout: boolean) {
+    rememberCheckout(checkout)
     setError(null)
     setLoading(true)
     try {
@@ -27,5 +29,5 @@ export function useGoogleSignIn() {
     }
   }
 
-  return { signIn, loading, error }
+  return { signIn: () => start(false), subscribe: () => start(true), loading, error }
 }

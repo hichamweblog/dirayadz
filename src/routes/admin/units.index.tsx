@@ -152,7 +152,7 @@ function AdminUnitsPage() {
 
       <Card>
         <SectionTitle title="الوحدات" hint="كل حفظ يحرّر المحتوى فوراً ويكتب نسخة سابقة." />
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-soft">
           {result.data.units.map((unit) => (
             <li key={unit.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <div>
@@ -178,7 +178,7 @@ function AdminUnitsPage() {
                 <Link
                   to="/admin/units/$unitId"
                   params={{ unitId: unit.id }}
-                  className="inline-flex min-h-12 items-center rounded-[8px] border-2 border-control-border px-3 text-[15px] font-semibold text-link"
+                  className="inline-flex min-h-12 items-center rounded-control border-2 border-text bg-surface px-3 text-[15px] font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
                 >
                   تحرير المحتوى
                 </Link>

@@ -13,7 +13,7 @@ export const Route = createRootRoute({
       },
       {
         name: 'theme-color',
-        content: '#3157B7',
+        content: '#2F55E0',
       },
       {
         name: 'description',
@@ -70,7 +70,7 @@ function NotFound() {
       <p className="mt-2 text-[17px] text-muted">الرابط الذي طلبته غير متاح أو تم نقله.</p>
       <Link
         to="/"
-        className="mt-6 inline-flex h-[52px] items-center justify-center rounded-[8px] bg-primary px-6 text-[17px] font-semibold text-on-primary"
+        className="mt-6 inline-flex h-[52px] items-center justify-center rounded-control border-2 border-text bg-primary px-6 text-[17px] font-semibold text-on-primary shadow-hard-sm transition hover:bg-primary-hover"
       >
         العودة إلى الرئيسية
       </Link>
@@ -90,13 +90,13 @@ function RootError({ reset }: { error: unknown; reset: () => void }) {
         <button
           type="button"
           onClick={reset}
-          className="inline-flex h-[52px] items-center justify-center rounded-[8px] bg-primary px-6 text-[17px] font-semibold text-on-primary"
+          className="inline-flex h-[52px] items-center justify-center rounded-control border-2 border-text bg-primary px-6 text-[17px] font-semibold text-on-primary shadow-hard-sm transition hover:bg-primary-hover"
         >
           إعادة المحاولة
         </button>
         <Link
           to="/"
-          className="inline-flex h-[52px] items-center justify-center rounded-[8px] border-2 border-control-border px-6 text-[17px] font-semibold text-link"
+          className="inline-flex h-[52px] items-center justify-center rounded-control border-2 border-text bg-surface px-6 text-[17px] font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
         >
           الرئيسية
         </Link>

@@ -211,7 +211,7 @@ export function LessonWysiwygTab({
             return (
               <div
                 key={block.id}
-                className="rounded-[12px] border border-transparent p-2.5 transition hover:border-primary/40 hover:bg-surface-soft/35"
+                className="rounded-card border-2 border-transparent p-2.5 transition hover:border-border hover:bg-surface-soft"
               >
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="text-[13px] text-muted">
@@ -285,7 +285,7 @@ export function LessonWysiwygTab({
             return (
               <div
                 key={item.id}
-                className="rounded-[12px] border border-primary/25 bg-surface-soft/55 p-4"
+                className="rounded-card border-2 border-border bg-surface-soft p-4"
               >
                 <div className="mb-1.5 flex items-center justify-between">
                   <span className="text-[13px] font-bold text-primary">ملخص للحفظ السريع</span>
@@ -419,7 +419,7 @@ export function LessonWysiwygTab({
 
           {element.kind === 'synthesis' ? (
             <>
-              <div className="space-y-2.5 rounded-[12px] border border-border bg-surface-soft/60 p-4">
+              <div className="space-y-2.5 rounded-card border-2 border-border bg-surface-soft p-4">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-[18px] font-bold text-primary">أحكام وقواعد مستنبطة</h4>
                   <Button
@@ -468,7 +468,7 @@ export function LessonWysiwygTab({
                 ))}
               </div>
 
-              <div className="space-y-2.5 rounded-[12px] border border-border bg-success-soft/50 p-4">
+              <div className="space-y-2.5 rounded-card border-2 border-border bg-success-soft p-4">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-[18px] font-bold text-success">فوائد وإضاءات منهجية</h4>
                   <Button
@@ -517,7 +517,7 @@ export function LessonWysiwygTab({
                 ))}
               </div>
 
-              <div className="space-y-3 rounded-[12px] border border-border bg-surface-soft/50 p-4">
+              <div className="space-y-3 rounded-card border-2 border-border bg-surface-soft p-4">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="text-[18px] font-bold text-primary">
                     النصوص والشواهد الشرعية المعتمدة ({element.texts.length})
@@ -657,7 +657,7 @@ export function LessonWysiwygTab({
   }
 
   return (
-    <div className="mx-auto max-w-[780px] space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-2">
           <Button
@@ -687,22 +687,25 @@ export function LessonWysiwygTab({
         />
       ) : null}
 
-      <LessonElementStepper
-        unitTitle={unit.title_ar}
-        objective={unit.learning_objective ?? null}
-        officialUnitNumbers={unit.official_unit_numbers ?? []}
-        steps={elements.map((el) => ({ id: el.id, title: el.title, isDone: false }))}
-        activeIndex={safeIndex}
-        onSelectStep={(nextIdx) => {
-          setShowAllElements(false)
-          setActiveIndex(nextIdx)
-        }}
-      />
+      <div className="grid items-start gap-5 xl:grid-cols-[14rem_minmax(0,1fr)]">
+        <LessonElementStepper
+          unitTitle={unit.title_ar}
+          objective={unit.learning_objective ?? null}
+          officialUnitNumbers={unit.official_unit_numbers ?? []}
+          steps={elements.map((el) => ({ id: el.id, title: el.title, isDone: false }))}
+          activeIndex={safeIndex}
+          onSelectStep={(nextIdx) => {
+            setShowAllElements(false)
+            setActiveEdit(null)
+            setActiveIndex(nextIdx)
+          }}
+        />
 
-      <div className="space-y-6">
-        {visibleElements.map((element, index) =>
-          renderElementCard(element, showAllElements ? index : safeIndex),
-        )}
+        <div className="space-y-6">
+          {visibleElements.map((element, index) =>
+            renderElementCard(element, showAllElements ? index : safeIndex),
+          )}
+        </div>
       </div>
     </div>
   )

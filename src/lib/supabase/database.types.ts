@@ -39,19 +39,19 @@ export type Database = {
       admin_roles: {
         Row: {
           user_id: string
-          role: 'owner' | 'admin'
+          role: 'owner' | 'admin' | 'order_manager'
           granted_by: string | null
           created_at: string
         }
         Insert: Partial<{
           user_id: string
-          role: 'owner' | 'admin'
+          role: 'owner' | 'admin' | 'order_manager'
           granted_by: string | null
           created_at: string
         }>
         Update: Partial<{
           user_id: string
-          role: 'owner' | 'admin'
+          role: 'owner' | 'admin' | 'order_manager'
           granted_by: string | null
           created_at: string
         }>
@@ -1736,11 +1736,13 @@ p_assessment: 'precise' | 'incomplete' | 'needs_review'
         }
         Returns: Json
       }
-      can_access_unit: {
-        Args: {
-p_unit_id: string
-        }
-        Returns: boolean
+      create_payment_order: {
+        Args: {p_method:'cod'|'ccp'|'baridimob'; p_reference:string; p_contract_version:string; p_full_name?:string;p_phone?:string;p_wilaya?:string;p_commune?:string;p_delivery_type?:string;p_address?:string}
+        Returns: Json
+      }
+      create_voucher_batch: {
+        Args: {p_label:string;p_purpose:string;p_printed:boolean;p_vouchers:Json}
+        Returns: Json
       }
       cancel_unpaid_order: {
         Args: {
@@ -1761,10 +1763,9 @@ p_reason: string
         }
         Returns: Json
       }
-      current_season_id: {
-        Args: {
-        }
-        Returns: unknown
+      order_voucher_inventory: {
+        Args: Record<string,never>
+        Returns: {id:string;order_id:string|null;status:Database['public']['Enums']['voucher_status']}[]
       }
       get_my_orders_voucher_status: {
         Args: {
@@ -1778,34 +1779,6 @@ p_order_id: string
         Returns: Json
       }
       has_aal2: {
-        Args: {
-        }
-        Returns: boolean
-      }
-      has_active_subscription: {
-        Args: {
-p_user_id: string
-p_season_id: string
-        }
-        Returns: boolean
-      }
-      has_admin_role: {
-        Args: {
-p_role: 'owner' | 'admin'
-        }
-        Returns: boolean
-      }
-      is_admin: {
-        Args: {
-        }
-        Returns: boolean
-      }
-      is_owner_account: {
-        Args: {
-        }
-        Returns: boolean
-      }
-      is_staff: {
         Args: {
         }
         Returns: boolean
@@ -1885,15 +1858,9 @@ p_item_id?: string
         }
         Returns: Json
       }
-      unit_is_published: {
-        Args: {
-p_unit_id: string
-        }
-        Returns: boolean
-      }
     }
     Enums: {
-      app_role: 'owner' | 'admin'
+      app_role: 'owner' | 'admin' | 'order_manager'
       content_status: 'draft' | 'published' | 'archived'
       exam_question_kind: 'bac' | 'suggested' | 'extraction'
       lesson_block_kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'

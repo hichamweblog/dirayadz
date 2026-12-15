@@ -1,31 +1,32 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button } from '#/components/ui/primitives'
 import { buildExamAttemptBatch } from '#/features/learning/logic/exam-presentation'
 import type { ExamAttemptView, ExamQuestionView } from '#/features/learning/server/exam.fns'
 import { recordExamAttemptBatchFn } from '#/features/learning/server/exam.fns'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
+import { readDraft, saveDraft } from '../logic/draft'
+import { latestBy } from '../logic/path'
 import { ExamSubQuestion } from './ExamSubQuestion'
 import { BookSegments, InlineFormattedText, ScripturalSourceCard } from './lesson/BookSegments'
 
 export function ExamQuestionContent({
   question,
+  scope,
   attempts,
   onAttemptSaved,
   onFocusItem,
 }: {
   question: ExamQuestionView
+  scope: string
   attempts: ExamAttemptView[]
-  onAttemptSaved: (subQuestionId: string) => void
+  onAttemptSaved: (attempt: ExamAttemptView) => void
   onFocusItem: () => void
 }) {
   const [attemptsBySubQuestion, setAttemptsBySubQuestion] = useState(() => {
-    const latestAttempts = new Map<string, ExamAttemptView>()
-    for (const attempt of attempts) {
-      if (!latestAttempts.has(attempt.subQuestionId)) {
-        latestAttempts.set(attempt.subQuestionId, attempt)
-      }
-    }
-    return latestAttempts
+    return latestBy(
+      attempts.filter((a) => question.subQuestions.some((s) => s.id === a.subQuestionId)),
+      (a) => a.subQuestionId,
+    )
   })
   const [answers, setAnswers] = useState(
     () =>
@@ -37,8 +38,26 @@ export function ExamQuestionContent({
       ),
   )
   const [busy, setBusy] = useState(false)
+  const [onPaper, setOnPaper] = useState(false)
+  const hasBlank = question.subQuestions.some(
+    (s) => !attemptsBySubQuestion.has(s.id) && !answers.get(s.id)?.trim(),
+  )
   const [error, setError] = useState<string | null>(null)
   const idempotencyKeys = useRef(new Map<string, string>())
+  const previous = useRef(new Map([...attemptsBySubQuestion].map(([id, a]) => [id, a.attemptId])))
+  useEffect(() => {
+    for (const { id } of question.subQuestions) {
+      const draft = readDraft(scope, id)
+      if (!draft || draft.previous !== (previous.current.get(id) ?? null)) continue
+      idempotencyKeys.current.set(id, draft.key)
+      setAttemptsBySubQuestion((current) => {
+        const next = new Map(current)
+        next.delete(id)
+        return next
+      })
+      setAnswers((current) => new Map(current).set(id, draft.answer))
+    }
+  }, [question, scope])
 
   const sourceCoversPassage =
     question.sourceText &&
@@ -60,14 +79,21 @@ export function ExamQuestionContent({
       new Set(attemptsBySubQuestion.keys()),
     )
     if (pending.length === 0) return
+    if (hasBlank && !onPaper) return
 
     const batch = pending.map((item) => {
       let idempotencyKey = idempotencyKeys.current.get(item.subQuestionId)
       if (!idempotencyKey) {
         idempotencyKey = crypto.randomUUID()
         idempotencyKeys.current.set(item.subQuestionId, idempotencyKey)
+        saveDraft(scope, item.subQuestionId, {
+          answer: item.studentAnswer,
+          selected: [],
+          previous: previous.current.get(item.subQuestionId) ?? null,
+          key: idempotencyKey,
+        })
       }
-      return { ...item, idempotencyKey }
+      return { ...item, idempotencyKey, confirmedOnPaper: onPaper && !item.studentAnswer.trim() }
     })
 
     setBusy(true)
@@ -81,12 +107,15 @@ export function ExamQuestionContent({
 
       const nextAttempts = new Map(attemptsBySubQuestion)
       for (const saved of response.data.attempts) {
-        nextAttempts.set(saved.subQuestionId, {
+        const attempt = {
           ...saved,
           revealed: false,
           selfAssessment: null,
-        })
-        onAttemptSaved(saved.subQuestionId)
+        }
+        nextAttempts.set(saved.subQuestionId, attempt)
+        previous.current.set(saved.subQuestionId, saved.attemptId)
+        saveDraft(scope, saved.subQuestionId, null)
+        onAttemptSaved(attempt)
       }
       setAttemptsBySubQuestion(nextAttempts)
     } catch {
@@ -97,6 +126,18 @@ export function ExamQuestionContent({
   }
 
   function updateAnswer(subQuestionId: string, answer: string) {
+    setOnPaper(false)
+    const key = idempotencyKeys.current.get(subQuestionId) ?? crypto.randomUUID()
+    idempotencyKeys.current.set(subQuestionId, key)
+    if (
+      !saveDraft(scope, subQuestionId, {
+        key,
+        answer,
+        selected: [],
+        previous: previous.current.get(subQuestionId) ?? null,
+      })
+    )
+      setError('تعذّر حفظ المسودة في هذا المتصفح. أبقِ الصفحة مفتوحة حتى الإرسال.')
     setAnswers((current) => new Map(current).set(subQuestionId, answer))
   }
 
@@ -106,8 +147,8 @@ export function ExamQuestionContent({
       next.delete(subQuestionId)
       return next
     })
-    setAnswers((current) => new Map(current).set(subQuestionId, ''))
     idempotencyKeys.current.set(subQuestionId, crypto.randomUUID())
+    updateAnswer(subQuestionId, '')
   }
 
   return (
@@ -115,14 +156,14 @@ export function ExamQuestionContent({
       {question.sourceText ? <ScripturalSourceCard source={question.sourceText} /> : null}
 
       {showSeparatePassage && question.passage ? (
-        <div className="rounded-[10px] border border-border bg-surface-soft p-4">
+        <div className="rounded-card border-2 border-border bg-surface-soft p-4">
           <p className="mb-1.5 text-[16px] font-bold text-primary">السند والسياق</p>
           <BookSegments body={question.passage} />
         </div>
       ) : null}
 
       {showMainPrompt ? (
-        <p className="text-[19px] leading-8 font-medium text-text">
+        <p className="lesson-prose">
           <InlineFormattedText text={question.prompt} />
         </p>
       ) : null}
@@ -136,6 +177,7 @@ export function ExamQuestionContent({
                 <ExamSubQuestion
                   subQuestion={subQuestion}
                   attempt={attempt}
+                  onSaved={onAttemptSaved}
                   answer={answers.get(subQuestion.id) ?? ''}
                   busy={busy}
                   onAnswerChange={(answer) => updateAnswer(subQuestion.id, answer)}
@@ -147,8 +189,25 @@ export function ExamQuestionContent({
           })}
         </ol>
 
+        {hasBlank ? (
+          <label className="flex min-h-12 items-center gap-3 text-base">
+            <input
+              className="size-5 shrink-0 accent-primary"
+              type="checkbox"
+              disabled={busy}
+              checked={onPaper}
+              onChange={(e) => setOnPaper(e.target.checked)}
+            />
+            حاولت الإجابة على الورق عن الأجزاء التي تركتها فارغة.
+          </label>
+        ) : null}
         {attemptsBySubQuestion.size < question.subQuestions.length ? (
-          <Button type="submit" size="lg" disabled={busy} className="w-full">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={busy || (hasBlank && !onPaper)}
+            className="w-full"
+          >
             {busy ? 'جارٍ حفظ الإجابات…' : 'إرسال جميع الإجابات'}
           </Button>
         ) : null}

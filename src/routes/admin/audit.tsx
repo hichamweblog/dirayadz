@@ -326,13 +326,13 @@ function AdminAuditPage() {
             placeholder="مثال: content أو اسم المستخدم"
           />
         </Field>
-        <ol className="mt-3 divide-y divide-border">
+        <ol className="mt-3 divide-y divide-border-soft">
           {visibleLogs.map((log) => (
             <li key={log.id} className="space-y-2 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="info">{actionLabel(log.action)}</Badge>
                 <span className="text-[15px] font-semibold">
-                  {log.actorName ?? log.actorEmail ?? 'حساب إداري'}
+                  <bdi>{log.actorName ?? log.actorEmail ?? 'حساب إداري'}</bdi>
                 </span>
                 <time className="text-[15px] text-muted" dateTime={log.created_at}>
                   {formatArabicDateTime(log.created_at)}

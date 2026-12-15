@@ -123,7 +123,7 @@ function AdminVouchersPage() {
 
         {lookupResult ? (
           lookupResult.found ? (
-            <div className="space-y-2 rounded-[8px] bg-surface-soft p-4 text-[15px]">
+            <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-4 text-[15px]">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="info">
                   {STATUS_LABELS[lookupResult.voucher.status] ?? lookupResult.voucher.status}
@@ -237,7 +237,7 @@ function AdminVouchersPage() {
 
       <Card>
         <SectionTitle title="المخزون" hint="أحدث 200 كود." />
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-soft">
           {result.data.vouchers.map((voucher) => (
             <li
               key={voucher.id}
@@ -274,7 +274,7 @@ function AdminVouchersPage() {
 
       <Card>
         <SectionTitle title="الدفعات" />
-        <ul className="divide-y divide-border">
+        <ul className="divide-y divide-border-soft">
           {result.data.batches.map((batch) => (
             <li
               key={batch.id}

@@ -13,7 +13,7 @@ export function LegalPage({
       <div className="mb-6">
         <Brand subtitle="العلوم الإسلامية · بكالوريا الجزائر" />
       </div>
-      <article className="rounded-[12px] border border-border bg-canvas p-5 md:p-8">
+      <article className="rounded-card border-2 border-border bg-surface p-5 md:p-8">
         <h1 className="font-heading text-[28px] font-extrabold text-text">{title}</h1>
         <p className="mt-2 text-[15px] text-muted">آخر تحديث: 14 ديسمبر 2026</p>
         <div className="mt-6 space-y-6">
@@ -30,7 +30,7 @@ export function LegalPage({
         </div>
         <Link
           to="/"
-          className="mt-8 inline-flex h-[52px] items-center justify-center rounded-[8px] bg-primary px-5 font-semibold text-on-primary"
+          className="mt-8 inline-flex h-[52px] items-center justify-center rounded-control border-2 border-text bg-primary px-5 font-semibold text-on-primary shadow-hard-sm transition hover:bg-primary-hover"
         >
           العودة إلى الرئيسية
         </Link>

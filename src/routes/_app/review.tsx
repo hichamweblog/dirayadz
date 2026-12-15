@@ -118,7 +118,7 @@ function ReviewSession({
         action={
           <Link
             to="/units"
-            className="inline-flex h-12 items-center rounded-[8px] bg-primary px-5 text-[16px] font-semibold text-on-primary"
+            className="inline-flex h-12 items-center rounded-control border-2 border-text bg-primary px-5 text-[16px] font-semibold text-on-primary shadow-hard-sm transition hover:bg-primary-hover"
           >
             استعراض الوحدات
           </Link>

@@ -20,9 +20,11 @@ import { Route as AppTodayRouteImport } from './routes/_app/today'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAuditRouteImport } from './routes/admin/audit'
 import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
+import { Route as AdminQuestionsRouteImport } from './routes/admin/questions'
 import { Route as AdminReportsRouteImport } from './routes/admin/reports'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminStudentsRouteImport } from './routes/admin/students'
+import { Route as AdminSubscriptionsRouteImport } from './routes/admin/subscriptions'
 import { Route as AdminVouchersRouteImport } from './routes/admin/vouchers'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AppAccountIndexRouteImport } from './routes/_app/account.index'
@@ -87,6 +89,11 @@ const AdminOrdersRoute = AdminOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminQuestionsRoute = AdminQuestionsRouteImport.update({
+  id: '/questions',
+  path: '/questions',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminReportsRoute = AdminReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -100,6 +107,11 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
 const AdminStudentsRoute = AdminStudentsRouteImport.update({
   id: '/students',
   path: '/students',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSubscriptionsRoute = AdminSubscriptionsRouteImport.update({
+  id: '/subscriptions',
+  path: '/subscriptions',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminVouchersRoute = AdminVouchersRouteImport.update({
@@ -158,9 +170,11 @@ export interface FileRoutesByFullPath {
   '/today': typeof AppTodayRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/questions': typeof AdminQuestionsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/students': typeof AdminStudentsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/admin/': typeof AdminIndexRoute
@@ -181,9 +195,11 @@ export interface FileRoutesByTo {
   '/today': typeof AppTodayRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/questions': typeof AdminQuestionsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/students': typeof AdminStudentsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/admin': typeof AdminIndexRoute
@@ -207,9 +223,11 @@ export interface FileRoutesById {
   '/_app/today': typeof AppTodayRoute
   '/admin/audit': typeof AdminAuditRoute
   '/admin/orders': typeof AdminOrdersRoute
+  '/admin/questions': typeof AdminQuestionsRoute
   '/admin/reports': typeof AdminReportsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/students': typeof AdminStudentsRoute
+  '/admin/subscriptions': typeof AdminSubscriptionsRoute
   '/admin/vouchers': typeof AdminVouchersRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/admin/': typeof AdminIndexRoute
@@ -233,9 +251,11 @@ export interface FileRouteTypes {
     | '/today'
     | '/admin/audit'
     | '/admin/orders'
+    | '/admin/questions'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/students'
+    | '/admin/subscriptions'
     | '/admin/vouchers'
     | '/auth/callback'
     | '/admin/'
@@ -256,9 +276,11 @@ export interface FileRouteTypes {
     | '/today'
     | '/admin/audit'
     | '/admin/orders'
+    | '/admin/questions'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/students'
+    | '/admin/subscriptions'
     | '/admin/vouchers'
     | '/auth/callback'
     | '/admin'
@@ -281,9 +303,11 @@ export interface FileRouteTypes {
     | '/_app/today'
     | '/admin/audit'
     | '/admin/orders'
+    | '/admin/questions'
     | '/admin/reports'
     | '/admin/settings'
     | '/admin/students'
+    | '/admin/subscriptions'
     | '/admin/vouchers'
     | '/auth/callback'
     | '/admin/'
@@ -385,6 +409,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/questions': {
+      id: '/admin/questions'
+      path: '/questions'
+      fullPath: '/admin/questions'
+      preLoaderRoute: typeof AdminQuestionsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/reports': {
       id: '/admin/reports'
       path: '/reports'
@@ -404,6 +435,13 @@ declare module '@tanstack/react-router' {
       path: '/students'
       fullPath: '/admin/students'
       preLoaderRoute: typeof AdminStudentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/subscriptions': {
+      id: '/admin/subscriptions'
+      path: '/subscriptions'
+      fullPath: '/admin/subscriptions'
+      preLoaderRoute: typeof AdminSubscriptionsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/vouchers': {
@@ -497,9 +535,11 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
+  AdminQuestionsRoute: typeof AdminQuestionsRoute
   AdminReportsRoute: typeof AdminReportsRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
   AdminStudentsRoute: typeof AdminStudentsRoute
+  AdminSubscriptionsRoute: typeof AdminSubscriptionsRoute
   AdminVouchersRoute: typeof AdminVouchersRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminUnitsUnitIdRoute: typeof AdminUnitsUnitIdRoute
@@ -509,9 +549,11 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditRoute: AdminAuditRoute,
   AdminOrdersRoute: AdminOrdersRoute,
+  AdminQuestionsRoute: AdminQuestionsRoute,
   AdminReportsRoute: AdminReportsRoute,
   AdminSettingsRoute: AdminSettingsRoute,
   AdminStudentsRoute: AdminStudentsRoute,
+  AdminSubscriptionsRoute: AdminSubscriptionsRoute,
   AdminVouchersRoute: AdminVouchersRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminUnitsUnitIdRoute: AdminUnitsUnitIdRoute,
