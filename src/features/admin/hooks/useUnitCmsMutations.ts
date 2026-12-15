@@ -11,7 +11,8 @@ import {
 
 export function useUnitCmsMutations(
   unitId: string,
-  clearDraft: (entity: CmsEntity, id: string | null) => void,
+  clearDraftKey: (key: string) => void,
+  expectedUpdatedAt?: (key: string) => string | null,
 ) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -44,17 +45,24 @@ export function useUnitCmsMutations(
   ): Promise<string | null> {
     setBusy(true)
     clearMessages()
+    const key = `${entity}:${id ?? 'new'}`
     try {
       const prepared =
         entity === 'content_table' || entity === 'distinction_table' ? tableValues(values) : values
       const result = await saveContentFn({
-        data: { entity, unitId, id, values: prepared },
+        data: {
+          entity,
+          unitId,
+          id,
+          values: prepared,
+          expectedUpdatedAt: id ? (expectedUpdatedAt?.(key) ?? null) : null,
+        },
       })
       if (!result.ok) {
         setError(result.message)
         return null
       }
-      clearDraft(entity, id)
+      clearDraftKey(key)
       setNotice(
         values.status === 'draft'
           ? 'حُفظت المسودة. لن تظهر للطلاب قبل النشر.'
@@ -82,7 +90,7 @@ export function useUnitCmsMutations(
     clearMessages()
     try {
       const result = await deleteContentFn({ data: { entity, id } })
-      if (result.ok) clearDraft(entity, id)
+      if (result.ok) clearDraftKey(`${entity}:${id}`)
       return await reportActionResult(result, 'تم الحذف الناعم للعنصر.')
     } catch {
       setBusy(false)
@@ -113,7 +121,14 @@ export function useUnitCmsMutations(
     setBusy(true)
     clearMessages()
     try {
-      const result = await saveMindmapMetaFn({ data: { unitId, ...data } })
+      const result = await saveMindmapMetaFn({
+        data: {
+          unitId,
+          ...data,
+          expectedUpdatedAt: expectedUpdatedAt?.('mindmap_meta') ?? null,
+        },
+      })
+      if (result.ok) clearDraftKey('mindmap_meta')
       return await reportActionResult(result, 'تم تحديث عنوان وجذر الخريطة الذهنية.')
     } catch {
       setBusy(false)

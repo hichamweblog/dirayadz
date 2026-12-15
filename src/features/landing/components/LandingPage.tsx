@@ -25,6 +25,9 @@ export function LandingPage({
 
   return (
     <div className="landing min-h-dvh">
+      <a href="#main-content" className="skip-link">
+        تجاوز إلى المحتوى الرئيسي
+      </a>
       <header className="landing-header">
         <div className="landing-shell landing-header-content">
           <Brand subtitle="العلوم الإسلامية · بكالوريا الجزائر" />
@@ -61,7 +64,7 @@ export function LandingPage({
         </div>
       </header>
 
-      <main className="landing-shell landing-main">
+      <main id="main-content" tabIndex={-1} className="landing-shell landing-main">
         {checkout && (
           <div className="pt-5">
             <Alert title="سجّل الدخول لمتابعة الاشتراك">
@@ -101,7 +104,13 @@ export function LandingPage({
           <h2 id="landing-final-title">افهم الدرس، ثم تدرّب على الإجابة</h2>
           <p>سجّل الدخول إلى دِراية وابدأ بالوحدتين المجانيتين.</p>
           <Button size="lg" onClick={signIn} disabled={loading}>
-            {loading ? 'جارٍ التحويل…' : 'ابدأ مجاناً باستخدام Google'}
+            {loading ? (
+              'جارٍ التحويل…'
+            ) : (
+              <>
+                ابدأ مجاناً باستخدام <bdi>Google</bdi>
+              </>
+            )}
           </Button>
         </section>
       </main>

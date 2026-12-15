@@ -99,247 +99,54 @@ export const updateUnitMetaFn = createServerFn({ method: 'POST' })
         isFree: z.boolean(),
         status: z.enum(['draft', 'published', 'archived']),
         position: z.number().int().min(0).max(100),
+        expectedUpdatedAt: z.string().nullable().optional(),
       })
       .parse(input),
   )
   .handler(async ({ data }) => {
     try {
       const admin = await requireAdmin({ mfa: true })
-      const { data: existing, error: readError } = await admin.supabase
-        .from('units')
-        .select('published_at')
-        .eq('id', data.unitId)
-        .maybeSingle()
-
-      if (readError) throw toAppError(readError)
-
-      const { error } = await admin.supabase
-        .from('units')
-        .update({
-          title_ar: data.title,
-          subtitle_ar: data.subtitle,
-          ...(data.learningObjective !== undefined
-            ? { learning_objective: data.learningObjective }
-            : {}),
-          ...(data.officialUnitNumbers !== undefined
-            ? { official_unit_numbers: data.officialUnitNumbers }
-            : {}),
-          is_free: data.isFree,
-          status: data.status,
-          position: data.position,
-          published_at:
-            data.status === 'published'
-              ? (existing?.published_at ?? new Date().toISOString())
-              : null,
-          updated_by: admin.userId,
-        })
-        .eq('id', data.unitId)
-
-      if (error) throw toAppError(error)
-
-      const audit = await admin.supabase.from('admin_audit_logs').insert({
-        actor_id: admin.userId,
-        action: 'unit.updated',
-        entity_table: 'units',
-        entity_id: data.unitId,
-        metadata: {
-          title: data.title,
-          subtitle: data.subtitle,
-          status: data.status,
-          isFree: data.isFree,
-          position: data.position,
-        },
+      const { data: result, error } = await admin.supabase.rpc('cms_update_unit_meta', {
+        p_unit_id: data.unitId,
+        p_title: data.title,
+        p_subtitle: data.subtitle,
+        p_learning_objective: data.learningObjective ?? null,
+        p_update_learning_objective: data.learningObjective !== undefined,
+        p_official_unit_numbers: data.officialUnitNumbers ?? [],
+        p_update_official_numbers: data.officialUnitNumbers !== undefined,
+        p_is_free: data.isFree,
+        p_status: data.status,
+        p_position: data.position,
+        ...(data.expectedUpdatedAt !== undefined
+          ? { p_expected_updated_at: data.expectedUpdatedAt }
+          : {}),
       })
-      if (audit.error) throw toAppError(audit.error)
-
-      return actionSuccess({ ok: true })
+      if (error) throw toAppError(error)
+      const parsed = z
+        .object({ ok: z.literal(true), updated_at: z.string().optional() })
+        .parse(result)
+      return actionSuccess({ ok: true, updatedAt: parsed.updated_at ?? null })
     } catch (error) {
       return actionFailure(error)
     }
   })
+
+const publishResultSchema = z.object({
+  publishedCount: z.number().int().nonnegative(),
+  skippedPracticeCount: z.number().int().nonnegative(),
+  skippedExamCount: z.number().int().nonnegative(),
+})
 
 export const publishUnitDraftsFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => z.object({ unitId: z.string().min(2).max(16) }).parse(input))
   .handler(async ({ data }) => {
     try {
       const admin = await requireAdmin({ mfa: true })
-      const supabase = admin.supabase
-      const nowIso = new Date().toISOString()
-
-      const { data: unitRow, error: unitReadError } = await supabase
-        .from('units')
-        .select('published_at')
-        .eq('id', data.unitId)
-        .maybeSingle()
-      if (unitReadError) throw toAppError(unitReadError)
-
-      const { error: unitError } = await supabase
-        .from('units')
-        .update({
-          status: 'published',
-          published_at: unitRow?.published_at ?? nowIso,
-          updated_by: admin.userId,
-        })
-        .eq('id', data.unitId)
-      if (unitError) throw toAppError(unitError)
-
-      const simpleTables = [
-        'lesson_blocks',
-        'memorization_summaries',
-        'content_tables',
-        'distinction_tables',
-        'flashcards',
-      ] as const
-
-      let publishedCount = 0
-      for (const table of simpleTables) {
-        const { data: updated, error } = await supabase
-          .from(table)
-          .update({ status: 'published' })
-          .eq('unit_id', data.unitId)
-          .eq('status', 'draft')
-          .eq('is_deleted', false)
-          .select('id')
-        if (error) throw toAppError(error)
-        publishedCount += (updated ?? []).length
-      }
-
-      const [draftPractice, draftExams] = await Promise.all([
-        supabase
-          .from('practice_items')
-          .select('id, selection_mode')
-          .eq('unit_id', data.unitId)
-          .eq('status', 'draft')
-          .eq('is_deleted', false),
-        supabase
-          .from('exam_questions')
-          .select('id')
-          .eq('unit_id', data.unitId)
-          .eq('status', 'draft')
-          .eq('is_deleted', false),
-      ])
-      if (draftPractice.error) throw toAppError(draftPractice.error)
-      if (draftExams.error) throw toAppError(draftExams.error)
-
-      const practiceIds = (draftPractice.data ?? []).map((item) => item.id)
-      const [practiceKeys, practiceChoices] = practiceIds.length
-        ? await Promise.all([
-            supabase
-              .from('practice_answer_keys')
-              .select('practice_id, correct_choice_ids, model_answer')
-              .in('practice_id', practiceIds),
-            supabase
-              .from('practice_choices')
-              .select('practice_id, choice_id')
-              .in('practice_id', practiceIds),
-          ])
-        : [
-            { data: [], error: null },
-            { data: [], error: null },
-          ]
-      if (practiceKeys.error) throw toAppError(practiceKeys.error)
-      if (practiceChoices.error) throw toAppError(practiceChoices.error)
-
-      const keyByPractice = new Map((practiceKeys.data ?? []).map((key) => [key.practice_id, key]))
-      const choiceSetByPractice = new Map<string, Set<string>>()
-      for (const choice of practiceChoices.data ?? []) {
-        const set = choiceSetByPractice.get(choice.practice_id) ?? new Set<string>()
-        set.add(choice.choice_id)
-        choiceSetByPractice.set(choice.practice_id, set)
-      }
-
-      const validPracticeIds: string[] = []
-      let skippedPracticeCount = 0
-      for (const item of draftPractice.data ?? []) {
-        const key = keyByPractice.get(item.id)
-        if (!key) {
-          skippedPracticeCount += 1
-          continue
-        }
-        if (item.selection_mode === 'open') {
-          if (key.model_answer?.trim()) validPracticeIds.push(item.id)
-          else skippedPracticeCount += 1
-        } else {
-          const availableChoices = choiceSetByPractice.get(item.id) ?? new Set<string>()
-          const validChoices =
-            availableChoices.size >= 2 &&
-            key.correct_choice_ids.length > 0 &&
-            key.correct_choice_ids.every((id) => availableChoices.has(id))
-          if (validChoices) validPracticeIds.push(item.id)
-          else skippedPracticeCount += 1
-        }
-      }
-
-      if (validPracticeIds.length) {
-        const { error } = await supabase
-          .from('practice_items')
-          .update({ status: 'published' })
-          .in('id', validPracticeIds)
-        if (error) throw toAppError(error)
-        publishedCount += validPracticeIds.length
-      }
-
-      const examIds = (draftExams.data ?? []).map((item) => item.id)
-      const subs = examIds.length
-        ? await supabase
-            .from('exam_sub_questions')
-            .select('id, question_id')
-            .in('question_id', examIds)
-            .eq('is_deleted', false)
-        : { data: [], error: null }
-      if (subs.error) throw toAppError(subs.error)
-
-      const subIds = (subs.data ?? []).map((sub) => sub.id)
-      const modelAnswers = subIds.length
-        ? await supabase
-            .from('exam_model_answers')
-            .select('sub_question_id, model_answer')
-            .in('sub_question_id', subIds)
-        : { data: [], error: null }
-      if (modelAnswers.error) throw toAppError(modelAnswers.error)
-
-      const answeredSubs = new Set(
-        (modelAnswers.data ?? [])
-          .filter((ans) => Boolean(ans.model_answer?.trim()))
-          .map((ans) => ans.sub_question_id),
-      )
-      const subsByExam = new Map<string, string[]>()
-      for (const sub of subs.data ?? []) {
-        const list = subsByExam.get(sub.question_id) ?? []
-        list.push(sub.id)
-        subsByExam.set(sub.question_id, list)
-      }
-
-      const validExamIds: string[] = []
-      let skippedExamCount = 0
-      for (const examId of examIds) {
-        const children = subsByExam.get(examId) ?? []
-        if (children.length > 0 && children.every((subId) => answeredSubs.has(subId))) {
-          validExamIds.push(examId)
-        } else {
-          skippedExamCount += 1
-        }
-      }
-
-      if (validExamIds.length) {
-        const { error } = await supabase
-          .from('exam_questions')
-          .update({ status: 'published' })
-          .in('id', validExamIds)
-        if (error) throw toAppError(error)
-        publishedCount += validExamIds.length
-      }
-
-      const audit = await supabase.from('admin_audit_logs').insert({
-        actor_id: admin.userId,
-        action: 'unit.published_drafts',
-        entity_table: 'units',
-        entity_id: data.unitId,
-        metadata: { publishedCount, skippedPracticeCount, skippedExamCount },
+      const { data: result, error } = await admin.supabase.rpc('cms_publish_unit_drafts', {
+        p_unit_id: data.unitId,
       })
-      if (audit.error) throw toAppError(audit.error)
-
-      return actionSuccess({ publishedCount, skippedPracticeCount, skippedExamCount })
+      if (error) throw toAppError(error)
+      return actionSuccess(publishResultSchema.parse(result))
     } catch (error) {
       return actionFailure(error)
     }
@@ -364,33 +171,17 @@ export const createUnitFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     try {
       const admin = await requireAdmin({ mfa: true })
-      const slug = `unit-${String(data.appNumber).padStart(2, '0')}`
-      const { error } = await admin.supabase.from('units').insert({
-        id: data.id,
-        slug,
-        app_number: data.appNumber,
-        title_ar: data.title,
-        subtitle_ar: data.subtitle,
-        official_unit_numbers: data.officialUnitNumbers,
-        is_free: data.isFree,
-        status: 'draft',
-        position: data.appNumber,
-        created_by: admin.userId,
-        updated_by: admin.userId,
+      const { data: result, error } = await admin.supabase.rpc('cms_create_unit', {
+        p_id: data.id,
+        p_app_number: data.appNumber,
+        p_title: data.title,
+        p_subtitle: data.subtitle,
+        p_official_unit_numbers: data.officialUnitNumbers,
+        p_is_free: data.isFree,
       })
-
       if (error) throw toAppError(error)
-
-      const audit = await admin.supabase.from('admin_audit_logs').insert({
-        actor_id: admin.userId,
-        action: 'unit.created',
-        entity_table: 'units',
-        entity_id: data.id,
-        metadata: { title: data.title, appNumber: data.appNumber, isFree: data.isFree },
-      })
-      if (audit.error) throw toAppError(audit.error)
-
-      return actionSuccess({ id: data.id })
+      const parsed = z.object({ id: z.string() }).parse(result)
+      return actionSuccess({ id: parsed.id })
     } catch (error) {
       return actionFailure(error)
     }

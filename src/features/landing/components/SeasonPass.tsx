@@ -84,7 +84,7 @@ export function SeasonPass({
             </Button>
           )}
           {error && <Alert tone="danger">{error}</Alert>}
-          <p className="mt-3 text-base text-muted">
+          <p className="mt-3 text-base text-text">
             تراجع المبلغ والطريقة قبل إنشاء الطلب.{' '}
             <Link to="/terms" className="text-link underline">
               شروط الاشتراك

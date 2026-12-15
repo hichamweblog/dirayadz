@@ -18,6 +18,7 @@ export function UnitMetaCard({
     is_free: boolean
     status: string
     position: number
+    updated_at?: string | null
   }
   busy: boolean
   onStart: () => void
@@ -53,6 +54,7 @@ export function UnitMetaCard({
         isFree: meta.isFree,
         status: meta.status,
         position: meta.position,
+        expectedUpdatedAt: store?.expectedUpdatedAt('meta') ?? unit.updated_at ?? null,
       },
     }).catch(() => ({ ok: false, message: 'تعذّر تأكيد الحفظ. راجع البيانات وأعد المحاولة.' }))
     if (result.ok) store?.write('meta')

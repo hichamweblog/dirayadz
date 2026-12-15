@@ -14,8 +14,18 @@ export function BrandMark({ size = 44 }: { size?: number }) {
 
 export function Brand({ subtitle }: { subtitle?: string }) {
   return (
-    <Link to="/" className="flex items-center gap-3" aria-label="دِراية — الصفحة الرئيسية">
-      <img src="/brand-logo.svg" alt="" className="h-10 w-auto shrink-0 sm:h-11" />
+    <Link
+      to="/"
+      className="flex min-h-12 min-w-12 items-center gap-3"
+      aria-label="دِراية — الصفحة الرئيسية"
+    >
+      <img
+        src="/brand-logo.svg"
+        alt=""
+        width={89}
+        height={40}
+        className="h-10 w-auto shrink-0 sm:h-11"
+      />
       {subtitle ? (
         <span className="hidden border-s-2 border-border ps-3 text-base text-muted lg:block">
           {subtitle}

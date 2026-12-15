@@ -30,4 +30,7 @@ it('keeps page bounds disjoint and rejects invalid filters', () => {
   expect(bounds(1)[1] + 1).toBe(bounds(2)[0])
   expect(orderFilters.safeParse({ page: 0 }).success).toBe(false)
   expect(questionsFilter.safeParse({ difficulty: 6 }).success).toBe(false)
+  expect(
+    questionsFilter.parse({ unit: 'U01', section: 'U01-S1', concept: 'U01-N1' }),
+  ).toMatchObject({ unit: 'U01', section: 'U01-S1', concept: 'U01-N1' })
 })

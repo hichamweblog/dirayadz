@@ -93,6 +93,95 @@ $$;
 revoke all on function private.cms_assert_unit(text) from public;
 grant execute on function private.cms_assert_unit(text) to authenticated, service_role;
 
+create or replace function private.cms_check_concurrency(
+  p_table text,
+  p_id text,
+  p_is_new boolean,
+  p_expected_updated_at timestamptz
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_updated_at timestamptz;
+  v_row_count int := 0;
+begin
+  if p_table not in (
+    'units', 'unit_sections', 'lesson_blocks', 'memorization_summaries', 'flashcards',
+    'practice_items', 'exam_questions', 'religious_texts', 'content_tables',
+    'distinction_tables', 'unit_rules', 'unit_benefits', 'mindmap_nodes', 'mindmaps'
+  ) then
+    raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+  end if;
+
+  execute format('select updated_at from public.%I where id = $1 for update', p_table)
+    into v_updated_at using p_id;
+  get diagnostics v_row_count = row_count;
+
+  if coalesce(p_is_new, false) then
+    if v_row_count > 0 then
+      raise exception 'CONCURRENT_EDIT' using errcode = 'P0001';
+    end if;
+    return;
+  end if;
+
+  if p_expected_updated_at is not null then
+    if v_row_count = 0 or v_updated_at is distinct from p_expected_updated_at then
+      raise exception 'CONCURRENT_EDIT' using errcode = 'P0001';
+    end if;
+  end if;
+end;
+$$;
+revoke all on function private.cms_check_concurrency(text, text, boolean, timestamptz) from public;
+grant execute on function private.cms_check_concurrency(text, text, boolean, timestamptz)
+  to authenticated, service_role;
+
+create or replace function private.cms_assert_unit_refs(
+  p_unit_id text,
+  p_section_id text default null,
+  p_text_id text default null,
+  p_node_ids text[] default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_section_id text := nullif(btrim(coalesce(p_section_id, '')), '');
+  v_text_id text := nullif(btrim(coalesce(p_text_id, '')), '');
+begin
+  if v_section_id is not null and not exists (
+    select 1 from public.unit_sections s
+    where s.id = v_section_id and s.unit_id = p_unit_id and not s.is_deleted
+  ) then
+    raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+  end if;
+
+  if v_text_id is not null and not exists (
+    select 1 from public.religious_texts t
+    where t.id = v_text_id and t.unit_id = p_unit_id and not t.is_deleted
+  ) then
+    raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+  end if;
+
+  if p_node_ids is not null and cardinality(p_node_ids) > 0 and exists (
+    select 1 from unnest(p_node_ids) as ref(node_id)
+    where not exists (
+      select 1 from public.knowledge_nodes kn
+      where kn.id = ref.node_id and kn.unit_id = p_unit_id and not kn.is_deleted
+    )
+  ) then
+    raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+  end if;
+end;
+$$;
+revoke all on function private.cms_assert_unit_refs(text, text, text, text[]) from public;
+grant execute on function private.cms_assert_unit_refs(text, text, text, text[])
+  to authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- Generic row writer (simple content tables + mindmaps)
 -- ---------------------------------------------------------------------------
@@ -101,7 +190,7 @@ create or replace function private.cms_write_generic_row(
   p_unit_id text,
   p_snapshot jsonb
 )
-returns void
+returns timestamptz
 language plpgsql
 security definer
 set search_path = ''
@@ -109,6 +198,7 @@ as $$
 declare
   v_id text := p_snapshot ->> 'id';
   v_written text;
+  v_updated_at timestamptz;
 begin
   if v_id is null or length(btrim(v_id)) = 0 then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
@@ -126,13 +216,13 @@ begin
       position = excluded.position,
       is_deleted = false
     where public.unit_sections.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'lesson_blocks' then
     insert into public.lesson_blocks (
       id, unit_id, section_id, kind, body, emphasis, node_ids, position, status, is_deleted
     )
     values (
-      v_id, p_unit_id, p_snapshot ->> 'section_id',
+      v_id, p_unit_id, nullif(btrim(coalesce(p_snapshot ->> 'section_id', '')), ''),
       coalesce(p_snapshot ->> 'kind', 'narrative')::public.lesson_block_kind,
       p_snapshot ->> 'body',
       coalesce(p_snapshot -> 'emphasis', '[]'::jsonb),
@@ -147,19 +237,20 @@ begin
       section_id = excluded.section_id,
       kind = excluded.kind,
       body = excluded.body,
-      emphasis = excluded.emphasis,
-      node_ids = excluded.node_ids,
+      emphasis = case when p_snapshot ? 'emphasis' then excluded.emphasis else public.lesson_blocks.emphasis end,
+      node_ids = case when p_snapshot ? 'node_ids' then excluded.node_ids else public.lesson_blocks.node_ids end,
       position = excluded.position,
       status = excluded.status,
       is_deleted = false
     where public.lesson_blocks.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'memorization_summaries' then
     insert into public.memorization_summaries (
       id, unit_id, section_id, body, emphasis, node_ids, position, status, is_deleted
     )
     values (
-      v_id, p_unit_id, p_snapshot ->> 'section_id', p_snapshot ->> 'body',
+      v_id, p_unit_id, nullif(btrim(coalesce(p_snapshot ->> 'section_id', '')), ''),
+      p_snapshot ->> 'body',
       coalesce(p_snapshot -> 'emphasis', '[]'::jsonb),
       coalesce(array(
         select jsonb_array_elements_text(coalesce(p_snapshot -> 'node_ids', '[]'::jsonb))
@@ -171,13 +262,13 @@ begin
     on conflict (id) do update set
       section_id = excluded.section_id,
       body = excluded.body,
-      emphasis = excluded.emphasis,
-      node_ids = excluded.node_ids,
+      emphasis = case when p_snapshot ? 'emphasis' then excluded.emphasis else public.memorization_summaries.emphasis end,
+      node_ids = case when p_snapshot ? 'node_ids' then excluded.node_ids else public.memorization_summaries.node_ids end,
       position = excluded.position,
       status = excluded.status,
       is_deleted = false
     where public.memorization_summaries.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'flashcards' then
     insert into public.flashcards (
       id, unit_id, front, back, card_type, sibling_group, node_ids, position, status, is_deleted
@@ -196,13 +287,13 @@ begin
       front = excluded.front,
       back = excluded.back,
       card_type = excluded.card_type,
-      sibling_group = excluded.sibling_group,
-      node_ids = excluded.node_ids,
+      sibling_group = case when p_snapshot ? 'sibling_group' then excluded.sibling_group else public.flashcards.sibling_group end,
+      node_ids = case when p_snapshot ? 'node_ids' then excluded.node_ids else public.flashcards.node_ids end,
       position = excluded.position,
       status = excluded.status,
       is_deleted = false
     where public.flashcards.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'religious_texts' then
     insert into public.religious_texts (
       id, unit_id, kind, body, reference, surah, ayah, source_kind,
@@ -226,19 +317,20 @@ begin
       surah = excluded.surah,
       ayah = excluded.ayah,
       source_kind = excluded.source_kind,
-      usage = excluded.usage,
-      primary_node_id = excluded.primary_node_id,
+      usage = case when p_snapshot ? 'usage' then excluded.usage else public.religious_texts.usage end,
+      primary_node_id = case when p_snapshot ? 'primary_node_id' then excluded.primary_node_id else public.religious_texts.primary_node_id end,
       position = excluded.position,
       is_deleted = false
     where public.religious_texts.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'content_tables' then
     insert into public.content_tables (
       id, unit_id, section_id, title, table_type, is_comparison_matrix,
       header, rows, node_ids, position, status, is_deleted
     )
     values (
-      v_id, p_unit_id, p_snapshot ->> 'section_id', p_snapshot ->> 'title',
+      v_id, p_unit_id, nullif(btrim(coalesce(p_snapshot ->> 'section_id', '')), ''),
+      p_snapshot ->> 'title',
       coalesce(p_snapshot ->> 'table_type', 'structured_content'),
       coalesce((p_snapshot ->> 'is_comparison_matrix')::boolean, false),
       coalesce(p_snapshot -> 'header', '[]'::jsonb),
@@ -257,19 +349,20 @@ begin
       is_comparison_matrix = excluded.is_comparison_matrix,
       header = excluded.header,
       rows = excluded.rows,
-      node_ids = excluded.node_ids,
+      node_ids = case when p_snapshot ? 'node_ids' then excluded.node_ids else public.content_tables.node_ids end,
       position = excluded.position,
       status = excluded.status,
       is_deleted = false
     where public.content_tables.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'distinction_tables' then
     insert into public.distinction_tables (
       id, unit_id, section_id, title, columns, rows, golden_rule,
       node_ids, position, status, is_deleted
     )
     values (
-      v_id, p_unit_id, p_snapshot ->> 'section_id', p_snapshot ->> 'title',
+      v_id, p_unit_id, nullif(btrim(coalesce(p_snapshot ->> 'section_id', '')), ''),
+      p_snapshot ->> 'title',
       coalesce(p_snapshot -> 'columns', '[]'::jsonb),
       coalesce(p_snapshot -> 'rows', '[]'::jsonb),
       p_snapshot ->> 'golden_rule',
@@ -286,12 +379,12 @@ begin
       columns = excluded.columns,
       rows = excluded.rows,
       golden_rule = excluded.golden_rule,
-      node_ids = excluded.node_ids,
+      node_ids = case when p_snapshot ? 'node_ids' then excluded.node_ids else public.distinction_tables.node_ids end,
       position = excluded.position,
       status = excluded.status,
       is_deleted = false
     where public.distinction_tables.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'unit_rules' then
     insert into public.unit_rules (
       id, unit_id, title, body, keywords, position, is_deleted
@@ -307,11 +400,11 @@ begin
     on conflict (id) do update set
       title = excluded.title,
       body = excluded.body,
-      keywords = excluded.keywords,
+      keywords = case when p_snapshot ? 'keywords' then excluded.keywords else public.unit_rules.keywords end,
       position = excluded.position,
       is_deleted = false
     where public.unit_rules.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'unit_benefits' then
     insert into public.unit_benefits (
       id, unit_id, title, body, keywords, position, is_deleted
@@ -327,17 +420,23 @@ begin
     on conflict (id) do update set
       title = excluded.title,
       body = excluded.body,
-      keywords = excluded.keywords,
+      keywords = case when p_snapshot ? 'keywords' then excluded.keywords else public.unit_benefits.keywords end,
       position = excluded.position,
       is_deleted = false
     where public.unit_benefits.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'mindmap_nodes' then
+    if not exists (
+      select 1 from public.mindmaps m
+      where m.id = (p_snapshot ->> 'mindmap_id') and m.unit_id = p_unit_id
+    ) then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
     insert into public.mindmap_nodes (
       id, mindmap_id, parent_id, title, node_ids, position, is_deleted
     )
     values (
-      v_id, p_snapshot ->> 'mindmap_id', p_snapshot ->> 'parent_id',
+      v_id, p_snapshot ->> 'mindmap_id', nullif(btrim(coalesce(p_snapshot ->> 'parent_id', '')), ''),
       p_snapshot ->> 'title',
       coalesce(array(
         select jsonb_array_elements_text(coalesce(p_snapshot -> 'node_ids', '[]'::jsonb))
@@ -348,11 +447,11 @@ begin
     on conflict (id) do update set
       parent_id = excluded.parent_id,
       title = excluded.title,
-      node_ids = excluded.node_ids,
+      node_ids = case when p_snapshot ? 'node_ids' then excluded.node_ids else public.mindmap_nodes.node_ids end,
       position = excluded.position,
       is_deleted = false
     where public.mindmap_nodes.mindmap_id = excluded.mindmap_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   elsif p_table = 'mindmaps' then
     insert into public.mindmaps (
       id, unit_id, title, map_type, root_title, official_alignment, is_deleted
@@ -365,10 +464,10 @@ begin
       title = excluded.title,
       map_type = excluded.map_type,
       root_title = excluded.root_title,
-      official_alignment = excluded.official_alignment,
+      official_alignment = case when p_snapshot ? 'official_alignment' then excluded.official_alignment else public.mindmaps.official_alignment end,
       is_deleted = false
     where public.mindmaps.unit_id = excluded.unit_id
-    returning id into v_written;
+    returning id, updated_at into v_written, v_updated_at;
   else
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
@@ -376,6 +475,7 @@ begin
   if v_written is null then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
+  return v_updated_at;
 end;
 $$;
 revoke all on function private.cms_write_generic_row(text, text, jsonb) from public;
@@ -383,25 +483,168 @@ grant execute on function private.cms_write_generic_row(text, text, jsonb)
   to authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
+-- Composite snapshot builders (for delete & legacy restore)
+-- ---------------------------------------------------------------------------
+create or replace function private.cms_practice_snapshot(p_id text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_item public.practice_items%rowtype;
+  v_key public.practice_answer_keys%rowtype;
+  v_has_key boolean := false;
+  v_choices jsonb := '[]'::jsonb;
+begin
+  select * into v_item from public.practice_items where id = p_id;
+  if not found then
+    return null;
+  end if;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object('id', c.choice_id, 'body', c.body)
+      order by c.position
+    ),
+    '[]'::jsonb
+  )
+  into v_choices
+  from public.practice_choices c
+  where c.practice_id = p_id;
+
+  select * into v_key from public.practice_answer_keys where practice_id = p_id;
+  v_has_key := found;
+
+  return jsonb_build_object(
+    'id', v_item.id,
+    'unit_id', v_item.unit_id,
+    'kind', v_item.kind::text,
+    'prompt', v_item.prompt,
+    'skill', v_item.skill,
+    'difficulty', v_item.difficulty,
+    'selectionMode', v_item.selection_mode,
+    'choices', v_choices,
+    'correctChoiceIds', case when v_has_key then to_jsonb(v_key.correct_choice_ids) else '[]'::jsonb end,
+    'modelAnswer', case when v_has_key then coalesce(v_key.model_answer, '') else '' end,
+    'selfCheckCriteria', case when v_has_key then to_jsonb(v_key.self_check_criteria) else '[]'::jsonb end,
+    'explanation', case when v_has_key then coalesce(v_key.explanation, '') else '' end,
+    'primaryNodeId', v_item.primary_node_id,
+    'secondaryNodeIds', to_jsonb(v_item.secondary_node_ids),
+    'textId', v_item.text_id,
+    'countsForMastery', v_item.counts_for_mastery,
+    'source', v_item.source,
+    'position', v_item.position,
+    'status', v_item.status::text
+  );
+end;
+$$;
+revoke all on function private.cms_practice_snapshot(text) from public;
+grant execute on function private.cms_practice_snapshot(text) to authenticated, service_role;
+
+create or replace function private.cms_exam_snapshot(p_id text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_q public.exam_questions%rowtype;
+  v_subs jsonb := '[]'::jsonb;
+begin
+  select * into v_q from public.exam_questions where id = p_id;
+  if not found then
+    return null;
+  end if;
+
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', sq.id,
+        'label', sq.label,
+        'prompt', sq.prompt,
+        'commandVerb', sq.command_verb,
+        'nodeIds', to_jsonb(sq.node_ids),
+        'modelAnswer', coalesce(ma.model_answer, ''),
+        'criteria', to_jsonb(coalesce(ma.self_check_criteria, '{}'::text[])),
+        'position', sq.position
+      )
+      order by sq.position
+    ),
+    '[]'::jsonb
+  )
+  into v_subs
+  from public.exam_sub_questions sq
+  left join public.exam_model_answers ma on ma.sub_question_id = sq.id
+  where sq.question_id = p_id and not sq.is_deleted;
+
+  return jsonb_build_object(
+    'id', v_q.id,
+    'unit_id', v_q.unit_id,
+    'kind', v_q.kind::text,
+    'year', v_q.year,
+    'topic', v_q.topic,
+    'passage', v_q.passage,
+    'prompt', v_q.prompt,
+    'methodologyTip', v_q.methodology_tip,
+    'textId', v_q.text_id,
+    'source', v_q.source,
+    'position', v_q.position,
+    'status', v_q.status::text,
+    'subQuestions', v_subs
+  );
+end;
+$$;
+revoke all on function private.cms_exam_snapshot(text) from public;
+grant execute on function private.cms_exam_snapshot(text) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
 -- Practice item composite writer (item + choices + answer key)
 -- ---------------------------------------------------------------------------
 create or replace function private.cms_write_practice(
   p_unit_id text,
   p_id text,
-  p_values jsonb
+  p_values jsonb,
+  p_enforce_active_refs boolean default true
 )
-returns void
+returns timestamptz
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_written text;
+  v_updated_at timestamptz;
   v_mode text := coalesce(p_values ->> 'selectionMode', 'single');
+  v_status text := coalesce(p_values ->> 'status', 'published');
+  v_primary_node text := nullif(btrim(coalesce(p_values ->> 'primaryNodeId', '')), '');
+  v_secondary_nodes text[] := coalesce(array(
+    select nullif(btrim(x), '')
+    from jsonb_array_elements_text(coalesce(p_values -> 'secondaryNodeIds', '[]'::jsonb)) as x
+    where nullif(btrim(x), '') is not null
+  ), '{}'::text[]);
+  v_text_id text := nullif(btrim(coalesce(p_values ->> 'textId', '')), '');
   v_correct text[] := '{}'::text[];
   v_has_key boolean := false;
   v_model_answer text := nullif(btrim(coalesce(p_values ->> 'modelAnswer', '')), '');
+  v_choice_count int := 0;
+  v_distinct_choice_count int := 0;
 begin
+  if v_mode not in ('single', 'multiple', 'open') or v_status not in ('draft', 'published', 'archived') then
+    raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+  end if;
+
+  if p_enforce_active_refs then
+    perform private.cms_assert_unit_refs(
+      p_unit_id,
+      null,
+      v_text_id,
+      case when v_primary_node is not null then array[v_primary_node] || v_secondary_nodes else v_secondary_nodes end
+    );
+  end if;
+
   insert into public.practice_items (
     id, unit_id, kind, prompt, skill, difficulty, selection_mode,
     primary_node_id, secondary_node_ids, text_id, counts_for_mastery,
@@ -412,18 +655,16 @@ begin
     p_unit_id,
     coalesce(p_values ->> 'kind', 'practice')::public.practice_kind,
     p_values ->> 'prompt',
-    p_values ->> 'skill',
+    nullif(btrim(coalesce(p_values ->> 'skill', '')), ''),
     coalesce((p_values ->> 'difficulty')::int, 2),
     v_mode,
-    p_values ->> 'primaryNodeId',
-    coalesce(array(
-      select jsonb_array_elements_text(coalesce(p_values -> 'secondaryNodeIds', '[]'::jsonb))
-    ), '{}'::text[]),
-    p_values ->> 'textId',
+    v_primary_node,
+    v_secondary_nodes,
+    v_text_id,
     coalesce((p_values ->> 'countsForMastery')::boolean, true),
-    p_values ->> 'source',
+    nullif(btrim(coalesce(p_values ->> 'source', '')), ''),
     coalesce((p_values ->> 'position')::int, 0),
-    coalesce(p_values ->> 'status', 'published')::public.content_status,
+    v_status::public.content_status,
     false
   )
   on conflict (id) do update set
@@ -441,7 +682,7 @@ begin
     status = excluded.status,
     is_deleted = false
   where public.practice_items.unit_id = excluded.unit_id
-  returning id into v_written;
+  returning id, updated_at into v_written, v_updated_at;
 
   if v_written is null then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
@@ -461,11 +702,42 @@ begin
   end if;
 
   if v_mode = 'open' then
+    if v_status = 'published' and v_model_answer is null then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
     v_has_key := v_model_answer is not null;
   else
+    select count(*), count(distinct choice_id)
+    into v_choice_count, v_distinct_choice_count
+    from public.practice_choices
+    where practice_id = p_id;
+
+    if v_choice_count <> v_distinct_choice_count then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
+
     v_correct := coalesce(array(
       select jsonb_array_elements_text(coalesce(p_values -> 'correctChoiceIds', '[]'::jsonb))
     ), '{}'::text[]);
+
+    if v_status = 'published' then
+      if v_choice_count < 2 or cardinality(v_correct) = 0 then
+        raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+      end if;
+      if v_mode = 'single' and cardinality(v_correct) <> 1 then
+        raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+      end if;
+      if exists (
+        select 1 from unnest(v_correct) as selected(choice_id)
+        where not exists (
+          select 1 from public.practice_choices c
+          where c.practice_id = p_id and c.choice_id = selected.choice_id
+        )
+      ) then
+        raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+      end if;
+    end if;
+
     v_has_key := cardinality(v_correct) > 0 and not exists (
       select 1 from unnest(v_correct) as selected(choice_id)
       where not exists (
@@ -499,17 +771,20 @@ begin
   else
     delete from public.practice_answer_keys where practice_id = p_id;
   end if;
+
+  return v_updated_at;
 end;
 $$;
-revoke all on function private.cms_write_practice(text, text, jsonb) from public;
-grant execute on function private.cms_write_practice(text, text, jsonb)
+revoke all on function private.cms_write_practice(text, text, jsonb, boolean) from public;
+grant execute on function private.cms_write_practice(text, text, jsonb, boolean)
   to authenticated, service_role;
 
 create or replace function public.cms_save_practice(
   p_unit_id text,
   p_id text,
   p_is_new boolean,
-  p_values jsonb
+  p_values jsonb,
+  p_expected_updated_at timestamptz default null
 )
 returns jsonb
 language plpgsql
@@ -519,12 +794,14 @@ as $$
 declare
   v_actor uuid := private.require_cms_admin();
   v_snapshot jsonb;
+  v_updated_at timestamptz;
 begin
   perform private.cms_assert_unit(p_unit_id);
   if p_id is null or length(btrim(p_id)) < 2 then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
-  perform private.cms_write_practice(p_unit_id, p_id, p_values);
+  perform private.cms_check_concurrency('practice_items', p_id, p_is_new, p_expected_updated_at);
+  v_updated_at := private.cms_write_practice(p_unit_id, p_id, p_values, true);
   v_snapshot := p_values || jsonb_build_object('id', p_id);
   perform private.cms_record_revision(
     v_actor,
@@ -534,11 +811,11 @@ begin
     case when coalesce(p_is_new, false) then 'create' else 'update' end,
     v_snapshot
   );
-  return jsonb_build_object('id', p_id);
+  return jsonb_build_object('id', p_id, 'updated_at', v_updated_at);
 end;
 $$;
-revoke all on function public.cms_save_practice(text, text, boolean, jsonb) from public, anon;
-grant execute on function public.cms_save_practice(text, text, boolean, jsonb) to authenticated;
+revoke all on function public.cms_save_practice(text, text, boolean, jsonb, timestamptz) from public, anon;
+grant execute on function public.cms_save_practice(text, text, boolean, jsonb, timestamptz) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Exam question composite writer (question + sub-questions + model answers)
@@ -546,7 +823,8 @@ grant execute on function public.cms_save_practice(text, text, boolean, jsonb) t
 create or replace function private.cms_write_exam(
   p_unit_id text,
   p_id text,
-  p_values jsonb
+  p_values jsonb,
+  p_enforce_active_refs boolean default true
 )
 returns jsonb
 language plpgsql
@@ -555,6 +833,9 @@ set search_path = ''
 as $$
 declare
   v_written text;
+  v_updated_at timestamptz;
+  v_status text := coalesce(p_values ->> 'status', 'draft');
+  v_text_id text := nullif(btrim(coalesce(p_values ->> 'textId', '')), '');
   v_all_ids text[] := '{}'::text[];
   v_active_ids text[] := '{}'::text[];
   v_kept_ids text[] := '{}'::text[];
@@ -563,9 +844,32 @@ declare
   v_sub jsonb;
   v_sub_ord bigint;
   v_sub_id text;
+  v_sub_written text;
+  v_sub_nodes text[];
   v_answer text;
   v_removed text[];
 begin
+  if v_status not in ('draft', 'published', 'archived') then
+    raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+  end if;
+
+  if jsonb_typeof(coalesce(p_values -> 'subQuestions', '[]'::jsonb)) <> 'array'
+     or jsonb_array_length(coalesce(p_values -> 'subQuestions', '[]'::jsonb)) = 0 then
+    raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+  end if;
+
+  if p_enforce_active_refs then
+    select coalesce(array_agg(n), '{}'::text[])
+    into v_sub_nodes
+    from (
+      select jsonb_array_elements_text(coalesce(sq.value -> 'nodeIds', '[]'::jsonb)) as n
+      from jsonb_array_elements(coalesce(p_values -> 'subQuestions', '[]'::jsonb)) as sq(value)
+    ) as sub_nodes
+    where nullif(btrim(n), '') is not null;
+
+    perform private.cms_assert_unit_refs(p_unit_id, null, v_text_id, v_sub_nodes);
+  end if;
+
   insert into public.exam_questions (
     id, unit_id, kind, year, topic, passage, prompt, methodology_tip,
     text_id, source, position, status, is_deleted
@@ -575,14 +879,14 @@ begin
     p_unit_id,
     coalesce(p_values ->> 'kind', 'suggested')::public.exam_question_kind,
     nullif(p_values ->> 'year', '')::int,
-    p_values ->> 'topic',
-    p_values ->> 'passage',
+    nullif(btrim(coalesce(p_values ->> 'topic', '')), ''),
+    nullif(btrim(coalesce(p_values ->> 'passage', '')), ''),
     p_values ->> 'prompt',
-    p_values ->> 'methodologyTip',
-    p_values ->> 'textId',
-    p_values ->> 'source',
+    nullif(btrim(coalesce(p_values ->> 'methodologyTip', '')), ''),
+    v_text_id,
+    nullif(btrim(coalesce(p_values ->> 'source', '')), ''),
     coalesce((p_values ->> 'position')::int, 0),
-    coalesce(p_values ->> 'status', 'draft')::public.content_status,
+    v_status::public.content_status,
     false
   )
   on conflict (id) do update set
@@ -598,7 +902,7 @@ begin
     status = excluded.status,
     is_deleted = false
   where public.exam_questions.unit_id = excluded.unit_id
-  returning id into v_written;
+  returning id, updated_at into v_written, v_updated_at;
 
   if v_written is null then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
@@ -624,11 +928,18 @@ begin
       loop
         v_seq := v_seq + 1;
         v_sub_id := p_id || '-S' || lpad(v_seq::text, 2, '0');
-        exit when not (v_sub_id = any(v_all_ids)) and not (v_sub_id = any(v_kept_ids));
+        exit when not exists (select 1 from public.exam_sub_questions esq where esq.id = v_sub_id)
+          and not (v_sub_id = any(v_kept_ids));
       end loop;
     end if;
     v_kept_ids := array_append(v_kept_ids, v_sub_id);
 
+    v_answer := coalesce(v_sub ->> 'modelAnswer', '');
+    if v_status = 'published' and btrim(v_answer) = '' then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
+
+    v_sub_written := null;
     if v_sub ? 'nodeIds' then
       insert into public.exam_sub_questions (
         id, question_id, label, prompt, command_verb, node_ids, position, is_deleted
@@ -646,13 +957,14 @@ begin
         false
       )
       on conflict (id) do update set
-        question_id = excluded.question_id,
         label = excluded.label,
         prompt = excluded.prompt,
         command_verb = excluded.command_verb,
         node_ids = excluded.node_ids,
         position = excluded.position,
-        is_deleted = false;
+        is_deleted = false
+      where public.exam_sub_questions.question_id = excluded.question_id
+      returning id into v_sub_written;
     else
       insert into public.exam_sub_questions (
         id, question_id, label, prompt, command_verb, position, is_deleted
@@ -667,15 +979,19 @@ begin
         false
       )
       on conflict (id) do update set
-        question_id = excluded.question_id,
         label = excluded.label,
         prompt = excluded.prompt,
         command_verb = excluded.command_verb,
         position = excluded.position,
-        is_deleted = false;
+        is_deleted = false
+      where public.exam_sub_questions.question_id = excluded.question_id
+      returning id into v_sub_written;
     end if;
 
-    v_answer := coalesce(v_sub ->> 'modelAnswer', '');
+    if v_sub_written is null then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
+
     if btrim(v_answer) <> '' then
       insert into public.exam_model_answers (
         sub_question_id, model_answer, self_check_criteria, updated_at
@@ -712,18 +1028,22 @@ begin
     where id = any(v_removed);
   end if;
 
-  return p_values || jsonb_build_object('id', p_id, 'subQuestions', v_resolved);
+  return jsonb_build_object(
+    'snapshot', p_values || jsonb_build_object('id', p_id, 'subQuestions', v_resolved),
+    'updated_at', v_updated_at
+  );
 end;
 $$;
-revoke all on function private.cms_write_exam(text, text, jsonb) from public;
-grant execute on function private.cms_write_exam(text, text, jsonb)
+revoke all on function private.cms_write_exam(text, text, jsonb, boolean) from public;
+grant execute on function private.cms_write_exam(text, text, jsonb, boolean)
   to authenticated, service_role;
 
 create or replace function public.cms_save_exam(
   p_unit_id text,
   p_id text,
   p_is_new boolean,
-  p_values jsonb
+  p_values jsonb,
+  p_expected_updated_at timestamptz default null
 )
 returns jsonb
 language plpgsql
@@ -732,13 +1052,16 @@ set search_path = ''
 as $$
 declare
   v_actor uuid := private.require_cms_admin();
+  v_result jsonb;
   v_snapshot jsonb;
 begin
   perform private.cms_assert_unit(p_unit_id);
   if p_id is null or length(btrim(p_id)) < 2 then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
-  v_snapshot := private.cms_write_exam(p_unit_id, p_id, p_values);
+  perform private.cms_check_concurrency('exam_questions', p_id, p_is_new, p_expected_updated_at);
+  v_result := private.cms_write_exam(p_unit_id, p_id, p_values, true);
+  v_snapshot := v_result -> 'snapshot';
   perform private.cms_record_revision(
     v_actor,
     p_unit_id,
@@ -747,11 +1070,11 @@ begin
     case when coalesce(p_is_new, false) then 'create' else 'update' end,
     v_snapshot
   );
-  return jsonb_build_object('id', p_id);
+  return jsonb_build_object('id', p_id, 'updated_at', v_result -> 'updated_at');
 end;
 $$;
-revoke all on function public.cms_save_exam(text, text, boolean, jsonb) from public, anon;
-grant execute on function public.cms_save_exam(text, text, boolean, jsonb) to authenticated;
+revoke all on function public.cms_save_exam(text, text, boolean, jsonb, timestamptz) from public, anon;
+grant execute on function public.cms_save_exam(text, text, boolean, jsonb, timestamptz) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Single-table CMS saves (validated + Zod-parsed values arrive as JSON)
@@ -761,7 +1084,8 @@ create or replace function public.cms_save_content(
   p_unit_id text,
   p_id text,
   p_is_new boolean,
-  p_values jsonb
+  p_values jsonb,
+  p_expected_updated_at timestamptz default null
 )
 returns jsonb
 language plpgsql
@@ -772,10 +1096,13 @@ declare
   v_actor uuid := private.require_cms_admin();
   v_table text;
   v_snapshot jsonb;
+  v_extra jsonb := '{}'::jsonb;
   v_unit_title text;
   v_map_id text;
   v_parent_id text;
+  v_section_id text;
   v_rows jsonb;
+  v_updated_at timestamptz;
 begin
   perform private.cms_assert_unit(p_unit_id);
   if p_id is null or length(btrim(p_id)) < 2 then
@@ -784,6 +1111,7 @@ begin
 
   if p_entity = 'section' then
     v_table := 'unit_sections';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'title', p_values ->> 'title', 'intro', p_values ->> 'intro',
@@ -792,27 +1120,43 @@ begin
     );
   elsif p_entity = 'lesson_block' then
     v_table := 'lesson_blocks';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    v_section_id := nullif(btrim(coalesce(p_values ->> 'sectionId', '')), '');
+    perform private.cms_assert_unit_refs(p_unit_id, v_section_id, null, null);
+    select jsonb_build_object('emphasis', emphasis, 'node_ids', to_jsonb(node_ids))
+    into v_extra
+    from public.lesson_blocks where id = p_id and unit_id = p_unit_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'kind', coalesce(p_values ->> 'kind', 'narrative'),
-      'section_id', p_values ->> 'sectionId',
+      'section_id', v_section_id,
       'body', p_values ->> 'body',
       'position', coalesce((p_values ->> 'position')::int, 0),
       'status', coalesce(p_values ->> 'status', 'published'),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'memorization' then
     v_table := 'memorization_summaries';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    v_section_id := nullif(btrim(coalesce(p_values ->> 'sectionId', '')), '');
+    perform private.cms_assert_unit_refs(p_unit_id, v_section_id, null, null);
+    select jsonb_build_object('emphasis', emphasis, 'node_ids', to_jsonb(node_ids))
+    into v_extra
+    from public.memorization_summaries where id = p_id and unit_id = p_unit_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'body', p_values ->> 'body',
-      'section_id', p_values ->> 'sectionId',
+      'section_id', v_section_id,
       'position', coalesce((p_values ->> 'position')::int, 0),
       'status', coalesce(p_values ->> 'status', 'published'),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'flashcard' then
     v_table := 'flashcards';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    select jsonb_build_object('sibling_group', sibling_group, 'node_ids', to_jsonb(node_ids))
+    into v_extra
+    from public.flashcards where id = p_id and unit_id = p_unit_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'front', p_values ->> 'front', 'back', p_values ->> 'back',
@@ -820,9 +1164,13 @@ begin
       'position', coalesce((p_values ->> 'position')::int, 0),
       'status', coalesce(p_values ->> 'status', 'published'),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'religious_text' then
     v_table := 'religious_texts';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    select jsonb_build_object('usage', to_jsonb(usage), 'primary_node_id', primary_node_id)
+    into v_extra
+    from public.religious_texts where id = p_id and unit_id = p_unit_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'kind', p_values ->> 'kind', 'body', p_values ->> 'body',
@@ -831,13 +1179,19 @@ begin
       'source_kind', coalesce(nullif(p_values ->> 'sourceKind', ''), p_values ->> 'kind'),
       'position', coalesce((p_values ->> 'position')::int, 0),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'content_table' then
     v_table := 'content_tables';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    v_section_id := nullif(btrim(coalesce(p_values ->> 'sectionId', '')), '');
+    perform private.cms_assert_unit_refs(p_unit_id, v_section_id, null, null);
+    select jsonb_build_object('node_ids', to_jsonb(node_ids))
+    into v_extra
+    from public.content_tables where id = p_id and unit_id = p_unit_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'title', p_values ->> 'title',
-      'section_id', p_values ->> 'sectionId',
+      'section_id', v_section_id,
       'table_type', coalesce(p_values ->> 'tableType', 'structured_content'),
       'header', coalesce(p_values -> 'header', '[]'::jsonb),
       'rows', coalesce(p_values -> 'rows', '[]'::jsonb),
@@ -845,9 +1199,15 @@ begin
       'position', coalesce((p_values ->> 'position')::int, 0),
       'status', coalesce(p_values ->> 'status', 'published'),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'distinction_table' then
     v_table := 'distinction_tables';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    v_section_id := nullif(btrim(coalesce(p_values ->> 'sectionId', '')), '');
+    perform private.cms_assert_unit_refs(p_unit_id, v_section_id, null, null);
+    select jsonb_build_object('node_ids', to_jsonb(node_ids))
+    into v_extra
+    from public.distinction_tables where id = p_id and unit_id = p_unit_id;
     select coalesce(jsonb_agg(row_data.obj order by row_data.row_idx), '[]'::jsonb)
     into v_rows
     from (
@@ -863,32 +1223,41 @@ begin
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'title', p_values ->> 'title',
-      'section_id', p_values ->> 'sectionId',
+      'section_id', v_section_id,
       'columns', coalesce(p_values -> 'columns', '[]'::jsonb),
       'rows', v_rows,
       'golden_rule', p_values ->> 'goldenRule',
       'position', coalesce((p_values ->> 'position')::int, 0),
       'status', coalesce(p_values ->> 'status', 'published'),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'rule' then
     v_table := 'unit_rules';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    select jsonb_build_object('keywords', to_jsonb(keywords))
+    into v_extra
+    from public.unit_rules where id = p_id and unit_id = p_unit_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'title', p_values ->> 'title', 'body', p_values ->> 'body',
       'position', coalesce((p_values ->> 'position')::int, 0),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'benefit' then
     v_table := 'unit_benefits';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
+    select jsonb_build_object('keywords', to_jsonb(keywords))
+    into v_extra
+    from public.unit_benefits where id = p_id and unit_id = p_unit_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'unit_id', p_unit_id,
       'title', p_values ->> 'title', 'body', p_values ->> 'body',
       'position', coalesce((p_values ->> 'position')::int, 0),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   elsif p_entity = 'mindmap' then
     v_table := 'mindmap_nodes';
+    perform private.cms_check_concurrency(v_table, p_id, p_is_new, p_expected_updated_at);
     select id into v_map_id
     from public.mindmaps
     where unit_id = p_unit_id;
@@ -910,29 +1279,40 @@ begin
         null,
         false
       )
-      on conflict (unit_id) do nothing;
+      on conflict (unit_id) do update set is_deleted = false;
       select id into v_map_id
       from public.mindmaps
       where unit_id = p_unit_id;
       if v_map_id is null then
         raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
       end if;
+    else
+      update public.mindmaps set is_deleted = false where id = v_map_id and is_deleted;
     end if;
     v_parent_id := nullif(btrim(coalesce(p_values ->> 'parentId', '')), '');
     if v_parent_id = p_id then
       v_parent_id := null;
     end if;
+    if v_parent_id is not null and not exists (
+      select 1 from public.mindmap_nodes mn
+      where mn.id = v_parent_id and mn.mindmap_id = v_map_id and not mn.is_deleted
+    ) then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
+    select jsonb_build_object('node_ids', to_jsonb(node_ids))
+    into v_extra
+    from public.mindmap_nodes where id = p_id and mindmap_id = v_map_id;
     v_snapshot := jsonb_build_object(
       'id', p_id, 'mindmap_id', v_map_id, 'parent_id', v_parent_id,
       'title', p_values ->> 'title',
       'position', coalesce((p_values ->> 'position')::int, 0),
       'is_deleted', false
-    );
+    ) || coalesce(v_extra, '{}'::jsonb);
   else
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
 
-  perform private.cms_write_generic_row(v_table, p_unit_id, v_snapshot);
+  v_updated_at := private.cms_write_generic_row(v_table, p_unit_id, v_snapshot);
   perform private.cms_record_revision(
     v_actor,
     p_unit_id,
@@ -941,17 +1321,18 @@ begin
     case when coalesce(p_is_new, false) then 'create' else 'update' end,
     v_snapshot
   );
-  return jsonb_build_object('id', p_id);
+  return jsonb_build_object('id', p_id, 'updated_at', v_updated_at);
 end;
 $$;
-revoke all on function public.cms_save_content(text, text, text, boolean, jsonb) from public, anon;
-grant execute on function public.cms_save_content(text, text, text, boolean, jsonb) to authenticated;
+revoke all on function public.cms_save_content(text, text, text, boolean, jsonb, timestamptz) from public, anon;
+grant execute on function public.cms_save_content(text, text, text, boolean, jsonb, timestamptz) to authenticated;
 
 create or replace function public.cms_save_mindmap_meta(
   p_unit_id text,
   p_title text,
   p_root_title text,
-  p_map_type text
+  p_map_type text,
+  p_expected_updated_at timestamptz default null
 )
 returns jsonb
 language plpgsql
@@ -961,10 +1342,16 @@ as $$
 declare
   v_actor uuid := private.require_cms_admin();
   v_id text;
+  v_updated_at timestamptz;
+  v_alignment text;
   v_snapshot jsonb;
 begin
   perform private.cms_assert_unit(p_unit_id);
   v_id := p_unit_id || '-MINDMAP';
+  if p_expected_updated_at is not null then
+    perform private.cms_check_concurrency('mindmaps', v_id, false, p_expected_updated_at);
+  end if;
+
   insert into public.mindmaps (id, unit_id, title, root_title, map_type, is_deleted)
   values (v_id, p_unit_id, p_title, p_root_title, p_map_type, false)
   on conflict (id) do update set
@@ -973,26 +1360,29 @@ begin
     map_type = excluded.map_type,
     is_deleted = false
   where public.mindmaps.unit_id = excluded.unit_id
-  returning id into v_id;
+  returning id, updated_at, official_alignment into v_id, v_updated_at, v_alignment;
+
   if v_id is null then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
+
   v_snapshot := jsonb_build_object(
-    'id', p_unit_id || '-MINDMAP',
+    'id', v_id,
     'unit_id', p_unit_id,
     'title', p_title,
     'root_title', p_root_title,
     'map_type', p_map_type,
+    'official_alignment', v_alignment,
     'is_deleted', false
   );
   perform private.cms_record_revision(
-    v_actor, p_unit_id, 'mindmaps', p_unit_id || '-MINDMAP', 'update', v_snapshot
+    v_actor, p_unit_id, 'mindmaps', v_id, 'update', v_snapshot
   );
-  return jsonb_build_object('id', p_unit_id || '-MINDMAP');
+  return jsonb_build_object('id', v_id, 'updated_at', v_updated_at);
 end;
 $$;
-revoke all on function public.cms_save_mindmap_meta(text, text, text, text) from public, anon;
-grant execute on function public.cms_save_mindmap_meta(text, text, text, text) to authenticated;
+revoke all on function public.cms_save_mindmap_meta(text, text, text, text, timestamptz) from public, anon;
+grant execute on function public.cms_save_mindmap_meta(text, text, text, text, timestamptz) to authenticated;
 
 create or replace function public.cms_delete_content(
   p_entity text,
@@ -1026,9 +1416,15 @@ begin
       raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end case;
 
-  execute format(
-    'select to_jsonb(t) from public.%I t where t.id = $1', v_table
-  ) into v_existing using p_id;
+  if v_table = 'practice_items' then
+    v_existing := private.cms_practice_snapshot(p_id);
+  elsif v_table = 'exam_questions' then
+    v_existing := private.cms_exam_snapshot(p_id);
+  else
+    execute format(
+      'select to_jsonb(t) from public.%I t where t.id = $1', v_table
+    ) into v_existing using p_id;
+  end if;
 
   if v_existing is null then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
@@ -1073,6 +1469,7 @@ declare
   v_rev record;
   v_snapshot jsonb;
   v_new_snapshot jsonb;
+  v_result jsonb;
 begin
   select unit_id, entity_table, entity_id, snapshot
   into v_rev
@@ -1103,13 +1500,59 @@ begin
   perform private.cms_assert_unit(v_rev.unit_id);
 
   if v_rev.entity_table = 'practice_items' and v_snapshot ? 'selectionMode' then
-    perform private.cms_write_practice(v_rev.unit_id, v_rev.entity_id, v_snapshot);
+    perform private.cms_write_practice(v_rev.unit_id, v_rev.entity_id, v_snapshot, false);
     v_new_snapshot := v_snapshot;
+  elsif v_rev.entity_table = 'practice_items' and v_snapshot ? 'selection_mode' then
+    update public.practice_items
+    set
+      kind = coalesce(v_snapshot ->> 'kind', 'practice')::public.practice_kind,
+      prompt = v_snapshot ->> 'prompt',
+      skill = v_snapshot ->> 'skill',
+      difficulty = coalesce((v_snapshot ->> 'difficulty')::int, 2),
+      selection_mode = coalesce(v_snapshot ->> 'selection_mode', 'single'),
+      primary_node_id = v_snapshot ->> 'primary_node_id',
+      secondary_node_ids = coalesce(array(
+        select jsonb_array_elements_text(coalesce(v_snapshot -> 'secondary_node_ids', '[]'::jsonb))
+      ), '{}'::text[]),
+      text_id = v_snapshot ->> 'text_id',
+      counts_for_mastery = coalesce((v_snapshot ->> 'counts_for_mastery')::boolean, true),
+      source = v_snapshot ->> 'source',
+      position = coalesce((v_snapshot ->> 'position')::int, 0),
+      status = coalesce(v_snapshot ->> 'status', 'published')::public.content_status,
+      is_deleted = false
+    where id = v_rev.entity_id and unit_id = v_rev.unit_id;
+    if not found then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
+    v_new_snapshot := private.cms_practice_snapshot(v_rev.entity_id);
   elsif v_rev.entity_table = 'exam_questions'
     and jsonb_typeof(v_snapshot -> 'subQuestions') = 'array' then
-    v_new_snapshot := private.cms_write_exam(
-      v_rev.unit_id, v_rev.entity_id, v_snapshot
+    v_result := private.cms_write_exam(
+      v_rev.unit_id, v_rev.entity_id, v_snapshot, false
     );
+    v_new_snapshot := v_result -> 'snapshot';
+  elsif v_rev.entity_table = 'exam_questions' and v_snapshot ? 'prompt' then
+    update public.exam_questions
+    set
+      kind = coalesce(v_snapshot ->> 'kind', 'suggested')::public.exam_question_kind,
+      year = nullif(v_snapshot ->> 'year', '')::int,
+      topic = v_snapshot ->> 'topic',
+      passage = v_snapshot ->> 'passage',
+      prompt = v_snapshot ->> 'prompt',
+      methodology_tip = v_snapshot ->> 'methodology_tip',
+      text_id = v_snapshot ->> 'text_id',
+      source = v_snapshot ->> 'source',
+      position = coalesce((v_snapshot ->> 'position')::int, 0),
+      status = coalesce(v_snapshot ->> 'status', 'draft')::public.content_status,
+      is_deleted = false
+    where id = v_rev.entity_id and unit_id = v_rev.unit_id;
+    if not found then
+      raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
+    end if;
+    update public.exam_sub_questions
+    set is_deleted = false
+    where question_id = v_rev.entity_id and is_deleted;
+    v_new_snapshot := private.cms_exam_snapshot(v_rev.entity_id);
   elsif v_rev.entity_table in ('practice_items', 'exam_questions') then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   else
@@ -1141,7 +1584,8 @@ create or replace function public.cms_update_unit_meta(
   p_update_official_numbers boolean,
   p_is_free boolean,
   p_status text,
-  p_position int
+  p_position int,
+  p_expected_updated_at timestamptz default null
 )
 returns jsonb
 language plpgsql
@@ -1151,10 +1595,13 @@ as $$
 declare
   v_actor uuid := private.require_cms_admin();
   v_written text;
+  v_updated_at timestamptz;
 begin
   if p_status not in ('draft', 'published', 'archived') then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
+
+  perform private.cms_check_concurrency('units', p_unit_id, false, p_expected_updated_at);
 
   update public.units
   set
@@ -1170,8 +1617,8 @@ begin
     published_at = case when p_status = 'published'
       then coalesce(published_at, now()) else null end,
     updated_by = v_actor
-  where id = p_unit_id
-  returning id into v_written;
+  where id = p_unit_id and not is_deleted
+  returning id, updated_at into v_written, v_updated_at;
 
   if v_written is null then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
@@ -1193,14 +1640,14 @@ begin
       'position', p_position
     )
   );
-  return jsonb_build_object('ok', true);
+  return jsonb_build_object('ok', true, 'updated_at', v_updated_at);
 end;
 $$;
 revoke all on function public.cms_update_unit_meta(
-  text, text, text, text, boolean, int[], boolean, boolean, text, int
+  text, text, text, text, boolean, int[], boolean, boolean, text, int, timestamptz
 ) from public, anon;
 grant execute on function public.cms_update_unit_meta(
-  text, text, text, text, boolean, int[], boolean, boolean, text, int
+  text, text, text, text, boolean, int[], boolean, boolean, text, int, timestamptz
 ) to authenticated;
 
 create or replace function public.cms_create_unit(
@@ -1324,7 +1771,9 @@ begin
         v_skipped_practice := v_skipped_practice + 1;
       end if;
     else
-      if cardinality(coalesce(v_item.correct_choice_ids, '{}'::text[])) > 0
+      if (select count(*) from public.practice_choices pc where pc.practice_id = v_item.id) >= 2
+         and cardinality(coalesce(v_item.correct_choice_ids, '{}'::text[])) > 0
+         and (v_item.selection_mode <> 'single' or cardinality(v_item.correct_choice_ids) = 1)
          and not exists (
            select 1 from unnest(coalesce(v_item.correct_choice_ids, '{}'::text[])) as cid(choice_id)
            where not exists (

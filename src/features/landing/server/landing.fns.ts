@@ -29,7 +29,7 @@ export type LandingData = {
 export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () => {
   try {
     const supabase = createSupabaseServerClient()
-    const [unitsResult, seasonResult] = await Promise.all([
+    const [unitsResult, seasonResult, plansResult] = await Promise.all([
       supabase
         .from('units')
         .select('id, app_number, title_ar, is_free, official_unit_numbers')
@@ -41,10 +41,12 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
         .select('id, name_ar, ends_on, enrollment_open, message_ar')
         .eq('is_active', true)
         .maybeSingle(),
+      supabase.from('plans').select('season_id, price_dzd, delivery_fee_dzd').eq('is_active', true),
     ])
 
     if (unitsResult.error) throw toAppError(unitsResult.error)
     if (seasonResult.error) throw toAppError(seasonResult.error)
+    if (plansResult.error) throw toAppError(plansResult.error)
 
     const units = (unitsResult.data ?? []).map<LandingUnit>((unit) => ({
       id: unit.id,
@@ -62,14 +64,7 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
       })
     }
 
-    const planResult = await supabase
-      .from('plans')
-      .select('price_dzd, delivery_fee_dzd')
-      .eq('season_id', seasonResult.data.id)
-      .eq('is_active', true)
-      .maybeSingle()
-
-    if (planResult.error) throw toAppError(planResult.error)
+    const activePlan = (plansResult.data ?? []).find((p) => p.season_id === seasonResult.data?.id)
 
     return actionSuccess({
       units,
@@ -79,8 +74,8 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
         enrollmentOpen: seasonResult.data.enrollment_open,
         messageAr: seasonResult.data.message_ar,
       },
-      priceDzd: planResult.data?.price_dzd ?? null,
-      deliveryFeeDzd: planResult.data?.delivery_fee_dzd ?? null,
+      priceDzd: activePlan?.price_dzd ?? null,
+      deliveryFeeDzd: activePlan?.delivery_fee_dzd ?? null,
     })
   } catch (error) {
     return actionFailure(error)

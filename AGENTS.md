@@ -82,22 +82,25 @@ Never build monolithic components that mix route data loading, business calculat
   3. **UI Components (`*.tsx`):** Thin, composable presentation components receiving typed props. Split complex screens (e.g., Lesson Reader, CMS Editor, Practice Runner) into dedicated sub-components per section.
 - **Route Files (`src/routes/**`) Must Stay Thin:** Route files handle routing config, loaders/guards, and top-level layout composition — delegate feature UI and logic to `src/features/<feature>/`.
 
-### Recommended Directory Structure
+### Actual Directory Structure
 
 ```text
 src/
-  routes/          # Thin TanStack Start route definitions & loaders only
-  features/        # Vertical slices by domain (auth, units, lesson, fsrs, practice, exam, billing, devices, cms, admin)
+  routes/          # Thin TanStack Start route definitions & loaders (public, _app, admin, auth)
+  features/        # Vertical slices: access, admin, auth, billing, dashboard, devices, landing, learning, legal, units
     <feature>/
       components/  # Small, focused UI components
       hooks/       # Feature-specific React hooks
       server/      # TanStack Start Server Functions (thin HTTP/auth/Zod boundaries)
       logic/       # Pure domain functions & Zod schemas (unit-tested)
-  components/ui/   # Reusable design-system primitives (Button, Card, Dialog, Tabs, Alert)
-  lib/             # Cross-cutting infrastructure (supabase, fsrs adapter, crypto, dates, env)
+  components/
+    layout/        # AppNav, Brand, icons
+    ui/            # Neo-Brutalist primitives (Button, Card, Badge, Alert, Sheet, Decorative)
+  lib/             # Infrastructure: dates, env, errors, launch-readiness, support-links, fsrs/, security/, supabase/
+  styles/          # tokens.css (Tailwind v4 @theme static design tokens)
 supabase/
   migrations/      # Versioned SQL migrations (source of schema truth)
-scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
+scripts/           # Standalone tooling (import-sot.ts, launch-check.ts)
 ```
 
 ---
@@ -107,7 +110,7 @@ scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
 ### Server Functions vs PostgreSQL Responsibilities
 
 - **TypeScript Server Functions:** Validate inputs with **Zod**, authenticate via Supabase SSR (`getClaims()`), verify RBAC role / MFA (`aal2`) / device validity, run JS domain logic (like `ts-fsrs`), and format responses.
-- **PostgreSQL Transactions / RPCs:** Own multi-table atomicity and invariants (voucher redemption, order approval + code generation, COD delivery confirmation + code activation, practice attempt recording). Never implement `ts-fsrs` inside PL/pgSQL.
+- **PostgreSQL Transactions / RPCs:** Own multi-table atomicity and invariants (voucher redemption, order approval + code generation, COD delivery confirmation + code activation, practice/exam attempt recording, atomic CMS saves/deletes/restores/publishing). Never implement `ts-fsrs` inside PL/pgSQL.
 
 ### Supabase SSR & Authentication
 
@@ -120,16 +123,16 @@ scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
 
 - **RLS enabled on every exposed table.** Students can never read another student's data or unpaid units (units > 02 without active Season Pass).
 - **Zero Answer Leakage:** Separate answer keys, explanations, and model answers into server-protected tables. **Never** ship correct answers, explanations, or model answers in initial loader/API payloads before submission or the allowed reveal action. Never rely on hiding answers in React state/CSS.
-- **Admin RBAC & MFA:** Store admin roles in DB tables (`admin_roles`), never in `user_metadata`. Owner requires TOTP MFA; sensitive admin actions must enforce `aal2` server-side and log to `admin_audit_logs`. Design RBAC to support future `order_manager` role (orders/payments/COD only — no CMS/content/settings/promo batches).
+- **Admin RBAC & MFA:** Store admin roles in DB tables (`admin_roles`: `owner`, `admin`, `order_manager`), never in `user_metadata`. Owner/admin require TOTP MFA; sensitive admin actions enforce `aal2` server-side via `private.has_aal2()` and log to `admin_audit_logs`. `order_manager` is scoped strictly to orders/payments/COD (`private.is_order_staff()`) — zero access to CMS, settings, content reports, or promo voucher batches.
 - **`SECURITY DEFINER` Functions:** Must explicitly pin `SET search_path = ''` (or fixed safe schemas) and explicitly validate `auth.uid()` and required role.
 - **Registered Devices (Max 4, NO FIFO):** Allow up to 4 registered devices per account. On a 5th device, prompt the user to manually choose an old device to remove — never silently evict the oldest device. Revoked devices must be blocked server-side on protected requests.
-- **Idempotency Everywhere:** Practice submission, FSRS review, voucher redemption, order approval, shipment creation, and shipment status updates must be idempotent (using `idempotency_key` / unique constraints) to handle flaky Algerian mobile networks safely.
+- **Idempotency & Concurrency:** Practice submission, FSRS review, voucher redemption, order approval, shipment creation, and shipment status updates must be idempotent (`idempotency_key` / unique constraints). CMS edits enforce optimistic concurrency (`expected_updated_at` -> `CONCURRENT_EDIT`).
 
 ---
 
 ## 5. Core Feature Invariants
 
-- **Navigation:** 4 main destinations: `اليوم`, `الوحدات`, `المراجعة`, `حسابي`. 4 unit tabs: `الدرس`, `المراجعة`, `التدريب`, `الامتحان`.
+- **Navigation:** 4 main destinations: `اليوم` (`/today`), `الوحدات` (`/units`, plus unified question bank `/units?bank=true`), `المراجعة` (`/review`), `حسابي` (`/account`, `/account/subscription`, `/account/devices`). Unit screen defaults to `?tab=overview` (`UnitPath`) plus 4 unit tabs: `الدرس`, `المراجعة`, `التدريب`, `الامتحان`.
 - **Free Learning & Honest Progress:** Users may navigate any accessible unit/tab freely without forced locking. Track last visited position and suggest next step. Keep progress indicators separate (**القراءة**, **التدريب**, **الذاكرة**, **الامتحان**) — never equate reading completion with mastery.
 - **FSRS (`ts-fsrs`):**
   - Calculate schedules on the server only; persist per `(user_id, season_id, card_id)` plus an append-only `fsrs_review_logs` table.
@@ -143,28 +146,33 @@ scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
   - Code format: `DRY-XXXX-XXXX-XXXX` (unambiguous alphanumeric).
   - Never store plaintext vouchers: store `code_hash` (`HMAC-SHA256`, separate secret) + `code_encrypted` (`AES-GCM` with key version for rotation) only when redisplay/printing is required.
   - States: `available`, `reserved`, `active`, `redeemed`, `revoked`. One active Season Pass per user per season (enforced atomically in PostgreSQL). Track `purchased_by` and `redeemed_by` separately to support gifting.
-  - **CCP / BaridiMob:** Private Supabase Storage bucket (short-lived signed URLs for admin). Manual bank-statement reconciliation → approval generates code atomically → student gets direct «تفعيل اشتراكي» button (plus optional copy-to-gift).
+  - **CCP / BaridiMob:** Private Supabase Storage bucket (`payment-receipts`, short-lived 120s signed URLs for admin). Enforce `receipt_sha256` and `transaction_ref_norm` anti-fraud uniqueness; manual bank-statement reconciliation → approval generates code atomically → student gets direct «تفعيل اشتراكي» button (plus optional copy-to-gift).
   - **Yalidine COD (v1):** Reserved printed card code is NOT redeemable until manual admin action «تأكيد التسليم وتفعيل الكود» transitions shipment to `delivered` and code `reserved → active` atomically with audit log. Returns execute «تأكيد الإرجاع وإبطال الكود» (`revoked`). Do not build Yalidine API/Webhook integration in v1.
-- **CMS (Full v1):** All content types editable from `/admin` (no JSON editing). Saving updates live content immediately and writes a restorable snapshot to `content_revisions` (restoring creates a new revision, never erases history). Soft-delete (`is_deleted`) any item referenced by student attempts. Unified error report button captures `unit_id`, active tab, and `item_id` with a direct link to CMS.
+- **CMS (Full v1):** All content types editable from `/admin` WYSIWYG editor (no JSON editing) backed by 9 atomic `cms_*` PostgreSQL RPCs. Saving updates live content immediately, preserves unedited metadata columns, enforces optimistic concurrency (`CONCURRENT_EDIT` via `expected_updated_at`), and writes a restorable snapshot to `content_revisions` (including composite practice/exam delete snapshots; restoring creates a new revision, never erases history). Soft-delete (`is_deleted`) any item referenced by student attempts. Unified error report button captures `unit_id`, active tab, and `item_id` with a direct link to CMS.
 
 ---
 
-## 6. UI, Arabic RTL & Accessibility Standards
+## 6. UI, Arabic RTL & Accessibility Standards (Flat Neo-Brutalism)
 
 - **RTL Arabic-First:** `<html lang="ar" dir="rtl">`. Wrap emails, codes, and Latin strings in `<bdi>`. Use Western digits (`0–9`) in UI while keeping verified script in religious texts.
 - **Light Mode Only in v1.** No dark mode toggle. No watermarks inside the learning UI.
-- **Design Language:** Neo-brutalist and flat — 2px ink borders on cards, buttons, inputs, and panels; hard offset shadows (`3px`/`4px`/`6px`, no blur); inline geometric SVG decoration only (no gradients, no photos, no faces). Applies to landing and app; admin uses the same tokens with lighter `#C9D3E4` row dividers.
-- **Design Tokens (Tailwind v4 `@theme` / CSS custom properties):**
-  - Canvas `#FBF7EE` | Surface `#FFFFFF` | Soft Surface `#EAF0FF` | Tint `#F5EFE2` | Primary `#2F55E0` (`#FFFFFF` text; hover `#2446C9`, press `#1B369E`) | Link `#2446C9` | Text `#122D52` | Muted `#52647F` | Secondary `#006575` | Secondary Soft `#E8F7F6` | Accent Cyan `#39D5DC` (`#122D52` text) | Accent Yellow `#FFD34D` (`#122D52` text) | Control Border `#122D52` (2px) | Border `#122D52` (2px) | Soft Border `#C9D3E4` (1px dividers).
-  - Shadows: `--shadow-hard-sm` `3px 3px 0 #122D52`, `--shadow-hard` `4px 4px 0 #122D52`, `--shadow-hard-lg` `6px 6px 0 #122D52`; focus ring `3px` ink.
-  - Status (always combine color + icon + text): Success `#137A50`/`#EAF7F0`, Error `#B82F3D`/`#FFF1F2`, Warning `#775400`/`#FFF8DC`.
-- **Typography:**
-  - Headings: `Tajawal` (700/800) | UI/Buttons: `Readex Pro` (500/600) | Lesson/Question body: `Readex Pro` 20px/500 | Helper text: `Readex Pro` 16px/500.
-  - Qur'an: `Amiri Quran` 30–34px, line-height `2.4` (always include surah + ayah) | Hadith: `Amiri` 26–28px, line-height `2.1`. Load `Amiri`/`Amiri Quran` on demand.
+- **Design Language (Neo-Brutalism / نيو-بروتاليست مسطّح):**
+  - Authoritative source of truth: `src/styles/tokens.css`, `src/styles.css`, `src/components/ui/{primitives.tsx,Sheet.tsx,Decorative.tsx}`, and `src/components/layout/{AppNav.tsx,Brand.tsx}`.
+  - Flat Neo-Brutalist aesthetic: 2px ink borders (`#122D52`) on cards, buttons, inputs, dialogs (`<dialog>`), and segmented tabs; hard offset shadows without blur (`3px`/`4px`/`6px`); tactile raised-press interaction (`hover:-translate-x-0.5 hover:-translate-y-0.5`, flush press `active:shadow-none`); inline geometric SVG accents only (`GeoStar`, `Spark`, `ArchLines` — no gradients, no photos, no faces).
+  - Applies across landing, legal, and student app; `.admin-workspace` reuses the same tokens with flat `.study-panel` (`box-shadow: none`) and 1px `#C9D3E4` row dividers.
+- **Design Tokens (`src/styles/tokens.css` `@theme static`):**
+  - Canvas `#FBF7EE` (`--color-canvas`) | Surface `#FFFFFF` (`--color-surface`) | Soft Surface `#EAF0FF` (`--color-surface-soft`) | Tint `#F5EFE2` (`--color-surface-tint`) | Primary `#2F55E0` (`--color-on-primary: #FFFFFF`; hover `#2446C9`, press `#1B369E`) | Link `#2446C9` | Text `#122D52` | Muted `#52647F` | Secondary `#006575` | Secondary Soft `#E8F7F6` | Accent Cyan `#39D5DC` (**MUST pair with `#122D52` text — `text-muted` fails contrast**) | Accent Yellow `#FFD34D` (**MUST pair with `#122D52` text — `text-muted` fails contrast**) | Control Border `#122D52` (2px) | Border `#122D52` (2px) | Soft Border `#C9D3E4` (1px dividers).
+  - Shadows: `--shadow-hard-sm` `3px 3px 0 #122D52`, `--shadow-hard` `4px 4px 0 #122D52`, `--shadow-hard-lg` `6px 6px 0 #122D52`; focus ring `--focus-ring: 3px solid #122D52` with surface halo.
+  - Status (always combine color + `StatusIcon` + text): Success `#137A50`/`#EAF7F0`, Error `#B82F3D`/`#FFF1F2`, Warning `#775400`/`#FFF8DC`.
+- **Typography & Font Loading:**
+  - Headings: `Tajawal` (700/800) | UI/Buttons: `Readex Pro` (400/500/600) | Lesson/Question body: `Readex Pro` 20px/500 | Helper text: `Readex Pro` 16px/500.
+  - Load `Tajawal`/`Readex Pro` via `preconnect` + `<link>` in `src/routes/__root.tsx` — **never** use render-blocking `@import url(...)` inside `src/styles.css`.
+  - Qur'an: `Amiri Quran` 30–34px, line-height `2.4` (always include surah + ayah) | Hadith: `Amiri` 26–28px, line-height `2.1`. Load `Amiri`/`Amiri Quran` on demand via `ScriptFont` in `BookSegments.tsx`.
   - **Never** use 12–14px for paragraphs, questions, or errors. **Never** apply `letter-spacing` or faux italics to Arabic text.
 - **Mobile-First & WCAG 2.2 AA:**
-  - Must work cleanly from `320px` width upward with zero horizontal scroll; never disable zoom.
-  - Touch targets ≥ `48×48px`; primary button height `52px`; clickable question option row ≥ `56px`.
+  - Must work cleanly from `320px` width upward (`320px`, `390px`, 200% zoom reflow `640px`, `1366px`) with zero horizontal scroll; never disable zoom.
+  - Include accessible skip links (`.skip-link` -> `#main-content`), explicit `width`/`height` attributes on images (`Brand`), and explicit contrast >= 4.5:1 on all surfaces.
+  - Touch targets ≥ `48×48px` (including header `Brand` anchor and inline CMS buttons); primary button height `52px`; clickable question option row ≥ `56px`.
   - Max lesson reader width `720px`; max app container `1248px`; 4px spacing scale; `8px` radius (buttons/inputs), `12px` (cards). Respect `prefers-reduced-motion`.
 
 ---
@@ -172,8 +180,8 @@ scripts/           # Standalone tooling (e.g., one-time ETL import-sot.ts)
 ## 7. PWA & Caching Rules (Online-First)
 
 - Diraya is **Online-First** (caching optimizes speed, never promises full offline learning).
-- Cache versioned static assets, App Shell, fonts (`WOFF2` + `font-display: swap`), and public icons only.
-- **NEVER** cache auth responses, personal user data, payment receipts, answer keys, or paid content in the Service Worker cache or Cloudflare Shared Cache.
+- `public/sw.js` (`diraya-v4`) caches versioned static assets (`/assets/*`, `/icons/*`, `/manifest.webmanifest`) only; `public/_headers` disables edge caching on `/sw.js` and `/manifest.webmanifest`.
+- **NEVER** cache auth responses, personal user data, payment receipts, answer keys, or paid content in the Service Worker cache or Cloudflare Shared Cache. Navigation fallback serves a lightweight Arabic offline notice preserving open tab drafts.
 - On network failure, show a clear state and preserve unsent input safely in session without faking success.
 
 ---
@@ -185,5 +193,5 @@ Before reporting a task complete:
 1. Keep changes narrowly scoped to the requested step; avoid drive-by refactors.
 2. Verify no God components, no `any`, no hardcoded secrets, and no answer leakage to the client.
 3. Run `bun run qa` and ensure zero Biome, TypeScript, or Vitest errors.
-4. Run `vp build` if routes, Vite config, server entries, or dependencies changed.
-5. Never skip `.vite-hooks/pre-commit` (`--no-verify` is forbidden).
+4. Run `bun run launch:check` and `vp build` if routes, Vite config, env settings, server entries, or dependencies changed.
+5. Never deploy to production (`supabase db push` / `bun run deploy`) without explicit owner authorization, and never skip `.vite-hooks/pre-commit` (`--no-verify` is forbidden).

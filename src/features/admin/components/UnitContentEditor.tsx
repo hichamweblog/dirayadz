@@ -13,7 +13,7 @@ import {
 import { DraftContext, useEditorDrafts } from '../hooks/use-editor-drafts'
 import { Concepts } from './cms/ConceptFields'
 import { ExamWysiwygTab } from './cms/ExamWysiwygTab'
-import type { CmsRow } from './cms/form-state'
+import { type CmsRow, listFor } from './cms/form-state'
 import { LessonWysiwygTab } from './cms/LessonWysiwygTab'
 import { PracticeWysiwygTab } from './cms/PracticeWysiwygTab'
 import { QualityPanel } from './cms/QualityPanel'
@@ -30,6 +30,7 @@ type UnitHeader = {
   is_free: boolean
   status: string
   position: number
+  updated_at?: string | null
 }
 
 type Payload = {
@@ -93,9 +94,26 @@ export function UnitContentEditor({
     [initialEntity, initialItemId],
   )
 
-  const drafts = useEditorDrafts()
-  const mutations = useUnitCmsMutations(unit.id, (entity, id) =>
-    drafts.write(`${entity}:${id ?? 'new'}`),
+  function resolveUpdatedAt(key: string): string | null {
+    if (key === 'meta') return typeof unit.updated_at === 'string' ? unit.updated_at : null
+    if (key === 'mindmap_meta') {
+      return typeof payload.mindmap?.updated_at === 'string' ? payload.mindmap.updated_at : null
+    }
+    const splitAt = key.indexOf(':')
+    if (splitAt <= 0) return null
+    const entity = key.slice(0, splitAt) as CmsEntity
+    const id = key.slice(splitAt + 1)
+    if (!id || id === 'new') return null
+    const rows = entity === 'section' ? sections : listFor(payload, entity)
+    const row = rows.find((item) => String(item.id) === id)
+    return typeof row?.updated_at === 'string' ? row.updated_at : null
+  }
+
+  const drafts = useEditorDrafts(resolveUpdatedAt)
+  const mutations = useUnitCmsMutations(
+    unit.id,
+    (key) => drafts.write(key),
+    drafts.expectedUpdatedAt,
   )
 
   const tabCounts: Record<WorkspaceTab, number> = {

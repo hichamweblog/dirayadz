@@ -1,8 +1,87 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import { sortCmsRows } from '#/features/admin/logic/wysiwyg'
+import { DraftContext, useEditorialForm } from '../../hooks/use-editor-drafts'
 import { blank, type CmsRow, type FormState, fromRow, text } from './form-state'
+
+function MindmapNodeInlineEditor({
+  editingId,
+  initialValues,
+  nodes,
+  busy,
+  onSave,
+  onDelete,
+  onCancel,
+}: {
+  editingId: string | null
+  initialValues: FormState
+  nodes: CmsRow[]
+  busy: boolean
+  onSave: (values: FormState) => Promise<void>
+  onDelete?: () => Promise<void>
+  onCancel: () => void
+}) {
+  const { values, setValues, cancel } = useEditorialForm(
+    'mindmap',
+    editingId,
+    initialValues,
+    onCancel,
+  )
+
+  return (
+    <div className="my-2 space-y-2 rounded-control border-2 border-text bg-surface p-3 shadow-hard-sm">
+      <div className="grid gap-2 md:grid-cols-[1fr_220px_90px]">
+        <Field label="عنوان الفرع">
+          <input
+            className={inputClass}
+            value={text(values, 'title')}
+            onChange={(event) => setValues({ ...values, title: event.target.value })}
+          />
+        </Field>
+        <Field label="يتبع الفرع">
+          <select
+            className={inputClass}
+            value={text(values, 'parentId')}
+            onChange={(event) => setValues({ ...values, parentId: event.target.value || null })}
+          >
+            <option value="">فرع رئيسي (تحت الجذر)</option>
+            {nodes
+              .filter((n) => String(n.id) !== editingId)
+              .map((n) => (
+                <option key={String(n.id)} value={String(n.id)}>
+                  {String(n.title ?? n.id)}
+                </option>
+              ))}
+          </select>
+        </Field>
+        <Field label="الترتيب">
+          <input
+            type="number"
+            className={inputClass}
+            value={Number(values.position ?? 0)}
+            onChange={(event) => setValues({ ...values, position: Number(event.target.value) })}
+          />
+        </Field>
+      </div>
+      <div className="flex flex-wrap justify-between gap-2">
+        <div className="flex gap-2">
+          <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
+            حفظ الفرع
+          </Button>
+          <Button size="sm" tone="ghost" disabled={busy} onClick={cancel}>
+            إلغاء
+          </Button>
+        </div>
+        {editingId && onDelete ? (
+          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
+            حذف الفرع
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  )
+}
 
 export function ReviewMindmapEditor({
   unitTitle,
@@ -27,20 +106,26 @@ export function ReviewMindmapEditor({
   onSaveNode: (entity: CmsEntity, id: string | null, values: FormState) => Promise<string | null>
   onDeleteNode: (entity: CmsEntity, id: string) => Promise<boolean>
 }) {
+  const store = useContext(DraftContext)
   const nodes = sortCmsRows(mindmapNodes)
   const roots = nodes.filter((node) => !node.parent_id)
   const childrenOf = (id: string) => nodes.filter((node) => String(node.parent_id ?? '') === id)
 
-  const [editingMeta, setEditingMeta] = useState(false)
-  const [metaTitle, setMetaTitle] = useState(String(mindmap?.title ?? `خريطة ${unitTitle}`))
-  const [metaRoot, setMetaRoot] = useState(String(mindmap?.root_title ?? unitTitle))
+  const originalMeta = {
+    title: String(mindmap?.title ?? `خريطة ${unitTitle}`),
+    rootTitle: String(mindmap?.root_title ?? unitTitle),
+  }
+  const metaDraft = store?.drafts.get('mindmap_meta')
+  const meta = {
+    title: typeof metaDraft?.title === 'string' ? metaDraft.title : originalMeta.title,
+    rootTitle:
+      typeof metaDraft?.rootTitle === 'string' ? metaDraft.rootTitle : originalMeta.rootTitle,
+  }
+  const setMeta = (next: { title: string; rootTitle: string }) => store?.write('mindmap_meta', next)
 
+  const [editingMeta, setEditingMeta] = useState(false)
   const [editingNodeId, setEditingNodeId] = useState<string | null>(focusNodeId)
   const [addingParentId, setAddingParentId] = useState<string | null | undefined>(undefined)
-  const [nodeValues, setNodeValues] = useState<FormState>(() => {
-    const found = focusNodeId ? nodes.find((n) => String(n.id) === focusNodeId) : null
-    return found ? fromRow('mindmap', found, [], undefined, [], []) : blank('mindmap', null, 0)
-  })
   const appliedFocusRef = useRef<string | null>(focusNodeId)
 
   useEffect(() => {
@@ -54,110 +139,68 @@ export function ReviewMindmapEditor({
       appliedFocusRef.current = focusNodeId
       setAddingParentId(undefined)
       setEditingNodeId(String(found.id))
-      setNodeValues(fromRow('mindmap', found, [], undefined, [], []))
     }
   }, [focusNodeId, nodes])
 
   function startEditNode(node: CmsRow) {
     setAddingParentId(undefined)
     setEditingNodeId(String(node.id))
-    setNodeValues(fromRow('mindmap', node, [], undefined, [], []))
   }
 
   function startAddChild(parentId: string | null) {
     setEditingNodeId(null)
     setAddingParentId(parentId)
-    setNodeValues({ parentId, title: '', position: nodes.length })
-  }
-
-  async function submitNode(id: string | null) {
-    const savedId = await onSaveNode('mindmap', id, nodeValues)
-    if (savedId) {
-      setEditingNodeId(null)
-      setAddingParentId(undefined)
-    }
   }
 
   async function submitMeta() {
     const ok = await onSaveMeta({
-      title: metaTitle.trim() || `خريطة ${unitTitle}`,
-      rootTitle: metaRoot.trim() || unitTitle,
+      title: meta.title.trim() || `خريطة ${unitTitle}`,
+      rootTitle: meta.rootTitle.trim() || unitTitle,
       mapType: typeof mindmap?.map_type === 'string' ? mindmap.map_type : null,
     })
-    if (ok) setEditingMeta(false)
+    if (ok) {
+      store?.write('mindmap_meta')
+      setEditingMeta(false)
+    }
   }
 
-  function renderNodeForm(id: string | null) {
+  function cancelMeta() {
+    if (metaDraft && !window.confirm('تجاهل تعديلات بيانات الخريطة؟')) return
+    store?.write('mindmap_meta')
+    setEditingMeta(false)
+  }
+
+  function renderNodeForm(id: string | null, parentId: string | null = null) {
+    const existing = id ? nodes.find((n) => String(n.id) === id) : undefined
+    const initialValues = existing
+      ? fromRow('mindmap', existing, [], undefined, [], [])
+      : { ...blank('mindmap', null, nodes.length), parentId }
     return (
-      <div className="my-2 space-y-2 rounded-control border-2 border-text bg-surface p-3 shadow-hard-sm">
-        <div className="grid gap-2 md:grid-cols-[1fr_220px_90px]">
-          <Field label="عنوان الفرع">
-            <input
-              className={inputClass}
-              value={text(nodeValues, 'title')}
-              onChange={(event) => setNodeValues({ ...nodeValues, title: event.target.value })}
-            />
-          </Field>
-          <Field label="يتبع الفرع">
-            <select
-              className={inputClass}
-              value={text(nodeValues, 'parentId')}
-              onChange={(event) =>
-                setNodeValues({ ...nodeValues, parentId: event.target.value || null })
-              }
-            >
-              <option value="">فرع رئيسي (تحت الجذر)</option>
-              {nodes
-                .filter((n) => String(n.id) !== id)
-                .map((n) => (
-                  <option key={String(n.id)} value={String(n.id)}>
-                    {String(n.title ?? n.id)}
-                  </option>
-                ))}
-            </select>
-          </Field>
-          <Field label="الترتيب">
-            <input
-              type="number"
-              className={inputClass}
-              value={Number(nodeValues.position ?? 0)}
-              onChange={(event) =>
-                setNodeValues({ ...nodeValues, position: Number(event.target.value) })
-              }
-            />
-          </Field>
-        </div>
-        <div className="flex flex-wrap justify-between gap-2">
-          <div className="flex gap-2">
-            <Button size="sm" disabled={busy} onClick={() => void submitNode(id)}>
-              حفظ الفرع
-            </Button>
-            <Button
-              size="sm"
-              tone="ghost"
-              disabled={busy}
-              onClick={() => {
-                setEditingNodeId(null)
-                setAddingParentId(undefined)
-              }}
-            >
-              إلغاء
-            </Button>
-          </div>
-          {id ? (
-            <Button
-              size="sm"
-              tone="danger"
-              disabled={busy}
-              onClick={async () => {
+      <MindmapNodeInlineEditor
+        key={id ?? `new:${parentId ?? 'root'}`}
+        editingId={id}
+        initialValues={initialValues}
+        nodes={nodes}
+        busy={busy}
+        onSave={async (values) => {
+          const savedId = await onSaveNode('mindmap', id, values)
+          if (savedId) {
+            setEditingNodeId(null)
+            setAddingParentId(undefined)
+          }
+        }}
+        onDelete={
+          id
+            ? async () => {
                 if (await onDeleteNode('mindmap', id)) setEditingNodeId(null)
-              }}
-            >
-              حذف الفرع
-            </Button>
-          ) : null}
-        </div>
-      </div>
+              }
+            : undefined
+        }
+        onCancel={() => {
+          setEditingNodeId(null)
+          setAddingParentId(undefined)
+        }}
+      />
     )
   }
 
@@ -195,7 +238,7 @@ export function ReviewMindmapEditor({
             </div>
           </div>
         )}
-        {isAddingHere ? renderNodeForm(null) : null}
+        {isAddingHere ? renderNodeForm(null, id) : null}
         {children.length > 0 ? (
           <ul className="mt-2 space-y-2 border-s-2 border-border ps-2">
             {children.map((child) => renderBranch(child, depth + 1))}
@@ -228,15 +271,15 @@ export function ReviewMindmapEditor({
             <Field label="عنوان الخريطة">
               <input
                 className={inputClass}
-                value={metaTitle}
-                onChange={(event) => setMetaTitle(event.target.value)}
+                value={meta.title}
+                onChange={(event) => setMeta({ ...meta, title: event.target.value })}
               />
             </Field>
             <Field label="العقدة الجذرية">
               <input
                 className={inputClass}
-                value={metaRoot}
-                onChange={(event) => setMetaRoot(event.target.value)}
+                value={meta.rootTitle}
+                onChange={(event) => setMeta({ ...meta, rootTitle: event.target.value })}
               />
             </Field>
           </div>
@@ -244,7 +287,7 @@ export function ReviewMindmapEditor({
             <Button size="sm" disabled={busy} onClick={() => void submitMeta()}>
               حفظ بيانات الخريطة
             </Button>
-            <Button size="sm" tone="ghost" onClick={() => setEditingMeta(false)}>
+            <Button size="sm" tone="ghost" onClick={cancelMeta}>
               إلغاء
             </Button>
           </div>
@@ -255,7 +298,7 @@ export function ReviewMindmapEditor({
         <p className="text-center font-heading text-[20px] font-extrabold text-primary">
           {String(mindmap?.root_title ?? unitTitle)}
         </p>
-        {addingParentId === null ? renderNodeForm(null) : null}
+        {addingParentId === null ? renderNodeForm(null, null) : null}
         <ul className="mt-4 space-y-2">{roots.map((node) => renderBranch(node, 0))}</ul>
         {roots.length === 0 && addingParentId !== null ? (
           <p className="mt-3 text-center text-[16px] text-muted">

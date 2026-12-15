@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { createSupabaseBrowserClient } from '#/lib/supabase/client'
 import { rememberCheckout } from '../logic/checkout-intent'
 
 export function useGoogleSignIn() {
@@ -11,6 +10,7 @@ export function useGoogleSignIn() {
     setError(null)
     setLoading(true)
     try {
+      const { createSupabaseBrowserClient } = await import('#/lib/supabase/client')
       const supabase = createSupabaseBrowserClient()
       const { error: oauthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',

@@ -1750,6 +1750,93 @@ p_order_id: string
         }
         Returns: Json
       }
+      cms_create_unit: {
+        Args: {
+p_id: string
+p_app_number: number
+p_title: string
+p_subtitle: string | null
+p_official_unit_numbers: number[]
+p_is_free: boolean
+        }
+        Returns: Json
+      }
+      cms_delete_content: {
+        Args: {
+p_entity: string
+p_id: string
+        }
+        Returns: Json
+      }
+      cms_publish_unit_drafts: {
+        Args: {
+p_unit_id: string
+        }
+        Returns: Json
+      }
+      cms_restore_revision: {
+        Args: {
+p_revision_id: string
+        }
+        Returns: Json
+      }
+      cms_save_content: {
+        Args: {
+p_entity: string
+p_unit_id: string
+p_id: string
+p_is_new: boolean
+p_values: Json
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_save_exam: {
+        Args: {
+p_unit_id: string
+p_id: string
+p_is_new: boolean
+p_values: Json
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_save_mindmap_meta: {
+        Args: {
+p_unit_id: string
+p_title: string
+p_root_title: string
+p_map_type: string | null
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_save_practice: {
+        Args: {
+p_unit_id: string
+p_id: string
+p_is_new: boolean
+p_values: Json
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_update_unit_meta: {
+        Args: {
+p_unit_id: string
+p_title: string
+p_subtitle: string | null
+p_learning_objective: string | null
+p_update_learning_objective: boolean
+p_official_unit_numbers: number[]
+p_update_official_numbers: boolean
+p_is_free: boolean
+p_status: 'draft' | 'published' | 'archived'
+p_position: number
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
       confirm_cod_delivery: {
         Args: {
 p_order_id: string

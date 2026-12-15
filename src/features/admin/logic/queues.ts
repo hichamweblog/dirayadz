@@ -18,6 +18,8 @@ export const passFilter = paging.pick({ page: true }).extend({
 })
 export const questionsFilter = paging.extend({
   unit: z.string().max(16).optional(),
+  section: z.string().trim().max(64).optional(),
+  concept: z.string().trim().max(64).optional(),
   bank: z.enum(['practice', 'exam']).optional(),
   year: z.number().int().min(1960).max(2100).optional(),
   difficulty: z.number().int().min(1).max(5).optional(),

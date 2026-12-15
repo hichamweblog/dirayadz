@@ -62,18 +62,112 @@ export const listQuestionsFn = createServerFn({ method: 'GET' })
     try {
       const { supabase: db } = await requireAdmin()
       const exam = data.bank === 'exam'
-      const units = db
-        .from('units')
-        .select('id,title_ar')
-        .eq('is_deleted', false)
-        .order('position')
-        .limit(100)
+      const [catalog, sectionsRes, conceptsRes] = await Promise.all([
+        db.from('units').select('id,title_ar').eq('is_deleted', false).order('position').limit(100),
+        db
+          .from('unit_sections')
+          .select('id,unit_id,title')
+          .eq('is_deleted', false)
+          .order('unit_id')
+          .order('position')
+          .limit(500),
+        db
+          .from('knowledge_nodes')
+          .select('id,unit_id,section_id,title')
+          .eq('is_deleted', false)
+          .order('unit_id')
+          .order('position')
+          .limit(1000),
+      ])
+      if (catalog.error) throw toAppError(catalog.error)
+      if (sectionsRes.error) throw toAppError(sectionsRes.error)
+      if (conceptsRes.error) throw toAppError(conceptsRes.error)
+
+      const sections = sectionsRes.data ?? []
+      const concepts = conceptsRes.data ?? []
+
+      let matchedConceptIds: string[] | null = null
+      if (data.concept) {
+        const found = concepts.find((c) => c.id === data.concept)
+        matchedConceptIds =
+          found && (!data.section || found.section_id === data.section) ? [found.id] : []
+      } else if (data.section) {
+        matchedConceptIds = concepts.filter((c) => c.section_id === data.section).map((c) => c.id)
+      }
+
+      if (matchedConceptIds && matchedConceptIds.length === 0) {
+        return actionSuccess({
+          units: catalog.data,
+          sections,
+          concepts,
+          total: 0,
+          rows: [],
+        })
+      }
+
       const practice = db
         .from('practice_items')
         .select('id,unit_id,prompt,selection_mode,difficulty,source,status', { count: 'exact' })
       const written = db
         .from('exam_questions')
         .select('id,unit_id,prompt,kind,year,source,status', { count: 'exact' })
+
+      if (matchedConceptIds) {
+        if (exam) {
+          const subs = await db
+            .from('exam_sub_questions')
+            .select('question_id')
+            .eq('is_deleted', false)
+            .overlaps('node_ids', matchedConceptIds)
+            .limit(1000)
+          if (subs.error) throw toAppError(subs.error)
+          const qIds = [...new Set((subs.data ?? []).map((s) => s.question_id))]
+          if (qIds.length === 0) {
+            return actionSuccess({
+              units: catalog.data,
+              sections,
+              concepts,
+              total: 0,
+              rows: [],
+            })
+          }
+          written.in('id', qIds)
+        } else {
+          const [primaryMatches, secondaryMatches] = await Promise.all([
+            db
+              .from('practice_items')
+              .select('id')
+              .eq('is_deleted', false)
+              .in('primary_node_id', matchedConceptIds)
+              .limit(1000),
+            db
+              .from('practice_items')
+              .select('id')
+              .eq('is_deleted', false)
+              .overlaps('secondary_node_ids', matchedConceptIds)
+              .limit(1000),
+          ])
+          if (primaryMatches.error) throw toAppError(primaryMatches.error)
+          if (secondaryMatches.error) throw toAppError(secondaryMatches.error)
+          const pIds = [
+            ...new Set([
+              ...(primaryMatches.data ?? []).map((p) => p.id),
+              ...(secondaryMatches.data ?? []).map((p) => p.id),
+            ]),
+          ]
+          if (pIds.length === 0) {
+            return actionSuccess({
+              units: catalog.data,
+              sections,
+              concepts,
+              total: 0,
+              rows: [],
+            })
+          }
+          practice.in('id', pIds)
+        }
+      }
+
       if (exam && data.year) written.eq('year', data.year)
       if (data.difficulty) practice.eq('difficulty', data.difficulty)
       if (data.format === 'single' || data.format === 'multiple' || data.format === 'open')
@@ -91,11 +185,12 @@ export const listQuestionsFn = createServerFn({ method: 'GET' })
         if (data.query) query.ilike('prompt', `%${data.query}%`)
         if (data.source) query.ilike('source', `%${data.source}%`)
       }
-      const [catalog, result] = await Promise.all([units, exam ? written : practice])
-      if (catalog.error) throw toAppError(catalog.error)
+      const result = await (exam ? written : practice)
       if (result.error) throw toAppError(result.error)
       return actionSuccess({
         units: catalog.data,
+        sections,
+        concepts,
         total: result.count ?? 0,
         rows: result.data.map((row) => ({
           id: row.id,

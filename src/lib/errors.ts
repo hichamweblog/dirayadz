@@ -29,6 +29,7 @@ export type AppErrorCode =
   | 'VOUCHER_NOT_FOUND'
   | 'VOUCHER_NOT_AVAILABLE'
   | 'NO_RESERVED_VOUCHER'
+  | 'CONCURRENT_EDIT'
   | 'CONFIGURATION_MISSING'
   | 'DATABASE_UNAVAILABLE'
   | 'VALIDATION_FAILED'
@@ -67,6 +68,7 @@ const MESSAGES: Record<AppErrorCode, string> = {
   VOUCHER_NOT_FOUND: 'الكود غير موجود.',
   VOUCHER_NOT_AVAILABLE: 'هذا الكود محجوز أو مستعمل.',
   NO_RESERVED_VOUCHER: 'احجز كود البطاقة المطبوعة قبل تأكيد التسليم.',
+  CONCURRENT_EDIT: 'عدّل محرر آخر هذا العنصر قبلك. حدّث الصفحة وراجع النسخة الأخيرة قبل الحفظ.',
   CONFIGURATION_MISSING: 'إعدادات الخادم غير مكتملة. تواصل مع الدعم.',
   DATABASE_UNAVAILABLE: 'تعذّر الاتصال بالخادم حالياً. تحقق من الشبكة وأعد المحاولة.',
   VALIDATION_FAILED: 'المدخلات غير صحيحة. راجع الحقول وأعد المحاولة.',

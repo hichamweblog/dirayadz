@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
+import { Button, Card, SectionTitle } from '#/components/ui/primitives'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import { STATUS_LABELS, STATUS_TONES, sortCmsRows } from '#/features/admin/logic/wysiwyg'
 import { FlashcardStage } from '#/features/learning/components/FlashcardStage'
 import { BookSegments } from '#/features/learning/components/lesson/BookSegments'
-import { blank, type CmsRow, type FormState, fromRow, text } from './form-state'
+import { FlashcardInlineEditor } from './FlashcardInlineEditor'
+import { blank, type CmsRow, type FormState, fromRow } from './form-state'
 import { InlineTextBlockEditor } from './LessonWysiwygItem'
 import { ReviewMindmapEditor } from './ReviewMindmapEditor'
 
@@ -43,9 +44,6 @@ export function ReviewWysiwygTab({
   const [cardIndex, setCardIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [editingCardId, setEditingCardId] = useState<string | null | undefined>(undefined)
-  const [cardValues, setCardValues] = useState<FormState>(() =>
-    blank('flashcard', null, sortedCards.length),
-  )
   const [editingMemId, setEditingMemId] = useState<string | null>(null)
   const appliedFocusRef = useRef<string | null>(null)
 
@@ -64,7 +62,6 @@ export function ReviewWysiwygTab({
         const row = sortedCards[idx]
         if (row) {
           setEditingCardId(String(row.id))
-          setCardValues(fromRow('flashcard', row, [], undefined, [], []))
         }
       }
     }
@@ -72,22 +69,13 @@ export function ReviewWysiwygTab({
 
   const safeCardIdx = Math.min(cardIndex, Math.max(sortedCards.length - 1, 0))
   const currentCard = sortedCards[safeCardIdx]
-
-  function openEditCard(card: CmsRow) {
-    setEditingCardId(String(card.id))
-    setCardValues(fromRow('flashcard', card, [], undefined, [], []))
-  }
-
-  function startNewCard() {
-    setEditingCardId(null)
-    setCardValues(blank('flashcard', null, sortedCards.length))
-  }
-
-  async function saveCard() {
-    const targetId = editingCardId ?? null
-    const savedId = await onSave('flashcard', targetId, cardValues)
-    if (savedId) setEditingCardId(undefined)
-  }
+  const editingCardRow =
+    typeof editingCardId === 'string'
+      ? sortedCards.find((c) => String(c.id) === editingCardId)
+      : undefined
+  const initialCardValues = editingCardRow
+    ? fromRow('flashcard', editingCardRow, [], undefined, [], [])
+    : blank('flashcard', null, sortedCards.length)
 
   return (
     <div className="mx-auto max-w-[780px] space-y-8">
@@ -155,88 +143,31 @@ export function ReviewWysiwygTab({
           title="بطاقات المراجعة"
           hint={`إجمالي البطاقات: ${sortedCards.length} — عاين البطاقة واقلبها أو عدّلها مباشرة.`}
           action={
-            <Button size="sm" tone="secondary" onClick={startNewCard}>
+            <Button size="sm" tone="secondary" onClick={() => setEditingCardId(null)}>
               + بطاقة جديدة
             </Button>
           }
         />
 
         {editingCardId !== undefined ? (
-          <Card className="space-y-3 border-2 border-primary bg-surface">
-            <h3 className="text-[18px] font-bold text-primary">
-              {editingCardId ? 'تعديل البطاقة مباشرة' : 'إضافة بطاقة جديدة'}
-            </h3>
-            <Field label="الوجه (السؤال)">
-              <textarea
-                rows={3}
-                className={inputClass}
-                value={text(cardValues, 'front')}
-                onChange={(event) => setCardValues({ ...cardValues, front: event.target.value })}
-              />
-            </Field>
-            <Field label="الظهر (الإجابة)">
-              <textarea
-                rows={4}
-                className={inputClass}
-                value={text(cardValues, 'back')}
-                onChange={(event) => setCardValues({ ...cardValues, back: event.target.value })}
-              />
-            </Field>
-            <div className="grid gap-3 md:grid-cols-3">
-              <Field label="نوع البطاقة (اختياري)">
-                <input
-                  className={inputClass}
-                  value={text(cardValues, 'cardType')}
-                  onChange={(event) =>
-                    setCardValues({ ...cardValues, cardType: event.target.value || null })
-                  }
-                />
-              </Field>
-              <Field label="الترتيب">
-                <input
-                  type="number"
-                  className={inputClass}
-                  value={Number(cardValues.position ?? 0)}
-                  onChange={(event) =>
-                    setCardValues({ ...cardValues, position: Number(event.target.value) })
-                  }
-                />
-              </Field>
-              <Field label="الحالة">
-                <select
-                  className={inputClass}
-                  value={text(cardValues, 'status') || 'published'}
-                  onChange={(event) => setCardValues({ ...cardValues, status: event.target.value })}
-                >
-                  <option value="published">منشورة</option>
-                  <option value="draft">مسودة</option>
-                  <option value="archived">مؤرشفة</option>
-                </select>
-              </Field>
-            </div>
-            <div className="flex flex-wrap justify-between gap-2 pt-1">
-              <div className="flex gap-2">
-                <Button size="sm" disabled={busy} onClick={() => void saveCard()}>
-                  {busy ? 'جارٍ الحفظ…' : 'حفظ البطاقة'}
-                </Button>
-                <Button size="sm" tone="ghost" onClick={() => setEditingCardId(undefined)}>
-                  إلغاء
-                </Button>
-              </div>
-              {editingCardId ? (
-                <Button
-                  size="sm"
-                  tone="danger"
-                  disabled={busy}
-                  onClick={async () => {
+          <FlashcardInlineEditor
+            key={editingCardId ?? 'new'}
+            editingId={editingCardId}
+            initialValues={initialCardValues}
+            busy={busy}
+            onSave={async (vals) => {
+              const savedId = await onSave('flashcard', editingCardId ?? null, vals)
+              if (savedId) setEditingCardId(undefined)
+            }}
+            onDelete={
+              editingCardId
+                ? async () => {
                     if (await onDelete('flashcard', editingCardId)) setEditingCardId(undefined)
-                  }}
-                >
-                  حذف البطاقة
-                </Button>
-              ) : null}
-            </div>
-          </Card>
+                  }
+                : undefined
+            }
+            onCancel={() => setEditingCardId(undefined)}
+          />
         ) : currentCard ? (
           <FlashcardStage
             front={String(currentCard.front ?? '')}
@@ -252,7 +183,11 @@ export function ReviewWysiwygTab({
             enableSpaceShortcut={false}
             footer={
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                <Button size="sm" tone="secondary" onClick={() => openEditCard(currentCard)}>
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  onClick={() => setEditingCardId(String(currentCard.id))}
+                >
                   تعديل البطاقة مباشرة
                 </Button>
                 <div className="flex gap-2">

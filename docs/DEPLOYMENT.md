@@ -42,8 +42,7 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
   > src/lib/supabase/database.types.ts
 ```
 
-- بتاريخ 14 ديسمبر 2026 أظهر `bunx supabase migration list --remote` تطابق 13 ترحيلاً حتى `20261214200004_align_checkout_and_account_guards`. لا حاجة لإعادة تطبيقها. الفرع المرتبط موسوم `production` في CLI وتُستخدم البيئة قبل الإطلاق. لا تفترض أن معاينة Worker تعزل البيانات.
-- حالة المحتوى والموسم الفعلية موثقة في [حالة التنفيذ](IMPLEMENTATION_STATUS.md). الأسعار والرسوم وأعداد العناصر متغيرة.
+- يتضمن المستودع **14 ملف ترحيل SQL** حتى `20261215120000_cms_atomic_transactions.sql`، وجميعها مطبّقة ومتطابقة على البيئة الإنتاجية `hmzxismketuqiracixhm` عبر `bunx supabase db push --remote --yes`. راجع [تقرير التجربة والتحقق](EXPERIENCE_REPORT.md) و[قائمة الجاهزية](LAUNCH_READINESS_CHECKLIST.md).
 - **لا تشغّل `supabase db reset` على الإنتاج.**
 
 ## 4. المصادقة (Google OAuth)
@@ -66,14 +65,15 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
 ## 5. النشر
 
 ```bash
-bun run qa          # Biome + tsc + اختبارات
-vp build            # بناء Cloudflare (worker + assets)
-bun run deploy      # wrangler deploy
+bun run qa            # Biome + tsc + اختبارات
+bun run launch:check  # فحص متغيرات الإطلاق والأسرار
+vp build              # بناء Cloudflare (worker + assets)
+bun run deploy        # wrangler deploy
 ```
 
 - ربط النطاق: Cloudflare → Workers → Custom Domains → `dirayadz.com` و`www`.
-- `wrangler.jsonc` يفعّل `nodejs_compat` وobservability.
-- لا تنشر للإنتاج دون إذن صريح من المالك.
+- `wrangler.jsonc` يفعّل `nodejs_compat` وobservability وsource maps الخادم.
+- لا تنشر للإنتاج (`supabase db push` أو `bun run deploy`) دون إذن صريح من المالك.
 
 ## 6. الاستيراد الأول للمحتوى
 
@@ -86,20 +86,20 @@ SUPABASE_URL=... SUPABASE_SECRET_KEY=... bun scripts/import-sot.ts --apply
 ```
 
 - كل ما يُستورد يكون `draft` بانتظار المراجعة العلمية.
-- هذه الخطوات لتهيئة مشروع فارغ فقط. المشروع المرتبط يحتوي بالفعل على محتوى تم تحريره. لا تعِد تشغيل الاستيراد لمطابقة أرقام الأرشيف، ولا تستبدل تعديلات CMS. يتطلب الاستيراد الأول بيئة موثوقة؛ لا ترسل المفاتيح في المحادثة أو تضعها في Git.
+- هذه الخطوات لتهيئة مشروع فارغ فقط. المشروع المرتبط يحتوي بالفعل على محتوى تم تحريره. لا تعِد تشغيل الاستيراد لمطابقة أرقام الأرشيف، ولا تستبدل تعديلات CMS.
 
-## 7. PWA
+## 7. PWA (Online-First)
 
-- `public/manifest.webmanifest` + `public/icons/*` + `public/sw.js` (يُسجّل في الإنتاج فقط).
-- صفحات التنقل network-only؛ عند الانقطاع تظهر صفحة «لا يوجد اتصال». لا تُخزَّن صفحات الحساب/الإدارة أو إجابات المحاولات.
-- الأصول الثابتة `/assets` و`/icons` والـmanifest cache-first؛ لا تُخزَّن ردود API أو دوال الخادم.
-- أيقونات PWA مولدة من `public/brand-mark.svg` على خلفية `#FBF7EE`؛ أعد توليدها عند تغيير العلامة.
+- `public/manifest.webmanifest` + `public/icons/*` + `public/sw.js` (`diraya-v4`، يُسجّل في الإنتاج فقط) + `public/_headers` (`Cache-Control: no-cache` لـ`/sw.js` و`/manifest.webmanifest`).
+- طلبات التنقل `network-only`: عند الانقطاع تظهر رسالة عربية («لا يوجد اتصال» على الخلفية `#FBF7EE` والحبر `#122D52`) مع بقاء مسودات التبويب مفتوحة دون تخزين صفحات الحساب/الإدارة أو إجابات المحاولات.
+- تُخزّن الأصول الثابتة فقط (`/assets/` و`/icons/` و`/manifest.webmanifest`)؛ لا تُخزّن ردود `/api/` أو `/_serverFn/`.
+- أيقونات PWA مولدة من `public/brand-mark.svg` على الخلفية الكريمية `#FBF7EE` (وضع نهاري Neo-Brutalist موحّد).
 
 ## 8. الدفع
 
-- بيانات CCP/BaridiMob تبقى فارغة حتى يزوّدنا المالك بالأرقام الرسمية؛ الواجهة تعرض رسالة بديلة عبر قنوات الدعم.
-- رفع الوصول: يجب موافقة المالك + `aal2` على الخادم (`approve_payment_order`)، ثم يُولَّد الكود ويُعرض مرة واحدة.
-- COD: يُحجز كود مطبوع ثم يؤكد التسليم (`confirm_cod_delivery`) لتفعيل الاشتراك؛ الإرجاع يعيد الكود إلى المخزون.
+- بيانات CCP/BaridiMob تبقى محفوظة في إعدادات المنصة (`app_settings`)؛ تعرض الواجهة رسالة بديلة عبر قنوات الدعم عند غيابها.
+- رفع الوصول: يتطلب موافقة المالك أو `order_manager` + `aal2` على الخادم (`approve_payment_order`)، ثم يُولَّد الكود ذرّيًا مع زر «تفعيل اشتراكي» وخيار الإهداء.
+- COD: يُحجز كود مطبوع (`reserved`) ثم يؤكد التسليم (`confirm_cod_delivery` ← `delivered` وتفعيل الكود `active`)؛ عند الإرجاع ينفّذ `confirm_cod_return` لإبطال الكود نهائيًا (`revoked`) ضمن سجل التدقيق.
 
 ## 9. المراقبة والنسخ الاحتياطي
 

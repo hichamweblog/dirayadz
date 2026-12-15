@@ -1,4 +1,5 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import { Alert, Badge, Button, Field, inputClass } from '#/components/ui/primitives'
 import { formats } from '#/features/learning/logic/path'
 import { questionsFilter } from '../logic/queues'
@@ -10,10 +11,22 @@ export function EditorialBank() {
   const result = route.useLoaderData()
   const filters = route.useSearch()
   const navigate = route.useNavigate()
+  const [selectedUnit, setSelectedUnit] = useState(filters.unit ?? '')
+  const [selectedSection, setSelectedSection] = useState(filters.section ?? '')
+
   if (!result.ok) return <Alert tone="danger">{result.message}</Alert>
-  const { rows, units, total } = result.data
+  const { rows, units, sections, concepts, total } = result.data
   const exam = filters.bank === 'exam'
   const types = exam ? ['bac', 'suggested', 'extraction'] : ['single', 'multiple', 'open']
+  const visibleSections = selectedUnit
+    ? sections.filter((s) => s.unit_id === selectedUnit)
+    : sections
+  const visibleConcepts = concepts.filter((c) => {
+    if (selectedUnit && c.unit_id !== selectedUnit) return false
+    if (selectedSection && c.section_id !== selectedSection) return false
+    return true
+  })
+
   return (
     <section className="space-y-5">
       <h1 className="text-chapter">بنك الأسئلة</h1>
@@ -58,11 +71,44 @@ export function EditorialBank() {
           />
         </Field>
         <Field label="الوحدة">
-          <select className={inputClass} name="unit" defaultValue={filters.unit}>
+          <select
+            className={inputClass}
+            name="unit"
+            defaultValue={filters.unit ?? ''}
+            onChange={(event) => {
+              setSelectedUnit(event.target.value)
+              setSelectedSection('')
+            }}
+          >
             <option value="">كل الوحدات</option>
             {units.map((u) => (
               <option key={u.id} value={u.id}>
                 {u.title_ar}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="القسم">
+          <select
+            className={inputClass}
+            name="section"
+            defaultValue={filters.section ?? ''}
+            onChange={(event) => setSelectedSection(event.target.value)}
+          >
+            <option value="">كل الأقسام</option>
+            {visibleSections.map((s) => (
+              <option key={s.id} value={s.id}>
+                {selectedUnit ? s.title : `${s.unit_id} — ${s.title}`}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="المفهوم">
+          <select className={inputClass} name="concept" defaultValue={filters.concept ?? ''}>
+            <option value="">كل المفاهيم</option>
+            {visibleConcepts.map((c) => (
+              <option key={c.id} value={c.id}>
+                {selectedUnit ? c.title : `${c.unit_id} — ${c.title}`}
               </option>
             ))}
           </select>
@@ -124,6 +170,10 @@ export function EditorialBank() {
           className="inline-flex min-h-12 items-center text-link underline"
           to="/admin/questions"
           search={{ bank: filters.bank }}
+          onClick={() => {
+            setSelectedUnit('')
+            setSelectedSection('')
+          }}
         >
           مسح الفلاتر
         </Link>

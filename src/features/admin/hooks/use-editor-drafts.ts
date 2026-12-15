@@ -1,11 +1,12 @@
 import { useBlocker } from '@tanstack/react-router'
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useRef, useState } from 'react'
 import type { FormState } from '../components/cms/form-state'
 
 // This map only lives while this authorized unit editor is mounted. Answer
 // keys and unpublished material must never go into browser storage.
-export function useEditorDrafts() {
+export function useEditorDrafts(resolveUpdatedAt?: (key: string) => string | null) {
   const [drafts, setDrafts] = useState(() => new Map<string, FormState>())
+  const baselinesRef = useRef(new Map<string, string | null>())
   const dirty = drafts.size > 0
   useBlocker({
     shouldBlockFn: () =>
@@ -13,6 +14,13 @@ export function useEditorDrafts() {
     enableBeforeUnload: dirty,
   })
   function write(key: string, values?: FormState) {
+    if (values) {
+      if (!baselinesRef.current.has(key)) {
+        baselinesRef.current.set(key, resolveUpdatedAt ? resolveUpdatedAt(key) : null)
+      }
+    } else {
+      baselinesRef.current.delete(key)
+    }
     setDrafts((prev) => {
       const next = new Map(prev)
       if (values) next.set(key, values)
@@ -20,7 +28,11 @@ export function useEditorDrafts() {
       return next
     })
   }
-  return { drafts, write }
+  function expectedUpdatedAt(key: string): string | null {
+    if (baselinesRef.current.has(key)) return baselinesRef.current.get(key) ?? null
+    return resolveUpdatedAt ? resolveUpdatedAt(key) : null
+  }
+  return { drafts, write, expectedUpdatedAt }
 }
 export const DraftContext = createContext<ReturnType<typeof useEditorDrafts> | null>(null)
 

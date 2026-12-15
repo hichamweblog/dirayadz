@@ -79,9 +79,9 @@
 
 ## 2. الهوية البصرية وتجربة الاستخدام
 
-### 2.1 نظام التصميم
+### 2.1 نظام التصميم (نيو-بروتاليست مسطّح / <bdi>Flat Neo-Brutalism</bdi>)
 
-يُعتمد اتجاه نيو-بروتاليست مسطّح لدراية: حدود حبرية بسماكة 2px، وظلال صلبة بإزاحة 3/4/6px دون تمويه، وزوايا 8px للعناصر و12px للبطاقات، وزخرفة SVG هندسية داخلية دون تدرجات أو صور. المظهر فاتح عند الإطلاق، دون وضع ليلي في الإصدار الأول، ودون علامات مائية داخل تجربة التعلم.
+يُعتمد اتجاه نيو-بروتاليست مسطّح لدراية في الوضع النهاري فقط: حدود حبرية بسماكة `2px` (`#122D52`)، وظلال صلبة بإزاحة `3px` / `4px` / `6px` دون تمويه (`--shadow-hard-sm`، `--shadow-hard`، `--shadow-hard-lg`)، وتفاعل لمسي يرفع الأزرار قليلًا عند التمرير ويجعلها تستقر فوق السطح عند الضغط (`active:shadow-none`) مع احترام `prefers-reduced-motion`، وزوايا `8px` للأزرار والحقول و`12px` للبطاقات، وزخرفة SVG هندسية داخلية (`GeoStar`, `Spark`, `ArchLines`) دون تدرجات أو صور أو علامات مائية. المصدر الحي للرموز هو `src/styles/tokens.css` (`@theme static`). تستخدم لوحة الإدارة الرموز نفسها مع بطاقات مسطّحة وفواصل صفوف `1px` بلون `#C9D3E4`.
 
 | الرمز | القيمة | الاستخدام |
 |---|---|---|
@@ -94,17 +94,17 @@
 | `--color-primary-press` | `#1B369E` | ضغط الفعل الأساسي |
 | `--color-on-primary` | `#FFFFFF` | النص فوق اللون الأساسي |
 | `--color-link` | `#2446C9` | الروابط النصية |
-| `--color-text` | `#122D52` | المتن والعناوين وحدود العناصر |
-| `--color-muted` | `#52647F` | النصوص المساعدة |
+| `--color-text` | `#122D52` | المتن والعناوين وحدود العناصر والنص فوق اللمسات اللونية |
+| `--color-muted` | `#52647F` | النصوص المساعدة (على الأسطح الفاتحة `#FFFFFF`/`#FBF7EE`/`#EAF0FF` فقط) |
 | `--color-secondary` | `#006575` | العناصر الثانوية |
 | `--color-secondary-soft` | `#E8F7F6` | خلفيات ثانوية ناعمة |
-| `--color-accent-cyan` | `#39D5DC` | لون مساعد محدود؛ النص فوقه `#122D52` |
-| `--color-accent-yellow` | `#FFD34D` | تأكيد أو وسم قصير؛ النص فوقه `#122D52` |
-| `--color-control-border` | `#122D52` | حدود الحقول وعناصر الاختيار، 2px |
-| `--color-border` | `#122D52` | حدود البطاقات والأزرار، 2px |
-| `--color-border-soft` | `#C9D3E4` | فواصل الصفوف والجداول، 1px |
+| `--color-accent-cyan` | `#39D5DC` | لون مساعد محدود؛ يُلزم فوقه النص `#122D52` فقط |
+| `--color-accent-yellow` | `#FFD34D` | تأكيد أو وسم أو بطاقة بارزة؛ يُلزم فوقه النص `#122D52` فقط |
+| `--color-control-border` | `#122D52` | حدود الحقول وعناصر الاختيار، `2px` |
+| `--color-border` | `#122D52` | حدود البطاقات والأزرار والحوارات، `2px` |
+| `--color-border-soft` | `#C9D3E4` | فواصل الصفوف والجداول الإدارية، `1px` |
 
-حالات النظام تستخدم اللون والرمز والنص معاً:
+حالات النظام تستخدم اللون والأيقونة والنص معاً:
 
 - نجاح: `#137A50` وخلفية `#EAF7F0`.
 - خطأ: `#B82F3D` وخلفية `#FFF1F2`.
@@ -183,24 +183,24 @@
 - لا يوجد `stream_id` أو `branch_id` أو أي تصنيف للشعب في أي جدول أو نموذج أو واجهة.
 - توليد أنواع TypeScript من مخطط Supabase وتحديثها بعد كل migration.
 
-**مجموعات الجداول المقترحة:**
+**مجموعات الجداول المعتمدة (التفصيل النهائي في [POSTGRES_SCHEMA.md](POSTGRES_SCHEMA.md)):**
 
-| المجال | الجداول/الكيانات المقترحة |
+| المجال | الجداول المعتمدة |
 |---|---|
-| الموسم والخطط | `seasons`, `plans`, `season_settings` |
-| الحسابات والأدوار والأجهزة | `profiles`, `admin_roles`, `registered_devices`, `device_sessions` |
-| بنية المحتوى | `units`, `unit_sections`, `lesson_blocks`, `memorization_summaries`, `content_tables` |
+| الموسم والخطط والإعدادات | `seasons`, `plans`, `app_settings` |
+| الحسابات والأدوار والأجهزة | `profiles`, `admin_roles`, `registered_devices` |
+| بنية المحتوى | `units`, `unit_sections`, `knowledge_nodes`, `official_elements`, `lesson_blocks`, `memorization_summaries`, `content_tables`, `distinction_tables` |
 | المحتوى الشرعي والمنهجي | `religious_texts`, `unit_rules`, `unit_benefits` |
-| الخرائط | `mindmaps`, `mindmap_nodes`, `mindmap_edges` عند الحاجة |
+| الخرائط | `mindmaps`, `mindmap_nodes` |
 | البطاقات والتدريب | `flashcards`, `practice_items`, `practice_choices`, `practice_answer_keys` |
-| الامتحان | `exam_questions`, `exam_choices`, `exam_answer_keys`, `exam_self_assessments` |
-| نسخ المحتوى | `content_revisions`, `admin_audit_logs` |
-| تقدم الطالب | `user_unit_progress`, `user_item_progress`, `user_card_states`, `fsrs_review_logs`, `practice_attempts` |
+| الامتحان | `exam_questions`, `exam_sub_questions`, `exam_model_answers` |
+| نسخ المحتوى والتدقيق | `content_revisions`, `admin_audit_logs`, `import_runs` |
+| تقدم الطالب | `user_unit_progress`, `user_section_progress`, `user_card_states`, `fsrs_review_logs`, `practice_attempts`, `exam_attempts` |
 | الاشتراكات والطلبات | `orders`, `ccp_submissions`, `cod_shipments`, `subscriptions` |
-| الأكواد | `voucher_batches`, `vouchers`, `voucher_redemptions` أو سجل استهلاك مكافئ |
+| الأكواد | `voucher_batches`, `vouchers`, `voucher_redemptions` |
 | بلاغات المحتوى | `content_reports` |
 
-هذا مخطط نطاق أولي؛ تُحسم أسماء الجداول النهائية وعلاقاتها وقيودها في ERD ومهاجرات SQL قبل تنفيذ الواجهات. لا يُسمح بتغيير مصدر الحقيقة أو إضعاف قيود التكامل المرجعي أثناء التنفيذ دون تحديث الوثيقة.
+يُمنع تغيير مصدر الحقيقة أو إضعاف قيود التكامل المرجعي وRLS أثناء التنفيذ دون تحديث الوثيقة.
 
 ### 3.4 الاستيراد والتحقق
 
@@ -434,11 +434,11 @@
 - كل عملية إدارية حساسة تتحقق خادمياً من هوية المستخدم ودوره ومستوى MFA المطلوب، بما فيه `aal2` عند اشتراطه.
 - تسجل العمليات الحساسة في `admin_audit_logs`.
 
-### 7.3 المساعد الإداري المستقبلي
+### 7.3 المساعد الإداري (`order_manager`)
 
-لا يلزم وجود مساعد عند الإطلاق، لكن يصمم RBAC بحيث يسمح بإضافته دون إعادة بناء النظام.
+لا يلزم تفعيل حساب مساعد عند الإطلاق، وقد بُني دور `order_manager` فعليًا في `admin_roles` وRLS وواجهات الطلبات بحيث يمكن منحه للمساعد دون تعديل المعمارية.
 
-صلاحيات الدور المقترح `order_manager`:
+صلاحيات الدور المعتمد `order_manager`:
 
 - إدارة المستخدمين ضمن حدود محددة.
 - مراجعة طلبات الاشتراك.
@@ -561,36 +561,35 @@
 | الطبقة | التقنية | الضوابط |
 |---|---|---|
 | الواجهة والإطار | TanStack Start + React + TypeScript | SSR وServer Functions؛ TypeScript إلزامي |
-| سلسلة أدوات التطوير والبناء | Vite+ CLI (يعتمد Vite وRolldown وVitest وOxlint وOxfmt) | أوامر موحدة للتطوير والفحص والاختبار والبناء؛ Vite+ أداة إدارة للسلسلة وليس بديلاً عن Vite أو إطار عمل |
+| سلسلة أدوات التطوير والبناء | Vite+ CLI (Vite/Rolldown وVitest) + Biome للتنسيق والـLint | أوامر موحدة للتطوير والاختبار والبناء؛ يعتمد المشروع Biome (`bun run qa`) بديلًا عن `oxlint`/`oxfmt` (`vp check`) بسبب تعارض تعليمات CPU على بيئة التطوير |
 | مدير الحزم | Bun | تثبيت وإدارة الاعتمادات عبر Bun، مع تثبيت الإصدار وحفظ `bun.lock` في Git؛ يستخدم `vp install` مدير الحزم المحدد للمشروع |
 | Runtime أدوات التطوير | Node.js بإصدار مثبت عبر Vite+ | أوامر Vite+ المدمجة مثل `vp dev` و`vp test` تعمل ضمن Node.js الذي تديره Vite+؛ Bun كمدير حزم لا يعني أن هذه العمليات تعمل على Bun Runtime |
 | Runtime الإنتاج | Cloudflare Workers (`workerd`) | تشغيل SSR وServer Functions على Workers؛ لا يُستخدم Bun Runtime في الإنتاج ضمن هذا المعمار الحالي |
-| تكامل Vite مع Workers | `@cloudflare/vite-plugin` + Wrangler | يستخدم مع TanStack Start؛ يجب اختبار توافق الإصدارات مع Vite+ قبل تثبيت الحزمة نهائياً |
-| قاعدة البيانات | Supabase PostgreSQL | SQL migrations عبر Supabase CLI |
+| تكامل Vite مع Workers | `@cloudflare/vite-plugin` + Wrangler | يستخدم مع TanStack Start؛ تم إثبات توافقه مع Vite+ `1.9.0` |
+| قاعدة البيانات | Supabase PostgreSQL | 14 ترحيل SQL عبر Supabase CLI |
 | المصادقة | Supabase Auth + Google OAuth | PKCE وSSR Cookies |
 | تكامل SSR | `@supabase/ssr` | عميل متصفح وعميل خادمي لكل طلب |
 | التخزين | Supabase Storage | وصولات الدفع داخل Private Bucket |
 | التحقق | Zod | التحقق عند حدود البيانات |
-| العمليات الذرية | PostgreSQL transactions/RPC | استهلاك الأكواد وتسجيل النتائج والعمليات المالية |
-| المراجعة المتباعدة | `ts-fsrs` | الحساب على الخادم بعد اختبار Workers |
-| PWA | Manifest + Service Worker | Online-First وكاش آمن للأصول |
+| العمليات الذرية | PostgreSQL transactions/RPC | استهلاك الأكواد وتسجيل النتائج والعمليات المالية وحفظ CMS المركب |
+| المراجعة المتباعدة | `ts-fsrs` | الحساب على الخادم؛ أُثبت على Workers |
+| PWA | Manifest + Service Worker | Online-First وكاش آمن للأصول الثابتة فقط |
 
 ### 9.2 Vite+ مع Bun: نموذج التشغيل المعتمد
 
-يعتمد المشروع Vite+ كواجهة موحدة لأدوات التطوير، ويعتمد Bun مديراً للحزم. يجب الفصل بين ثلاثة أدوار مختلفة:
+يعتمد المشروع Vite+ كواجهة موحدة لأدوات التطوير، ويعتمد Bun مديراً للحزم، وBiome للفحص والتنسيق. يجب الفصل بين ثلاثة أدوار مختلفة:
 
-1. **Vite+**: أداة سلسلة التطوير التي توفر أوامر موحدة مثل `vp dev`, `vp check`, `vp test`, `vp build` وتنسق Vite/Rolldown وVitest وOxlint وOxfmt.
-2. **Bun**: مدير الحزم للمشروع؛ يستخدم لتثبيت الاعتمادات وإدارتها، ويُحفظ ملف القفل `bun.lock` في المستودع. يثبت إصدار Bun في إعدادات المشروع وبيئة CI، ولا يسمح بالتبديل الصامت إلى npm أو pnpm.
-3. **Node.js وCloudflare Workers**: تدير Vite+ إصدار Node.js الذي يشغّل أدواتها المدمجة محلياً وضمن CI. أما Runtime الإنتاج فهو Cloudflare Workers (`workerd`) وليس Bun.
+1. **Vite+ وBiome:** توفّر Vite+ أوامر `vp dev`, `vp test`, `vp build` وتنسق Vite/Rolldown وVitest؛ بينما ينفّذ `bun run qa` فحص Biome وTypeScript وVitest.
+2. **Bun:** مدير الحزم للمشروع؛ يستخدم لتثبيت الاعتمادات وإدارتها، ويُحفظ ملف القفل `bun.lock` في المستودع. يثبت إصدار Bun في إعدادات المشروع (`devEngines`)، ولا يسمح بالتبديل الصامت إلى npm أو pnpm.
+3. **Node.js وCloudflare Workers:** تدير Vite+ إصدار Node.js الذي يشغّل أدواتها المدمجة محلياً وضمن CI. أما Runtime الإنتاج فهو Cloudflare Workers (`workerd`) وليس Bun.
 
 **تنبيه توافق مهم:** دعم Bun في Vite+ كمدير حزم لا يعني أن أوامر `vp dev` أو `vp test` تعمل على Bun Runtime؛ توضح وثائق Vite+ أن Runtime الأدوات وPackage Manager اختياران منفصلان. لذلك لا تستخدم Bun-specific APIs في شيفرة التطبيق أو Server Functions على افتراض أنها متاحة في Workers. يمكن تشغيل سكريبت مستقل يعتمد Bun صراحةً عبر مهمة مشروع مخصصة، لكن ذلك لا يغير Runtime الإنتاج.
 
 **سياسة الإصدارات والأوامر:**
 
-- تثبيت إصدار Vite+ محدد في المشروع وبيئة التطوير/CI؛ كان `1.9.0` أحدث إصدار مستقر منشور بتاريخ 8 ديسمبر 2026، ويُعاد التحقق من الإصدار عند بدء التنفيذ قبل تثبيته.
-- تثبيت إصدار Node.js الذي تحتاجه Vite+ صراحةً عبر إعدادات البيئة، وإصدار Bun عبر `packageManager` وإعدادات Vite+.
+- تثبيت إصدار Vite+ على `1.9.0` وإصدار Bun على `1.3.14` وBiome على `2.6.10` داخل `package.json` و`bun.lock`.
 - الالتزام بملف `bun.lock` وعدم حذفه أو تجاهله.
-- استخدام أوامر Vite+ الموحدة (`vp install`, `vp dev`, `vp check`, `vp test`, `vp build`) بعد إثبات نجاحها في المشروع.
+- استخدام الأوامر المعتمدة (`vp dev`, `bun run qa`, `vp test --run`, `vp build`, `bun run launch:check`)، وتجنّب `vp check`/`vp fmt`/`vp lint` في البيئة الحالية.
 - لا تُستخدم أوامر `bun test` بديلاً عن Vitest تلقائياً؛ يعتمد مسار اختبار واحد موحد ما لم توجد حاجة محددة لاختبار Bun Runtime منفصل.
 - يجب التحقق من عمل `vp dev` و`vp build` و`vp test` مع TanStack Start و`@cloudflare/vite-plugin` وWrangler بالإصدارات المقفلة نفسها قبل بدء بناء ميزات المنتج.
 
@@ -744,12 +743,12 @@
 | F-13 | CCP/BaridiMob | طلب داخل الحساب، ملف خاص، مراجعة يدوية، موافقة تصدر كوداً وزر تفعيل مباشر |
 | F-14 | COD | حجز كود غير قابل للتفعيل، تأكيد التسليم يدوياً من لوحة الإدارة يفعّل الكود ضمن معاملة ذرية مع سجل تدقيق، ويلغى عند الإرجاع |
 | F-15 | الأكواد | HMAC + تخزين مشفر عند الحاجة، استخدام ذري مرة واحدة، لا اشتراكين للحساب في الموسم ذاته |
-| F-16 | الإدارة | مالك بصلاحيات كاملة وMFA؛ مساعد مستقبلي بصلاحيات محددة تشمل الموافقة على الدفع |
+| F-16 | الإدارة | مالك بصلاحيات كاملة وMFA؛ دور `order_manager` معزول لطلبات الدفع والتوصيل فقط |
 | F-17 | RLS | اختبارات آلية تؤكد عزل بيانات الطلاب والمحتوى المدفوع والإجابات |
 | F-18 | PWA والكاش | App Shell والأصول الثابتة مخزنة؛ لا تخزين للمصادقة أو الملفات الخاصة أو المحتوى المحمي في Shared Cache |
 | F-19 | المواسم | إغلاق الموسم لا يحذف الحساب والطلبات؛ موسم جديد يبدأ بتقدم وبطاقات جديدة |
 | F-20 | النسخ الاحتياطي | نسخ DB وStorage واختبار استعادة ناجح قبل الإطلاق |
-| F-21 | سلسلة أدوات التطوير | Vite+ مع Bun مديراً للحزم، وإصدارات مثبتة، ونجاح dev/check/test/build وCI |
+| F-21 | سلسلة أدوات التطوير | Vite+ مع Bun مديراً للحزم، وBiome للفحص، وإصدارات مثبتة، ونجاح `bun run qa`/`vp build` وCI |
 
 ## 13. خطة التنفيذ وبوابات الإطلاق
 
