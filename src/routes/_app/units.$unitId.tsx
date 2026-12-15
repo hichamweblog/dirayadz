@@ -1,11 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { UnitScreen } from '#/features/learning/components/UnitScreen'
-import { getUnitExamFn } from '#/features/learning/server/exam.fns'
 import { getUnitLessonFn } from '#/features/learning/server/lesson.fns'
 import { getPathFn } from '#/features/learning/server/path.fns'
-import { getUnitPracticeFn } from '#/features/learning/server/practice.fns'
 import { getUnitReviewFn } from '#/features/learning/server/review.fns'
+import { getSessionShellFn } from '#/features/learning/server/session.fns'
 
 const searchSchema = z.object({
   tab: z.enum(['overview', 'lesson', 'review', 'practice', 'exam']).default('overview'),
@@ -24,9 +23,12 @@ export const Route = createFileRoute('/_app/units/$unitId')({
       case 'review':
         return { tab, result: await getUnitReviewFn(args) } as const
       case 'practice':
-        return { tab, result: await getUnitPracticeFn(args) } as const
+        return {
+          tab,
+          result: await getSessionShellFn({ data: { unitId, mode: 'practice' } }),
+        } as const
       case 'exam':
-        return { tab, result: await getUnitExamFn(args) } as const
+        return { tab, result: await getSessionShellFn({ data: { unitId, mode: 'exam' } }) } as const
     }
   },
   component: UnitPage,

@@ -16,6 +16,14 @@ export const WORKSPACE_TABS = (Object.keys(modes) as WorkspaceTab[]).map((tab) =
   label: modes[tab],
 }))
 
+/** تبويب إداري إضافي لا يوجد في مسار الطالب (الطبقة المرجعية). */
+export type AdminWorkspaceTab = WorkspaceTab | 'reference'
+
+export const ADMIN_WORKSPACE_TABS: { tab: AdminWorkspaceTab; label: string }[] = [
+  ...WORKSPACE_TABS,
+  { tab: 'reference', label: 'الطبقة المرجعية' },
+]
+
 export function entityToWorkspaceTab(entity: CmsEntity): WorkspaceTab {
   switch (entity) {
     case 'flashcard':

@@ -30,6 +30,15 @@ export type AppErrorCode =
   | 'VOUCHER_NOT_AVAILABLE'
   | 'NO_RESERVED_VOUCHER'
   | 'CONCURRENT_EDIT'
+  | 'RATE_LIMITED'
+  | 'SESSION_NOT_FOUND'
+  | 'SESSION_EXPIRED'
+  | 'SESSION_ALREADY_CLOSED'
+  | 'SESSION_FULL'
+  | 'ITEM_ALREADY_ANSWERED'
+  | 'ANSWER_REQUIRED'
+  | 'CONTENT_GAP'
+  | 'CONFIRM_PAPER_REQUIRED'
   | 'CONFIGURATION_MISSING'
   | 'DATABASE_UNAVAILABLE'
   | 'VALIDATION_FAILED'
@@ -69,6 +78,16 @@ const MESSAGES: Record<AppErrorCode, string> = {
   VOUCHER_NOT_AVAILABLE: 'هذا الكود محجوز أو مستعمل.',
   NO_RESERVED_VOUCHER: 'احجز كود البطاقة المطبوعة قبل تأكيد التسليم.',
   CONCURRENT_EDIT: 'عدّل محرر آخر هذا العنصر قبلك. حدّث الصفحة وراجع النسخة الأخيرة قبل الحفظ.',
+  RATE_LIMITED: 'عدد المحاولات كبير الآن. انتظر قليلاً ثم أكمل — إجاباتك محفوظة.',
+  SESSION_NOT_FOUND: 'لم نعثر على هذه الجلسة. ابدأ جلسة جديدة من الوحدة.',
+  SESSION_EXPIRED: 'انقضت مدة هذه الجلسة لأجل التوقف الطويل. ابدأ جلسة جديدة.',
+  SESSION_ALREADY_CLOSED: 'هذه الجلسة انتهت بالفعل. ابدأ جلسة جديدة للمتابعة.',
+  SESSION_FULL: 'اكتمل عدد عناصر هذه الجلسة. أنهِها ثم ابدأ جلسة أخرى.',
+  ITEM_ALREADY_ANSWERED: 'أجبت عن هذا السؤال في هذه الجلسة. انتقل إلى السؤال التالي.',
+  ANSWER_REQUIRED: 'اكتب إجابتك أو اختر إجاباتك قبل الإرسال.',
+  CONTENT_GAP:
+    'محتوى هذه الوحدة لا يتيح هذه المرحلة بعد: الأسئلة أو البطاقات الناقصة قيد الإعداد. يمكنك الإبلاغ عن النقص.',
+  CONFIRM_PAPER_REQUIRED: 'أجب على ورقة الإجابة أولاً، ثم أكّد أنك كتبت عليها لتتمكن من كشف النموذج.',
   CONFIGURATION_MISSING: 'إعدادات الخادم غير مكتملة. تواصل مع الدعم.',
   DATABASE_UNAVAILABLE: 'تعذّر الاتصال بالخادم حالياً. تحقق من الشبكة وأعد المحاولة.',
   VALIDATION_FAILED: 'المدخلات غير صحيحة. راجع الحقول وأعد المحاولة.',

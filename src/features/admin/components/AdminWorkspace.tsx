@@ -18,6 +18,7 @@ const groups = [
     label: 'التعليم',
     links: [
       ['/admin/units', 'المنهج والوحدات'],
+      ['/admin/coverage', 'تغطية المحتوى'],
       ['/admin/questions', 'بنك الأسئلة'],
       ['/admin/reports', 'البلاغات'],
     ],

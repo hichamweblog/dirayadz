@@ -13,6 +13,8 @@ export type AuthContext = {
   userId: string
   email: string | null
   aal: string
+  /** جلسة الرموز (JWT claim session_id) لربط الجهاز بجلسة دخول واحدة. */
+  authSessionId: string | null
 }
 
 export function readDeviceCookie(): string | null {
@@ -41,6 +43,10 @@ export async function getAuthContext(): Promise<AuthContext | null> {
       userId: claims.sub,
       email: typeof claims.email === 'string' ? claims.email : null,
       aal: typeof claims.aal === 'string' ? claims.aal : 'aal1',
+      authSessionId:
+        typeof claims.session_id === 'string' && claims.session_id.length > 0
+          ? claims.session_id
+          : null,
     }
   } catch (error) {
     throw toAppError(error)
@@ -68,7 +74,7 @@ export async function requireUser(options: { allowUnregisteredDevice?: boolean }
 
   const { data: device, error: deviceError } = await context.supabase
     .from('registered_devices')
-    .select('id, revoked_at')
+    .select('id, revoked_at, auth_session_id')
     .eq('id', deviceId)
     .eq('user_id', context.userId)
     .maybeSingle()
@@ -76,9 +82,14 @@ export async function requireUser(options: { allowUnregisteredDevice?: boolean }
   if (deviceError) throw toAppError(deviceError)
   if (!device || device.revoked_at) throw new AppError('DEVICE_REVOKED')
 
+  // نبضة الجهاز تربط السجل بجلسة الرموز الحالية: إعادة الدخول من نفس المتصفّح
+  // لا تُغلق الوصول، بينما يبقى الجهاز الملغى مرفوضاً.
   void context.supabase
     .from('registered_devices')
-    .update({ last_seen_at: new Date().toISOString() })
+    .update({
+      last_seen_at: new Date().toISOString(),
+      ...(context.authSessionId ? { auth_session_id: context.authSessionId } : {}),
+    })
     .eq('id', deviceId)
     .then(({ error }) => {
       if (error) console.warn('device heartbeat failed', error.message)
@@ -116,6 +127,7 @@ export function requestIp(): string | null {
 export async function registerCurrentDevice(
   supabase: SupabaseServer,
   userId: string,
+  authSessionId: string | null = null,
 ): Promise<{ status: 'registered'; deviceId: string } | { status: 'limit' }> {
   const { count, error: countError } = await supabase
     .from('registered_devices')
@@ -133,6 +145,7 @@ export async function registerCurrentDevice(
     user_id: userId,
     label: describeUserAgent(userAgent),
     user_agent: userAgent,
+    auth_session_id: authSessionId,
   })
 
   if (error) {

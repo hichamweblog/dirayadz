@@ -1,0 +1,115 @@
+import { createServerFn } from '@tanstack/react-start'
+import { z } from 'zod'
+import { requireUser } from '#/features/auth/server/session'
+import { algiersDayKey } from '#/lib/dates'
+import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { buildStageEntries, type LearningStage, type StageEntry } from '../logic/stages'
+import { assertAccessible, loadUnitAccess } from './access'
+
+const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
+
+/**
+ * حالة المراحل الخمس من إشارات سلوكية فعلية فقط: قراءة، قسم مكتمل، بطاقات
+ * مستحقة/مراجَعَة، إجابات تدريب، فروع امتحان. لا يُشتق أي رقم من تقدير ذاتي.
+ */
+export const getUnitStagesFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => unitInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const access = await loadUnitAccess(context.supabase, context.userId, data.unitId)
+      if (!access.accessible || !access.season) {
+        return actionSuccess({ accessible: false as const, entries: [] as StageEntry[] })
+      }
+      assertAccessible(access)
+      const seasonId = access.season.id
+      const nowIso = new Date().toISOString()
+
+      const [unit, sections, cards, practice, exam] = await Promise.all([
+        context.supabase
+          .from('user_unit_progress')
+          .select('reading_completed_at, last_item_id')
+          .eq('user_id', context.userId)
+          .eq('season_id', seasonId)
+          .eq('unit_id', data.unitId)
+          .maybeSingle(),
+        context.supabase
+          .from('user_section_progress')
+          .select('section_id, completed_at')
+          .eq('user_id', context.userId)
+          .eq('season_id', seasonId)
+          .eq('unit_id', data.unitId),
+        context.supabase
+          .from('user_card_states')
+          .select('card_id, due_at, last_review_at, introduced_on')
+          .eq('user_id', context.userId)
+          .eq('season_id', seasonId)
+          .eq('unit_id', data.unitId),
+        context.supabase
+          .from('practice_attempts')
+          .select('practice_item_id, is_correct', { count: 'exact', head: true })
+          .eq('user_id', context.userId)
+          .eq('season_id', seasonId)
+          .eq('unit_id', data.unitId)
+          .not('is_correct', 'is', null),
+        context.supabase
+          .from('exam_attempts')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', context.userId)
+          .eq('season_id', seasonId)
+          .eq('unit_id', data.unitId)
+          .eq('confirmed_on_paper', true),
+      ])
+
+      for (const result of [unit, sections, cards, practice, exam]) {
+        if (result.error) throw toAppError(result.error)
+      }
+
+      const reviewedCards = (cards.data ?? []).filter((row) => row.last_review_at !== null)
+      const dueNow = (cards.data ?? []).filter((row) => row.due_at !== null && row.due_at <= nowIso)
+      const memorizedToday = (cards.data ?? []).filter(
+        (row) => row.introduced_on === algiersDayKey(),
+      )
+
+      const entries = buildStageEntries({
+        readingDone: unit.data?.reading_completed_at !== null && !!unit.data?.reading_completed_at,
+        memorizationDone: reviewedCards.length > 0,
+        recallDue: dueNow.length > 0,
+        practiceAnswered: practice.count ?? 0,
+        examAnswered: exam.count ?? 0,
+        currentStage: stageFromProgress(
+          !!unit.data?.reading_completed_at,
+          reviewedCards.length,
+          practice.count ?? 0,
+          exam.count ?? 0,
+        ),
+      })
+
+      return actionSuccess({
+        accessible: true as const,
+        entries,
+        counts: {
+          sectionsCompleted: (sections.data ?? []).length,
+          cardsReviewed: reviewedCards.length,
+          cardsDue: dueNow.length,
+          cardsIntroducedToday: memorizedToday.length,
+        },
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+/** المرحلة التالية منطقياً: لا تُقفل مرحلة بسبب عدم إنجاز السابقة. */
+function stageFromProgress(
+  readingDone: boolean,
+  reviewedCards: number,
+  practiceAnswered: number,
+  examAnswered: number,
+): LearningStage {
+  if (!readingDone) return 'understand'
+  if (reviewedCards === 0) return 'memorize'
+  if (practiceAnswered === 0) return 'answer'
+  if (examAnswered === 0) return 'master'
+  return 'recall'
+}

@@ -75,11 +75,10 @@ export function TodaySections({ data }: { data: TodayData }) {
           </section>
           <Link
             to="/units"
-            search={{ bank: true }}
             preload={false}
             className="inline-flex min-h-12 items-center text-base font-semibold text-link underline"
           >
-            بنك الأسئلة ومراجعة الأخطاء ←
+            افتح وحدتك وأكمل الجلسة التي بدأتها ←
           </Link>
         </div>
         <aside className="space-y-6 lg:border-s-2 lg:border-border lg:ps-8">

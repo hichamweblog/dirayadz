@@ -23,7 +23,10 @@ export const exchangeOAuthCodeFn = createServerFn({ method: 'POST' })
     const userId = session.user?.id
     if (!userId) throw new AppError('AUTH_REQUIRED')
 
-    const registration = await registerCurrentDevice(supabase, userId)
+    const { data: claims } = await supabase.auth.getClaims()
+    const authSessionId =
+      typeof claims?.claims?.session_id === 'string' ? claims.claims.session_id : null
+    const registration = await registerCurrentDevice(supabase, userId, authSessionId)
     return {
       ok: true as const,
       deviceStatus: registration.status,
@@ -111,7 +114,11 @@ export const signOutLocalFn = createServerFn({ method: 'POST' }).handler(async (
 export const registerThisDeviceFn = createServerFn({ method: 'POST' }).handler(async () => {
   try {
     const context = await requireUser({ allowUnregisteredDevice: true })
-    const result = await registerCurrentDevice(context.supabase, context.userId)
+    const result = await registerCurrentDevice(
+      context.supabase,
+      context.userId,
+      context.authSessionId,
+    )
     if (result.status === 'limit') return actionFailure(new AppError('DEVICE_LIMIT_REACHED'))
     return actionSuccess({ deviceId: result.deviceId })
   } catch (error) {

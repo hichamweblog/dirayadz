@@ -42,7 +42,18 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
   > src/lib/supabase/database.types.ts
 ```
 
-- يتضمن المستودع **14 ملف ترحيل SQL** حتى `20261215120000_cms_atomic_transactions.sql`، وجميعها مطبّقة ومتطابقة على البيئة الإنتاجية `hmzxismketuqiracixhm` عبر `bunx supabase db push --remote --yes`. راجع [تقرير التجربة والتحقق](EXPERIENCE_REPORT.md) و[قائمة الجاهزية](LAUNCH_READINESS_CHECKLIST.md).
+- يتضمن المستودع **17 ملف ترحيل SQL**، و**جميعها مطبّقة على الإنتاج `hmzxismketuqiracixhm`** (16 ديسمبر 2026): الـ14 الأولى حتى `20261215120000_cms_atomic_transactions.sql`، ثم ملفات المرحلة الثالثة:
+  - `20261216090000_learning_sessions.sql` — جداول الجلسات + `session_payload` + دوال الدورة الكاملة + ربط الجهاز بـ`auth_session_id`.
+  - `20261216091000_rate_limits_and_security.sql` — حدود المعدل داخل SQL، `record_fsrs_review_admin`، حصر قراءة `app_settings`.
+  - `20261216092000_cms_content_entities.sql` — العُقد المعرفية والعناصر الرسمية في CMS + هدف التقسيم + `admin_coverage_board` + تهيئة مفاتيح `learning_sessions` و`methodology_frameworks`.
+- **اصلاحان فُرِضا أثناء التطبيق** (مُثبتان في ملفات الترحيل وفي الإنتاج معًا):
+  1. كان نمط `private.normalize_verb` `'…[]\[\]…]'`، و`\` داخل قائمة POSIX تُنهيها فيصير `*`/`+` كمّات بلا مؤول → خطأ `2201B` عند كل استدعاء. الصيغة الصحيحة `'[].,;:!?«»"()–—*+/-[]'` (`]` أولًا، `[` أخيرًا، بلا شرطة مائلة).
+  2. `app_settings.learning_sessions` زُوّد بمفتاح `new_card_per_day: 12` لأن `reviewFlashcardFn` يقرؤه؛ بدونه بقي سقف البطاقات الجديدة ثابتًا مضمّنًا ولا قرار للمالك فيه أثر.
+- سجل الترحيلات في الإنتاج (`supabase_migrations.schema_migrations`) فيه 17 صفًا، والثلاثة الجديدة اتُّبِع فيها اصطلاح السطرCOMMAND: `version` = بادئة الملف، `name` = جذر الاسم.
+- **التطبيق تم عبر SQL مُنفَّذ مباشرة** (لا `bunx supabase db push`) لعدم توفر `SUPABASE_ACCESS_TOKEN` في بيئة العمل؛ لذا يجب قبل أي نشر مستقبلي التأكد أن `db pull`/`db push` لن يعيد إنشاء الكائنات المذكورة أعلاه بصيغتها القديمة.
+- لكل ترحيل سكربت تراجع مستقل في `supabase/rollback/` (حذف الكائنات واستعادة تعريفات الدوال والسياسات السابقة). كلها **قراءة/تعريف فقط بلا بيانات**، ومُتحقَّق من صيغتها بـ`pglast`.
+- **الترتيب الإلزامي للنشر:** `db push` ← تشغيل `scripts/db-checks/*.sql` ← `bun run deploy`. لا تُنشر الواجهة قبل الترحيلات: دوال الجلسات و`admin_coverage_board` غير موجودة في الإنتاج، وستفشل الصفحات الجديدة.
+- بعد التطبيق، أعد توليد الأنواع (المرجع أعلاه) لأن `database.types.ts` كُتب يدويًا مقابل الترحيلات الجديدة.
 - **لا تشغّل `supabase db reset` على الإنتاج.**
 
 ## 4. المصادقة (Google OAuth)
@@ -90,7 +101,11 @@ SUPABASE_URL=... SUPABASE_SECRET_KEY=... bun scripts/import-sot.ts --apply
 
 ## 7. PWA (Online-First)
 
-- `public/manifest.webmanifest` + `public/icons/*` + `public/sw.js` (`diraya-v4`، يُسجّل في الإنتاج فقط) + `public/_headers` (`Cache-Control: no-cache` لـ`/sw.js` و`/manifest.webmanifest`).
+- `public/manifest.webmanifest` + `public/icons/*` + `public/sw.js` (`diraya-v4`، يُسجّل في الإنتاج فقط) + `public/_headers`:
+  - رؤوس أمان ثابتة لكل الأصول (`X-Content-Type-Options: nosniff`، `Referrer-Policy`، `Permissions-Policy`، `Cross-Origin-Resource-Policy`).
+  - `Cache-Control: public, max-age=31536000, immutable` لـ`/assets/*`، و`max-age=86400` لـ`/icons/*`، و`no-cache` لـ`/sw.js` و`/manifest.webmanifest`.
+  - **CSP ليست في هذا الملف**: تحتاج `nonce` لكل طلب، فتُضبط في `src/server.ts` (تطوير: `…-Report-Only`، إنتاج: سياسة نافذة). راجع `src/lib/security/headers.ts`.
+- **لا تُخبَّأ صفحات الجلسة**: كل استجابة ديناميكية تحمل `Cache-Control: private, no-store` (المحاولة السابقة تُستأنف من الخادم عبر `start_learning_session`، والمسودات تبقى في `sessionStorage` فقط).
 - طلبات التنقل `network-only`: عند الانقطاع تظهر رسالة عربية («لا يوجد اتصال» على الخلفية `#FBF7EE` والحبر `#122D52`) مع بقاء مسودات التبويب مفتوحة دون تخزين صفحات الحساب/الإدارة أو إجابات المحاولات.
 - تُخزّن الأصول الثابتة فقط (`/assets/` و`/icons/` و`/manifest.webmanifest`)؛ لا تُخزّن ردود `/api/` أو `/_serverFn/`.
 - أيقونات PWA مولدة من `public/brand-mark.svg` على الخلفية الكريمية `#FBF7EE` (وضع نهاري Neo-Brutalist موحّد).

@@ -2,11 +2,13 @@ import { getRouteApi, Link } from '@tanstack/react-router'
 import { useCallback, useEffect, useState } from 'react'
 import { LockIcon } from '#/components/layout/icons'
 import { Alert, Button, Card, EmptyState } from '#/components/ui/primitives'
-import { ExamRunner } from '#/features/learning/components/ExamRunner'
+import { UnitAbilityCard } from '#/features/learning/components/AbilityProfile'
+import { ExamSession } from '#/features/learning/components/ExamSession'
 import { LessonReader } from '#/features/learning/components/LessonReader'
-import { PracticeRunner } from '#/features/learning/components/PracticeRunner'
+import { PracticeSession } from '#/features/learning/components/PracticeSession'
 import { ReportDialog } from '#/features/learning/components/ReportDialog'
 import { ReviewPanel } from '#/features/learning/components/ReviewPanel'
+import { UnitStageTrack } from '#/features/learning/components/StageTrack'
 import { UnitPath } from '#/features/learning/components/UnitPath'
 import { type Mode, modes } from '#/features/learning/logic/path'
 import {
@@ -145,6 +147,8 @@ export function UnitScreen() {
         ))}
       </nav>
       {'path' in payload ? <UnitPath path={payload.path} /> : null}
+      {tab === 'overview' ? <UnitAbilityCard unitId={unitId} /> : null}
+      <UnitStageTrack unitId={unitId} />
 
       {tab === 'lesson' && 'blocks' in payload ? (
         <LessonReader
@@ -188,27 +192,12 @@ export function UnitScreen() {
         />
       ) : null}
 
-      {tab === 'practice' && 'items' in payload ? (
-        <PracticeRunner
-          key={`${unitId}:${item}`}
-          scope={payload.scope}
-          initialId={item ?? payload.lastItemId}
-          unitId={unitId}
-          items={payload.items}
-          stats={payload.stats}
-          onActiveItemChange={touch}
-        />
+      {tab === 'practice' && 'mode' in payload ? (
+        <PracticeSession key={`${unitId}:${item}`} unitId={unitId} onActiveItemChange={touch} />
       ) : null}
 
-      {tab === 'exam' && 'questions' in payload ? (
-        <ExamRunner
-          key={`${unitId}:${item}`}
-          scope={payload.scope}
-          initialId={item ?? payload.lastItemId}
-          questions={payload.questions}
-          attempts={payload.attempts}
-          onActiveItemChange={touch}
-        />
+      {tab === 'exam' && 'mode' in payload ? (
+        <ExamSession key={`${unitId}:${item}`} unitId={unitId} onActiveItemChange={touch} />
       ) : null}
 
       <div className="border-t-2 border-border pt-4">

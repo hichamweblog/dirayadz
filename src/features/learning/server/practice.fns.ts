@@ -34,6 +34,10 @@ export type PracticeItemView = {
   choices: { id: string; body: string }[]
 }
 
+/**
+ * @deprecated يُرجع قائمة تمارين الوحدة كاملة. واجهة المتعلّم لم تعد تستعمله
+ * (الجلسات في session.fns.ts)، وأُبقي للاطلاع الإداري حتى قرار الحذف في التدقيق.
+ */
 export const getUnitPracticeFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => unitInputSchema.parse(input))
   .handler(async ({ data }) => {

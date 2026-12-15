@@ -370,8 +370,15 @@ export type Database = {
           student_answer: string | null
           attempted_at: string
           model_answer_revealed_at: string | null
-          self_assessment: 'precise' | 'incomplete' | 'needs_review' | null
+          self_assessment: 'precise' | 'incomplete' | 'needs_review'
+      session_item_type: 'practice' | 'exam_sub'
+      session_mode: 'understanding' | 'practice' | 'exam'
+      session_outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+      session_stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+      session_status: 'active' | 'completed' | 'abandoned' | 'expired' | null
           assessed_at: string | null
+          session_id: string | null
+          confirmed_on_paper: boolean
           idempotency_key: string
         }
         Insert: Partial<{
@@ -383,8 +390,15 @@ export type Database = {
           student_answer: string | null
           attempted_at: string
           model_answer_revealed_at: string | null
-          self_assessment: 'precise' | 'incomplete' | 'needs_review' | null
+          self_assessment: 'precise' | 'incomplete' | 'needs_review'
+      session_item_type: 'practice' | 'exam_sub'
+      session_mode: 'understanding' | 'practice' | 'exam'
+      session_outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+      session_stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+      session_status: 'active' | 'completed' | 'abandoned' | 'expired' | null
           assessed_at: string | null
+          session_id: string | null
+          confirmed_on_paper: boolean
           idempotency_key: string
         }>
         Update: Partial<{
@@ -396,8 +410,15 @@ export type Database = {
           student_answer: string | null
           attempted_at: string
           model_answer_revealed_at: string | null
-          self_assessment: 'precise' | 'incomplete' | 'needs_review' | null
+          self_assessment: 'precise' | 'incomplete' | 'needs_review'
+      session_item_type: 'practice' | 'exam_sub'
+      session_mode: 'understanding' | 'practice' | 'exam'
+      session_outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+      session_stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+      session_status: 'active' | 'completed' | 'abandoned' | 'expired' | null
           assessed_at: string | null
+          session_id: string | null
+          confirmed_on_paper: boolean
           idempotency_key: string
         }>
         Relationships: []
@@ -678,6 +699,108 @@ export type Database = {
           is_deleted: boolean
           created_at: string
           updated_at: string
+        }>
+        Relationships: []
+      }
+      learning_session_items: {
+        Row: {
+          id: string
+          session_id: string
+          ordinal: number
+          item_type: 'practice' | 'exam_sub'
+          item_id: string
+          unit_id: string
+          section_id: string | null
+          stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+          guidance: 'guided' | 'semi_guided' | 'independent'
+          served_at: string | null
+          submitted_at: string | null
+          attempt_id: string | null
+          outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+        }
+        Insert: Partial<{
+          id: string
+          session_id: string
+          ordinal: number
+          item_type: 'practice' | 'exam_sub'
+          item_id: string
+          unit_id: string
+          section_id: string | null
+          stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+          guidance: 'guided' | 'semi_guided' | 'independent'
+          served_at: string | null
+          submitted_at: string | null
+          attempt_id: string | null
+          outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+        }>
+        Update: Partial<{
+          id: string
+          session_id: string
+          ordinal: number
+          item_type: 'practice' | 'exam_sub'
+          item_id: string
+          unit_id: string
+          section_id: string | null
+          stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+          guidance: 'guided' | 'semi_guided' | 'independent'
+          served_at: string | null
+          submitted_at: string | null
+          attempt_id: string | null
+          outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+        }>
+        Relationships: []
+      }
+      learning_sessions: {
+        Row: {
+          id: string
+          user_id: string
+          season_id: string
+          unit_id: string
+          section_id: string | null
+          mode: 'understanding' | 'practice' | 'exam'
+          stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master' | null
+          status: 'active' | 'completed' | 'abandoned' | 'expired'
+          cursor: number
+          total: number
+          policy: Json
+          started_at: string
+          updated_at: string
+          completed_at: string | null
+          expires_at: string
+        }
+        Insert: Partial<{
+          id: string
+          user_id: string
+          season_id: string
+          unit_id: string
+          section_id: string | null
+          mode: 'understanding' | 'practice' | 'exam'
+          stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master' | null
+          status: 'active' | 'completed' | 'abandoned' | 'expired'
+          cursor: number
+          total: number
+          policy: Json
+          started_at: string
+          updated_at: string
+          completed_at: string | null
+          expires_at: string
+        }>
+        Update: Partial<{
+          id: string
+          user_id: string
+          season_id: string
+          unit_id: string
+          section_id: string | null
+          mode: 'understanding' | 'practice' | 'exam'
+          stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master' | null
+          status: 'active' | 'completed' | 'abandoned' | 'expired'
+          cursor: number
+          total: number
+          policy: Json
+          started_at: string
+          updated_at: string
+          completed_at: string | null
+          expires_at: string
         }>
         Relationships: []
       }
@@ -1000,8 +1123,14 @@ export type Database = {
           selected_choice_ids: string[]
           student_answer: string | null
           is_correct: boolean | null
+          session_id: string | null
           model_answer_revealed_at: string | null
-          self_assessment: 'precise' | 'incomplete' | 'needs_review' | null
+          self_assessment: 'precise' | 'incomplete' | 'needs_review'
+      session_item_type: 'practice' | 'exam_sub'
+      session_mode: 'understanding' | 'practice' | 'exam'
+      session_outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+      session_stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+      session_status: 'active' | 'completed' | 'abandoned' | 'expired' | null
           idempotency_key: string
           created_at: string
         }
@@ -1014,8 +1143,14 @@ export type Database = {
           selected_choice_ids: string[]
           student_answer: string | null
           is_correct: boolean | null
+          session_id: string | null
           model_answer_revealed_at: string | null
-          self_assessment: 'precise' | 'incomplete' | 'needs_review' | null
+          self_assessment: 'precise' | 'incomplete' | 'needs_review'
+      session_item_type: 'practice' | 'exam_sub'
+      session_mode: 'understanding' | 'practice' | 'exam'
+      session_outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+      session_stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+      session_status: 'active' | 'completed' | 'abandoned' | 'expired' | null
           idempotency_key: string
           created_at: string
         }>
@@ -1028,8 +1163,14 @@ export type Database = {
           selected_choice_ids: string[]
           student_answer: string | null
           is_correct: boolean | null
+          session_id: string | null
           model_answer_revealed_at: string | null
-          self_assessment: 'precise' | 'incomplete' | 'needs_review' | null
+          self_assessment: 'precise' | 'incomplete' | 'needs_review'
+      session_item_type: 'practice' | 'exam_sub'
+      session_mode: 'understanding' | 'practice' | 'exam'
+      session_outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+      session_stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+      session_status: 'active' | 'completed' | 'abandoned' | 'expired' | null
           idempotency_key: string
           created_at: string
         }>
@@ -1158,6 +1299,7 @@ export type Database = {
           last_seen_at: string
           created_at: string
           revoked_at: string | null
+          auth_session_id: string | null
         }
         Insert: Partial<{
           id: string
@@ -1167,6 +1309,7 @@ export type Database = {
           last_seen_at: string
           created_at: string
           revoked_at: string | null
+          auth_session_id: string | null
         }>
         Update: Partial<{
           id: string
@@ -1176,6 +1319,7 @@ export type Database = {
           last_seen_at: string
           created_at: string
           revoked_at: string | null
+          auth_session_id: string | null
         }>
         Relationships: []
       }
@@ -1395,6 +1539,7 @@ export type Database = {
           unit_id: string
           title: string
           intro: string | null
+          learning_objective: string | null
           position: number
           is_deleted: boolean
           created_at: string
@@ -1405,6 +1550,7 @@ export type Database = {
           unit_id: string
           title: string
           intro: string | null
+          learning_objective: string | null
           position: number
           is_deleted: boolean
           created_at: string
@@ -1415,6 +1561,7 @@ export type Database = {
           unit_id: string
           title: string
           intro: string | null
+          learning_objective: string | null
           position: number
           is_deleted: boolean
           created_at: string
@@ -1707,6 +1854,139 @@ export type Database = {
     }
     Views: Record<string, never>
     Functions: {
+      start_learning_session: {
+        Args: {
+p_unit_id: string
+p_mode: 'understanding' | 'practice' | 'exam'
+p_stage?: 'understand' | 'memorize' | 'recall' | 'answer' | 'master' | null
+p_section_id?: string | null
+        }
+        Returns: Json
+      }
+      session_payload: {
+        Args: {
+p_session_id: string
+        }
+        Returns: Json
+      }
+      advance_learning_session: {
+        Args: {
+p_session_id: string
+p_outcome?: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+        }
+        Returns: Json
+      }
+      close_learning_session: {
+        Args: {
+p_session_id: string
+p_status?: 'active' | 'completed' | 'abandoned' | 'expired'
+        }
+        Returns: Json
+      }
+      submit_session_practice_answer: {
+        Args: {
+p_session_id: string
+p_item_id: string
+p_selected_choice_ids: string[]
+p_student_answer: string
+p_idempotency_key: string
+        }
+        Returns: Json
+      }
+      submit_session_exam_attempt: {
+        Args: {
+p_session_id: string
+p_item_id: string
+p_student_answer: string
+p_confirmed_on_paper: boolean
+p_idempotency_key: string
+        }
+        Returns: Json
+      }
+      reveal_session_answer: {
+        Args: {
+p_attempt_id: string
+        }
+        Returns: Json
+      }
+      assess_session_answer: {
+        Args: {
+p_attempt_id: string
+p_assessment: 'precise' | 'incomplete' | 'needs_review'
+        }
+        Returns: Json
+      }
+      current_device_ok: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
+      record_content_report: {
+        Args: {
+p_unit_id?: string | null
+p_tab?: 'lesson' | 'review' | 'practice' | 'exam' | null
+p_item_id?: string | null
+p_kind: 'scientific' | 'quran_hadith' | 'linguistic' | 'question_answer' | 'technical' | 'suggestion'
+p_message: string
+        }
+        Returns: Json
+      }
+      record_fsrs_review_admin: {
+        Args: {
+p_user_id: string
+p_card_id: string
+p_rating: string
+p_review_event_id: string
+p_previous_state: Json
+p_next_state: Json
+p_due_at: string
+p_log: Json
+p_model_version: string
+p_new_card_limit: number
+        }
+        Returns: Json
+      }
+      rate_limit_reset: {
+        Args: {
+p_action?: string | null
+        }
+        Returns: number
+      }
+      admin_coverage_board: {
+        Args: Record<string, never>
+        Returns: Json
+      }
+      cms_save_knowledge_node: {
+        Args: {
+p_unit_id: string
+p_id: string
+p_values: Json
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_save_official_element: {
+        Args: {
+p_unit_id: string
+p_id: string
+p_values: Json
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_delete_official_element: {
+        Args: {
+p_id: string
+        }
+        Returns: Json
+      }
+      cms_update_section_objective: {
+        Args: {
+p_section_id: string
+p_learning_objective: string
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
       activate_order_voucher: {
         Args: {
 p_order_id: string
@@ -1950,6 +2230,7 @@ p_item_id?: string
       app_role: 'owner' | 'admin' | 'order_manager'
       content_status: 'draft' | 'published' | 'archived'
       exam_question_kind: 'bac' | 'suggested' | 'extraction'
+      guidance_level: 'guided' | 'semi_guided' | 'independent'
       lesson_block_kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'
       order_status: 'awaiting_payment' | 'pending_review' | 'approved' | 'rejected' | 'cancelled'
       payment_method: 'ccp' | 'baridimob' | 'cod'
@@ -1958,6 +2239,11 @@ p_item_id?: string
       report_kind: 'scientific' | 'quran_hadith' | 'linguistic' | 'question_answer' | 'technical' | 'suggestion'
       report_status: 'new' | 'reviewing' | 'fixed' | 'rejected'
       self_assessment: 'precise' | 'incomplete' | 'needs_review'
+      session_item_type: 'practice' | 'exam_sub'
+      session_mode: 'understanding' | 'practice' | 'exam'
+      session_outcome: 'pending' | 'correct' | 'incorrect' | 'not_scored' | 'self_assessed' | 'skipped'
+      session_stage: 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
+      session_status: 'active' | 'completed' | 'abandoned' | 'expired'
       shipment_status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'returned'
       subscription_source: 'ccp' | 'baridimob' | 'cod' | 'voucher' | 'promo' | 'manual'
       unit_tab: 'lesson' | 'review' | 'practice' | 'exam'

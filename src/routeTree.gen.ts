@@ -19,6 +19,7 @@ import { Route as AppReviewRouteImport } from './routes/_app/review'
 import { Route as AppTodayRouteImport } from './routes/_app/today'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAuditRouteImport } from './routes/admin/audit'
+import { Route as AdminCoverageRouteImport } from './routes/admin/coverage'
 import { Route as AdminOrdersRouteImport } from './routes/admin/orders'
 import { Route as AdminQuestionsRouteImport } from './routes/admin/questions'
 import { Route as AdminReportsRouteImport } from './routes/admin/reports'
@@ -82,6 +83,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAuditRoute = AdminAuditRouteImport.update({
   id: '/audit',
   path: '/audit',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCoverageRoute = AdminCoverageRouteImport.update({
+  id: '/coverage',
+  path: '/coverage',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminOrdersRoute = AdminOrdersRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/review': typeof AppReviewRoute
   '/today': typeof AppTodayRoute
   '/admin/audit': typeof AdminAuditRoute
+  '/admin/coverage': typeof AdminCoverageRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/questions': typeof AdminQuestionsRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -194,6 +201,7 @@ export interface FileRoutesByTo {
   '/review': typeof AppReviewRoute
   '/today': typeof AppTodayRoute
   '/admin/audit': typeof AdminAuditRoute
+  '/admin/coverage': typeof AdminCoverageRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/questions': typeof AdminQuestionsRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -222,6 +230,7 @@ export interface FileRoutesById {
   '/_app/review': typeof AppReviewRoute
   '/_app/today': typeof AppTodayRoute
   '/admin/audit': typeof AdminAuditRoute
+  '/admin/coverage': typeof AdminCoverageRoute
   '/admin/orders': typeof AdminOrdersRoute
   '/admin/questions': typeof AdminQuestionsRoute
   '/admin/reports': typeof AdminReportsRoute
@@ -250,6 +259,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/today'
     | '/admin/audit'
+    | '/admin/coverage'
     | '/admin/orders'
     | '/admin/questions'
     | '/admin/reports'
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/review'
     | '/today'
     | '/admin/audit'
+    | '/admin/coverage'
     | '/admin/orders'
     | '/admin/questions'
     | '/admin/reports'
@@ -302,6 +313,7 @@ export interface FileRouteTypes {
     | '/_app/review'
     | '/_app/today'
     | '/admin/audit'
+    | '/admin/coverage'
     | '/admin/orders'
     | '/admin/questions'
     | '/admin/reports'
@@ -400,6 +412,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/admin/audit'
       preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/coverage': {
+      id: '/admin/coverage'
+      path: '/coverage'
+      fullPath: '/admin/coverage'
+      preLoaderRoute: typeof AdminCoverageRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/orders': {
@@ -534,6 +553,7 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface AdminRouteChildren {
   AdminAuditRoute: typeof AdminAuditRoute
+  AdminCoverageRoute: typeof AdminCoverageRoute
   AdminOrdersRoute: typeof AdminOrdersRoute
   AdminQuestionsRoute: typeof AdminQuestionsRoute
   AdminReportsRoute: typeof AdminReportsRoute
@@ -548,6 +568,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAuditRoute: AdminAuditRoute,
+  AdminCoverageRoute: AdminCoverageRoute,
   AdminOrdersRoute: AdminOrdersRoute,
   AdminQuestionsRoute: AdminQuestionsRoute,
   AdminReportsRoute: AdminReportsRoute,
