@@ -128,29 +128,54 @@ begin
 end;
 $$;
 
--- 5) الحدود تُفرض داخل SQL لا في الواجهة.
+-- 5) الحدود تُفرض داخل SQL لا في الواجهة، لكل مسار كتابة حسّاس.
+--    تصحيح 16 ديسمبر 2026: الهجرة 16 تضع enforce_rate_limit في الأغلفة العامة
+--    security invoker (سجلّات الامتحان والتمرين والكوبونات)، بينما مسارات الجلسات
+--    تفرضها داخل الدالة الخاصة security definer. القاعدة تمشي على المكان الصحيح
+--    لكل مسار، وتفشل لو غاب الحدّ — لا تعدّ «من 6 مفترضًا».
 do $$
 declare
-  v_count int;
+  item record;
+  v_missing text;
 begin
-  if to_regprocedure('private.enforce_rate_limit(text,integer,integer)') is null then
+  if to_regprocedure('private.enforce_rate_limit(text,integer,integer,text)') is null then
     raise exception 'MISSING: private.enforce_rate_limit — لم تُطبَّق الهجرة 20261216091000';
   end if;
 
-  select count(*) into v_count
-  from pg_proc p
-  join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'private'
-    and p.proname in (
-      'start_learning_session', 'submit_session_practice_answer', 'submit_session_exam_attempt',
-      'record_exam_attempt', 'assess_session_answer', 'reveal_session_answer'
-    )
-    and pg_get_functiondef(p.oid) ilike '%enforce_rate_limit%';
+  for item in
+    select * from (values
+      -- مسارات الجلسات: الحدّ داخل الدالة الخاصة
+      ('private', 'start_learning_session'),
+      ('private', 'submit_session_practice_answer'),
+      ('private', 'submit_session_exam_attempt'),
+      ('private', 'reveal_session_answer'),
+      ('private', 'assess_session_answer'),
+      -- المسارات العامة: الحدّ في الغلاف العام (هجرة 16)
+      ('public', 'record_exam_attempt'),
+      ('public', 'reveal_exam_model_answer'),
+      ('public', 'submit_practice_attempt'),
+      ('public', 'assess_practice_attempt'),
+      ('public', 'assess_exam_attempt'),
+      ('public', 'redeem_voucher'),
+      ('public', 'submit_payment_receipt')
+    ) as t(sch, fn)
+  loop
+    if not exists (
+      select 1
+      from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = item.sch
+        and p.proname = item.fn
+        and p.prosrc ilike '%enforce_rate_limit%'
+    ) then
+      v_missing := coalesce(v_missing || ', ', '') || item.sch || '.' || item.fn;
+    end if;
+  end loop;
 
-  if v_count < 4 then
-    raise exception 'SEC-01: % دوال فقط تفرض حدود المعدل من 6 مفترضًا', v_count;
+  if v_missing is not null then
+    raise exception 'SEC-01: مسارات بلا حدّ معدل داخل SQL: %', v_missing;
   end if;
-  raise notice 'OK: حدود المعدل موصولة داخل % دوال حساسة', v_count;
+  raise notice 'OK: كل مسارات الكتابة الحساسة (12) تفرض حدودها في SQL';
 end;
 $$;
 

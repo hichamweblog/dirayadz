@@ -400,6 +400,16 @@ export const reviewFlashcardFn = createServerFn({ method: 'POST' })
 
       if (stateError) throw toAppError(stateError)
 
+      // مفتاح الخدمة شرط لازم: الجدولة تمرّ بـrecord_fsrs_review_admin وحدها،
+      // إذ سحبت الهجرة 20261216091000 تنفيذ record_fsrs_review عن authenticated
+      // (SEC-02). لا وجود لمسار عام احتياطي — الفشل الصريح خير من خطأ 42501 غامض.
+      const admin = createSupabaseAdminClient()
+      if (!admin) throw new AppError('CONFIGURATION_MISSING')
+
+      // الحصة اليومية يقرّرها الإعداد المخزّن (app_settings.learning_sessions)
+      // لا الثابت المضمّن، وإلا بقي تعديل المالك بلا أثر.
+      const newCardLimit = await readNewCardLimit(admin)
+
       if (!existing) {
         const { count, error: countError } = await context.supabase
           .from('user_card_states')
@@ -409,7 +419,7 @@ export const reviewFlashcardFn = createServerFn({ method: 'POST' })
           .eq('introduced_on', algiersDayKey())
 
         if (countError) throw toAppError(countError)
-        if ((count ?? 0) >= NEW_CARDS_PER_DAY) throw new AppError('NEW_CARD_LIMIT_REACHED')
+        if ((count ?? 0) >= newCardLimit) throw new AppError('NEW_CARD_LIMIT_REACHED')
       }
 
       const currentCard = existing
@@ -418,33 +428,6 @@ export const reviewFlashcardFn = createServerFn({ method: 'POST' })
 
       const scheduled = reviewCard(currentCard, data.rating, now)
       const nextCard = serializeCard(scheduled.card)
-      const admin = createSupabaseAdminClient()
-      const newCardLimit = admin ? await readNewCardLimit(admin) : NEW_CARDS_PER_DAY
-
-      if (!admin) {
-        // بيئة بلا مفتاح خدمة: يُقبل سجلّ محسوب في الخادم عبر المسار العام.
-        const { data: selfResult, error: selfError } = await context.supabase.rpc(
-          'record_fsrs_review',
-          {
-            p_card_id: data.cardId,
-            p_rating: data.rating,
-            p_review_event_id: data.reviewEventId,
-            p_state: nextCard as unknown as Json,
-            p_due_at: scheduled.card.due.toISOString(),
-            p_log: {
-              reps: scheduled.card.reps,
-              lapses: scheduled.card.lapses,
-              stability: scheduled.card.stability,
-              difficulty: scheduled.card.difficulty,
-              rating: data.rating,
-              reviewed_at: now.toISOString(),
-            } as Json,
-            p_model_version: scheduled.modelVersion,
-          },
-        )
-        if (selfError) throw toAppError(selfError)
-        return actionSuccess({ state: selfResult, dueAt: scheduled.card.due.toISOString() })
-      }
 
       const { data: rpcResult, error: rpcError } = await admin.rpc('record_fsrs_review_admin', {
         p_user_id: context.userId,

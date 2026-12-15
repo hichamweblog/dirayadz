@@ -111,8 +111,13 @@ create index if not exists registered_devices_auth_session_idx
   on public.registered_devices (auth_session_id) where auth_session_id is not null;
 
 -- جلسة نشطة واحدة لكل (متعلّم، وحدة، نمط، مرحلة).
+-- ملاحظة تنفيذ (16 ديسمبر 2026): الصيغة السابقة كانت
+-- (user_id, unit_id, mode, coalesce(stage::text, 'any')) وفشل إنشاؤها على
+-- PostgreSQL 17 بالخطأ 42P17: إزاحة enum إلى text مُعلَّمة STABLE لا IMMUTABLE،
+-- والمُعبِّرات في الفهارس تتطلب IMMUTABLE. الدلالة محفوظة بـ NULLS NOT DISTINCT
+-- (PostgreSQL 15+): المرحلة الفارغة تُعامَل كقيمة واحدة متطابقة.
 create unique index if not exists learning_sessions_one_active_idx
-  on public.learning_sessions (user_id, unit_id, mode, coalesce(stage::text, 'any'))
+  on public.learning_sessions (user_id, unit_id, mode, stage) nulls not distinct
   where status = 'active';
 
 drop trigger if exists learning_sessions_updated_at on public.learning_sessions;
@@ -169,7 +174,10 @@ as $$
             regexp_replace(coalesce(p_text, ''), '[ً-ْـ]', '', 'g'),
             'أإآٱى', 'ااااي'
           ),
-          '[.,;:!?«»"()\[\\]–—*+/-]', ' ', 'g'
+          -- 2201B على الإنتاج (16 ديسمبر 2026): في POSIX ARE كانت \[ تنهي القوس
+          -- المعقوف مبكرًا فتقع * بعده ككمٍّ بلا operand. الصيغة الصحيحة تضع ] أول
+          -- العناصر و [ قبل الإغلاق، بلا شرطات مائلة داخل القوس.
+          '[].,;:!?«»"()–—*+/-[]', ' ', 'g'
         ),
         '\s+', ' ', 'g'
       )
@@ -319,14 +327,17 @@ as $$
     'classification', kn.classification,
     'approvalStatus', kn.approval_status,
     'officialElements', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'id', oe.id,
-        'title', oe.title,
-        'verification', oe.verification
-      ))
+      -- الترتيب داخل jsonb_agg لا على مستوى الاستعلام: استعلام جمعي بلا
+      -- GROUP BY يرفض order by على عمود خارج الدوال التجميعية (42803).
+      select jsonb_agg(
+        jsonb_build_object(
+          'id', oe.id,
+          'title', oe.title,
+          'verification', oe.verification
+        ) order by oe.position
+      )
       from unnest(coalesce(kn.official_element_refs, '{}'::text[])) as ref(id)
       join public.official_elements oe on oe.id = ref.id and oe.unit_id = kn.unit_id
-      order by oe.position
     ), '[]'::jsonb)
   ))
   from public.knowledge_nodes kn
@@ -1263,6 +1274,7 @@ begin
   if v_uid is null then
     raise exception 'AUTH_REQUIRED' using errcode = '42501';
   end if;
+  perform private.enforce_rate_limit('reveal_model_answer', 240, 3600);
 
   select a.id, a.practice_item_id, a.unit_id, a.session_id, a.model_answer_revealed_at,
          a.student_answer, a.selected_choice_ids, a.self_assessment, a.is_correct
@@ -1369,6 +1381,7 @@ begin
   if p_assessment not in ('precise', 'incomplete', 'needs_review') then
     raise exception 'VALIDATION_FAILED' using errcode = 'P0001';
   end if;
+  perform private.enforce_rate_limit('assess_attempt', 240, 3600);
 
   select a.session_id, a.practice_item_id, a.model_answer_revealed_at
     into v_session, v_item_id

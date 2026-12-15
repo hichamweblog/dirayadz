@@ -30,8 +30,10 @@ declare
   oid_val oid;
 begin
   foreach sig in array array[
-    'public.submit_practice_attempt(uuid,text,text[],text,text,uuid)',
-    'public.record_exam_attempt(uuid,text,text,boolean,uuid)',
+    -- التواقيع كما هي في الإنتاج (16 ديسمبر 2026): كانت خاطئة هنا فتُحوَّل إلى
+    -- SKIP صامت بدل فحص حقيقي.
+    'public.submit_practice_attempt(text,text[],text,uuid)',
+    'public.record_exam_attempt(text,text,uuid)',
     'public.reveal_exam_model_answer(uuid)',
     'public.start_learning_session(text,public.session_mode,public.session_stage,text)',
     'public.submit_session_practice_answer(uuid,text,text[],text,uuid)',

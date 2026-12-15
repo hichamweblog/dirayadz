@@ -42,10 +42,15 @@ supabase gen types typescript --project-id "$DEVELOPMENT_PROJECT_REF" --schema p
   > src/lib/supabase/database.types.ts
 ```
 
-- يتضمن المستودع **17 ملف ترحيل SQL**: الـ14 الأولى حتى `20261215120000_cms_atomic_transactions.sql` مطبّقة ومتطابقة على الإنتاج `hmzxismketuqiracixhm`، و**3 ملفات المرحلة الثالثة لم تُطبَّق بعد**:
+- يتضمن المستودع **17 ملف ترحيل SQL**، و**جميعها مطبّقة على الإنتاج `hmzxismketuqiracixhm`** (16 ديسمبر 2026): الـ14 الأولى حتى `20261215120000_cms_atomic_transactions.sql`، ثم ملفات المرحلة الثالثة:
   - `20261216090000_learning_sessions.sql` — جداول الجلسات + `session_payload` + دوال الدورة الكاملة + ربط الجهاز بـ`auth_session_id`.
   - `20261216091000_rate_limits_and_security.sql` — حدود المعدل داخل SQL، `record_fsrs_review_admin`، حصر قراءة `app_settings`.
   - `20261216092000_cms_content_entities.sql` — العُقد المعرفية والعناصر الرسمية في CMS + هدف التقسيم + `admin_coverage_board` + تهيئة مفاتيح `learning_sessions` و`methodology_frameworks`.
+- **اصلاحان فُرِضا أثناء التطبيق** (مُثبتان في ملفات الترحيل وفي الإنتاج معًا):
+  1. كان نمط `private.normalize_verb` `'…[]\[\]…]'`، و`\` داخل قائمة POSIX تُنهيها فيصير `*`/`+` كمّات بلا مؤول → خطأ `2201B` عند كل استدعاء. الصيغة الصحيحة `'[].,;:!?«»"()–—*+/-[]'` (`]` أولًا، `[` أخيرًا، بلا شرطة مائلة).
+  2. `app_settings.learning_sessions` زُوّد بمفتاح `new_card_per_day: 12` لأن `reviewFlashcardFn` يقرؤه؛ بدونه بقي سقف البطاقات الجديدة ثابتًا مضمّنًا ولا قرار للمالك فيه أثر.
+- سجل الترحيلات في الإنتاج (`supabase_migrations.schema_migrations`) فيه 17 صفًا، والثلاثة الجديدة اتُّبِع فيها اصطلاح السطرCOMMAND: `version` = بادئة الملف، `name` = جذر الاسم.
+- **التطبيق تم عبر SQL مُنفَّذ مباشرة** (لا `bunx supabase db push`) لعدم توفر `SUPABASE_ACCESS_TOKEN` في بيئة العمل؛ لذا يجب قبل أي نشر مستقبلي التأكد أن `db pull`/`db push` لن يعيد إنشاء الكائنات المذكورة أعلاه بصيغتها القديمة.
 - لكل ترحيل سكربت تراجع مستقل في `supabase/rollback/` (حذف الكائنات واستعادة تعريفات الدوال والسياسات السابقة). كلها **قراءة/تعريف فقط بلا بيانات**، ومُتحقَّق من صيغتها بـ`pglast`.
 - **الترتيب الإلزامي للنشر:** `db push` ← تشغيل `scripts/db-checks/*.sql` ← `bun run deploy`. لا تُنشر الواجهة قبل الترحيلات: دوال الجلسات و`admin_coverage_board` غير موجودة في الإنتاج، وستفشل الصفحات الجديدة.
 - بعد التطبيق، أعد توليد الأنواع (المرجع أعلاه) لأن `database.types.ts` كُتب يدويًا مقابل الترحيلات الجديدة.

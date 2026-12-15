@@ -448,7 +448,13 @@ begin
       'isFree', u.is_free,
       'sections', coalesce(agg.sections, '[]'::jsonb)
     ) order by u.position), '[]'::jsonb),
-    'methodologyFrameworks', coalesce(fw.value -> 'frameworks', '[]'::jsonb),
+    -- فرعي scalar لا عمود من FROM: الاستعلام الجمعي بلا GROUP BY يرفض
+    -- مرجعاً غير مجمَّع (42803)، وfw كان يأتي من left join lateral خارج jsonb_agg.
+    'methodologyFrameworks', coalesce((
+      select a.value -> 'frameworks'
+      from public.app_settings a
+      where a.key = 'methodology_frameworks'
+    ), '[]'::jsonb),
     'summaryCounts', jsonb_build_object(
       'practiceWithoutKey', (
         select count(*) from public.practice_items p
@@ -591,9 +597,6 @@ begin
       where s.unit_id = u.id and not s.is_deleted
     ) sec
   ) agg
-  left join lateral (
-    select s.value from public.app_settings s where s.key = 'methodology_frameworks'
-  ) fw on true
   where not u.is_deleted;
 
   return v_result;
@@ -743,7 +746,9 @@ values (
     'size', 10,
     'ttl_minutes', 90,
     'max_consecutive_from_section', 2,
-    'recent_exclusion_hours', 24
+    'recent_exclusion_hours', 24,
+    -- يقرؤه الخادم في reviewFlashcardFn (حد البطاقات الجديدة اليومي)
+    'new_card_per_day', 12
   )
 )
 on conflict (key) do nothing;

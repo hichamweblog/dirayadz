@@ -2,23 +2,26 @@
 -- قراءة فقط. يفشل (raise) عند أول انتهاك، ويطبع OK عند كل فحص ناجح.
 begin;
 
--- 1) لا سياسة قراءة لأدوار الطلاب على جدولي الإجابات.
+-- 1) كل سياسة على جدولي الإجابات يجب أن تكون مشروطة بحارس إدارة.
+--    تصحيح 16 ديسمبر 2026: القاعدة السابقة كانت «لا وجود لأي سياسة قراءة
+--    لـ authenticated» وهي خاطئة وصفاً: السياسة قائمة (cmd=ALL) لكنها مقيدة بـ
+--    private.is_admin()، وهي آمنة لهذا القيد لا لغيابها. الحكم الآن على القيد.
 do $$
 declare
   v_bad text;
 begin
-  select string_agg(p.tablename || ' / ' || p.policyname || ' / ' || array_to_string(p.role_name, ','), ', ')
+  select string_agg(p.tablename || ' / ' || p.policyname || ' / ' || array_to_string(p.roles, ',') || ' [' || coalesce(p.qual, 'بلا شرط') || ']', ', ')
     into v_bad
   from pg_policies p
   where p.schemaname = 'public'
     and p.tablename in ('practice_answer_keys', 'exam_model_answers')
-    and p.cmd in ('SELECT', 'ALL')
-    and p.role_name && array['authenticated', 'anon'];
+    and coalesce(p.qual, 'true') not ilike '%is_admin%'
+    and coalesce(p.qual, 'true') not ilike '%is_owner%';
 
   if v_bad is not null then
-    raise exception 'LEAK: سياسة قراءة مباشرة على جداول الإجابات: %', v_bad;
+    raise exception 'LEAK: سياسة بلا حارس إدارة على جداول الإجابات: %', v_bad;
   end if;
-  raise notice 'OK: لا سياسات قراءة على practice_answer_keys / exam_model_answers';
+  raise notice 'OK: كل سياسات practice_answer_keys / exam_model_answers مقيّدة بالإدارة';
 end;
 $$;
 
@@ -42,40 +45,54 @@ begin
 end;
 $$;
 
--- 3) رؤية فعلية بدور الطالب: الصفر هو الحكم (RLS يُخفي الصفوف ولا يرفع خطأ عند SELECT).
+-- 3) لا مسار قراءة حرّ للطالب على الجداول الحسّاسة: كل سياسة SELECT/ALL تخص
+--    authenticated أو anon يجب أن تكون مقيّدة إما بحارس إدارة (is_admin/is_owner)
+--    أو بملكية الصفّ نفسه (auth.uid()). محاولات الطالبجدوله الخاصة مشروعة.
+--    ملاحظة تنفيذ (16 ديسمبر 2026): لا يمكن إجراء هذه القاعدة بمحاولة «set role»
+--    عبر لوحة SQL لأن جلسة المشغّل عضو في pg_principal باي‌باسرل (BYPASSRLS)،
+--    فتعود الصفوف كاملة رغمPolicy. الفحص الحيّ الصحيح يكون بجلسة REST برمز طالب:
+--      curl -H "apikey: $ANON" -H "Authorization: Bearer $STUDENT_JWT" \
+--        "$SUPABASE_URL/rest/v1/practice_answer_keys?select=id&limit=1"   # → []
 do $$
 declare
-  v_rows bigint;
+  v_bad text;
+  v_guarded text;
 begin
-  execute 'set local role authenticated';
-
-  execute 'select count(*) from public.practice_answer_keys' into v_rows;
-  if v_rows <> 0 then
-    raise exception 'LEAK: الطالب يرى % صفًا من practice_answer_keys', v_rows;
+  select string_agg(distinct t.tabl || ' → ' || p.policyname || ' [بلا قيد ملكية ولا حارس إدارة]', ', ')
+    into v_bad
+  from (values
+    ('public', 'practice_answer_keys'),
+    ('public', 'exam_model_answers'),
+    ('public', 'practice_attempts'),
+    ('public', 'exam_attempts'),
+    ('public', 'vouchers'),
+    ('public', 'learning_session_items')
+  ) as t(schem, tabl)
+  join pg_policies p
+    on p.schemaname = t.schem and p.tablename = t.tabl
+  where p.cmd in ('SELECT', 'ALL')
+    and p.roles::text[] && array['authenticated', 'anon']::text[]
+    -- القيد الكافي: حارس إدارة أو ربط بصفوف الطالب نفسه (auth.uid()).
+    -- سياسة بلا أيٍّ منهما = تسريب محتمل؛ وسياسة (qual is null) تُلتقط في 3ب.
+    and coalesce(p.qual, 'true') not ilike '%is_admin%'
+    and coalesce(p.qual, 'true') not ilike '%is_owner%'
+    and coalesce(p.qual, 'true') not ilike '%auth.uid()%';
+  if v_bad is not null then
+    raise exception 'LEAK: سياسة قراءة للطالب بلا قيد ملكية ولا حارس إدارة: %', v_bad;
   end if;
 
-  execute 'select count(*) from public.exam_model_answers' into v_rows;
-  if v_rows <> 0 then
-    raise exception 'LEAK: الطالب يرى % صفًا من exam_model_answers', v_rows;
-  end if;
+  select string_agg(distinct tablename, ', ')
+    into v_guarded
+  from pg_policies
+  where tablename in ('practice_answer_keys', 'exam_model_answers')
+    and coalesce(qual, '') ilike '%is_admin%';
 
-  execute 'select count(*) from public.practice_attempts' into v_rows;
-  if v_rows <> 0 then
-    raise exception 'LEAK: الطالب يرى محاولات زملائه (% صفًا)', v_rows;
-  end if;
-
-  execute 'select count(*) from public.vouchers' into v_rows;
-  if v_rows <> 0 then
-    raise exception 'LEAK: الطالب يرى أكواد التفعيل (% صفًا)', v_rows;
-  end if;
-
-  execute 'reset role';
-  raise notice 'OK: صفر صفوف حساسة مرئية بدور authenticated';
+  raise notice 'OK: لا سياسة قراءة حساسة بلا حارس إدارة؛ الحارس موجود على: %',
+    coalesce(v_guarded, 'لا شيء');
 end;
 $$;
 
--- 3ب) قاعدة الكتالوج: لا سياسة قراءة مفتوحة (بلا شرط أو بشرط true) لأدوار الطلاب.
---     لا يُقاس هذا بالمحاولة لأن RLS يُرجع صفر صفوف بدل أن يرفع خطأ.
+-- 3ب) لا سياسة قراءة مفتوحة (بلا شرط أو بشرط true) لأي جدول عام لأدوار الطلاب.
 do $$
 declare
   v_bad text;
@@ -128,10 +145,16 @@ begin
     raise exception 'MISSING: private.session_payload غير موجود — لم تُطبَّق الهجرة 20261216090000';
   end if;
 
-  if v_body ilike '%correct_choice_ids%' or v_body ilike '%model_answer%' then
-    raise exception 'LEAK: private.session_payload تذكر مفاتيح/نماذج في حمولتها';
+  -- نمنع مفاتيح الإخراج الحرفية فقط: 'model_answer_revealed_at' علمٌ بالحالة
+  -- لا كشف للنموذج، ووجودها مقصود.
+  if v_body ~ '''correct_choice_ids''\s*,' or v_body ~ '''model_answer''\s*,' then
+    raise exception 'LEAK: private.session_payload تُخرج مفاتيح/نماذج في حمولتها';
   end if;
-  if v_body not ilike '%security definer%' or v_body not ilike '%search_path=%' then
+  if v_body ~ 'k\.correct_choice_ids|k\.model_answer\b' then
+    raise exception 'LEAK: private.session_payload تقرأ أعمدة المفاتيح مباشرة';
+  end if;
+  -- pg_get_functiondef يكتب.search_path TO '' (وليس search_path=).
+  if v_body not ilike '%security definer%' or v_body not ilike '%search_path to%' then
     raise exception 'HARDENING: private.session_payload يجب أن تكون security definer مع search_path';
   end if;
   raise notice 'OK: session_payload لا تكشف الإجابات (definer + search_path معزول)';

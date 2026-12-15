@@ -386,7 +386,9 @@ begin
     return jsonb_build_object('recorded', false, 'due_at', v_due, 'duplicate', true);
   end if;
 
-  select s.state into v_previous
+  -- to_jsonb إلزامي: إسناد قيمة card_state (تعداد) إلى متغير jsonb تفشل عند
+  -- التنفيذ لا عند الإنشاء (42846: لا تحويل من enum إلى jsonb).
+  select to_jsonb(s) into v_previous
   from public.user_card_states s
   where s.user_id = p_user_id and s.season_id = v_season and s.card_id = p_card_id;
 
@@ -400,8 +402,8 @@ begin
   )
   values (
     p_user_id, v_season, p_card_id, v_unit, p_next_state, p_due_at, now(),
-    coalesce((p_log ->> 'reps')::int, coalesce((p_previous ->> 'reps')::int, 0) + 1),
-    coalesce((p_log ->> 'lapses')::int, coalesce((p_previous ->> 'lapses')::int, 0)),
+    coalesce((p_log ->> 'reps')::int, coalesce((v_previous ->> 'reps')::int, 0) + 1),
+    coalesce((p_log ->> 'lapses')::int, coalesce((v_previous ->> 'lapses')::int, 0)),
     coalesce((p_log ->> 'stability')::float, 0),
     coalesce((p_log ->> 'difficulty')::float, 0),
     p_model_version,
