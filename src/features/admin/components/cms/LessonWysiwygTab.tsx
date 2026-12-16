@@ -146,6 +146,9 @@ export function LessonWysiwygTab({
   }, [focusTarget, elements])
 
   const safeIndex = Math.min(activeIndex, Math.max(elements.length - 1, 0))
+  const enrichmentOwnerId = [...elements]
+    .reverse()
+    .find((element) => element.kind === 'section')?.id
   const visibleElements = showAllElements
     ? elements
     : elements[safeIndex]
@@ -158,6 +161,7 @@ export function LessonWysiwygTab({
   }
 
   function renderElementCard(element: BookElement, idx: number) {
+    const showsEnrichments = element.kind === 'synthesis' || element.id === enrichmentOwnerId
     const isEditingSection =
       element.sectionId && activeEdit?.entity === 'section' && activeEdit.id === element.sectionId
     const rawSection = element.sectionId ? rowMap.get(element.sectionId) : undefined
@@ -594,11 +598,11 @@ export function LessonWysiwygTab({
             />
           ) : null}
 
-          {element.kind === 'synthesis' ? (
+          {showsEnrichments ? (
             <>
               <div className="space-y-2.5 rounded-card border-2 border-border bg-surface-soft p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-[18px] font-bold text-primary">أحكام وقواعد مستنبطة</h4>
+                  <h4 className="text-[18px] font-bold text-primary">أحكام وفوائد مستنبطة</h4>
                   <Button
                     size="sm"
                     tone="secondary"
@@ -656,7 +660,9 @@ export function LessonWysiwygTab({
 
               <div className="space-y-2.5 rounded-card border-2 border-border bg-success-soft p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-[18px] font-bold text-success">فوائد وإضاءات منهجية</h4>
+                  <h4 className="text-[18px] font-bold text-success">
+                    قواعد وإضاءات منهجية للإجابة
+                  </h4>
                   <Button
                     size="sm"
                     tone="secondary"

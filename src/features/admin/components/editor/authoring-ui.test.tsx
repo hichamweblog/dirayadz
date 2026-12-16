@@ -628,6 +628,7 @@ describe('4-pillar authoring studio UI rendering', () => {
       rules: [],
       benefits: [],
     })
+
     const reviewPreview = buildPreviewReview(unitHeader, {
       memorization,
       mindmap: { id: 'MM1', title: 'خريطة', root_title: 'العقيدة' },
@@ -658,5 +659,84 @@ describe('4-pillar authoring studio UI rendering', () => {
     expect(reviewPreview.memorization).toHaveLength(1)
     expect(reviewPreview.mindmap?.nodes.map((n) => n.id)).toEqual(['N1'])
     expect(reviewPreview.unitFlashcards).toHaveLength(1)
+  })
+
+  it('renders and manages student-visible lesson rules, benefits, and distinction rules in section elements', () => {
+    const html = renderToStaticMarkup(
+      <DraftContext.Provider
+        value={{ drafts: new Map(), write: () => undefined, expectedUpdatedAt: () => null }}
+      >
+        <LessonWysiwygTab
+          unit={{ id: 'U01', title_ar: 'العقيدة الإسلامية' }}
+          sections={[
+            {
+              id: 'S1',
+              title: 'رابعة: القواعد المنهجية',
+              intro: null,
+              status: 'published',
+              position: 0,
+            },
+          ]}
+          blocks={[
+            {
+              id: 'B1',
+              section_id: 'S1',
+              kind: 'methodology',
+              body: 'ضوابط سلامة الصياغة.',
+              status: 'published',
+              position: 0,
+            },
+          ]}
+          memorization={[]}
+          tables={[]}
+          distinctionTables={[
+            {
+              id: 'DT1',
+              section_id: 'S1',
+              title: 'جدول التمييز',
+              columns: ['الحالة', 'الحكم'],
+              rows: [{ col_1: 'الأثر', col_2: 'اكتب الشاهد' }],
+              golden_rule: 'ميّز موضع الاستدلال قبل الإجابة.',
+              status: 'published',
+              position: 0,
+            },
+          ]}
+          texts={[]}
+          rules={[
+            {
+              id: 'R1',
+              title: 'قاعدة التمييز',
+              body: 'لا تخلط بين موضع الشاهد والاستنتاج.',
+              status: 'published',
+              position: 0,
+            },
+          ]}
+          benefits={[
+            {
+              id: 'F1',
+              title: 'فائدة منهجية',
+              body: 'اكتب الإجابة بعبارة دقيقة.',
+              status: 'published',
+              position: 0,
+            },
+          ]}
+          busy={false}
+          focusTarget={null}
+          onSave={async () => 'saved'}
+          onDelete={async () => true}
+          onToggleVisibility={async () => true}
+        />
+      </DraftContext.Provider>,
+    )
+
+    expect(html).toContain('أحكام وفوائد مستنبطة')
+    expect(html).toContain('قواعد وإضاءات منهجية للإجابة')
+    expect(html).toContain('قاعدة التمييز')
+    expect(html).toContain('لا تخلط بين موضع الشاهد والاستنتاج.')
+    expect(html).toContain('فائدة منهجية')
+    expect(html).toContain('اكتب الإجابة بعبارة دقيقة.')
+    expect(html).toContain('ميّز موضع الاستدلال قبل الإجابة.')
+    expect(html).toContain('+ قاعدة / حكم')
+    expect(html).toContain('+ فائدة')
   })
 })
