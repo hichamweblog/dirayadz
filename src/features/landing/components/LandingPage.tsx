@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { Brand } from '#/components/layout/Brand'
 import { GeoStar } from '#/components/ui/Decorative'
 import { Alert, Button } from '#/components/ui/primitives'
+import { DEFAULT_BRAND_SETTINGS } from '#/features/admin/logic/settings'
 import { useGoogleSignIn } from '#/features/auth/hooks/use-google-signin'
 import { LandingCurriculum } from '#/features/landing/components/LandingCurriculum'
 import { LandingHero } from '#/features/landing/components/LandingHero'
@@ -19,6 +20,7 @@ export function LandingPage({
   checkout?: boolean
 }) {
   const { signIn, subscribe, loading, error } = useGoogleSignIn()
+  const brand = result.ok ? result.data.brand : DEFAULT_BRAND_SETTINGS
   const units = result.ok ? result.data.units : []
   const season = result.ok ? result.data.season : null
   const priceDzd = result.ok ? result.data.priceDzd : null
@@ -30,7 +32,7 @@ export function LandingPage({
       </a>
       <header className="landing-header">
         <div className="landing-shell landing-header-content">
-          <Brand subtitle="العلوم الإسلامية · بكالوريا الجزائر" />
+          <Brand subtitle={brand.subtitleAr} />
           <nav aria-label="روابط الصفحة" className="landing-header-actions">
             <a href="#subscription" className="landing-text-link">
               الاشتراك
@@ -75,7 +77,7 @@ export function LandingPage({
             </Alert>
           </div>
         )}
-        <LandingHero signIn={signIn} loading={loading} error={error} units={units} />
+        <LandingHero signIn={signIn} loading={loading} error={error} units={units} brand={brand} />
         {!result.ok ? (
           <div className="landing-load-alert">
             <Alert tone="warning" title="تعذّر تحميل فهرس الوحدات">
@@ -97,13 +99,17 @@ export function LandingPage({
 
         <section
           aria-labelledby="landing-final-title"
-          className="landing-final-cta relative isolate overflow-hidden"
+          className="landing-final-cta relative isolate overflow-hidden pt-12 sm:pt-8"
         >
-          <GeoStar className="pointer-events-none absolute -end-6 -top-6 size-28 text-accent-cyan" />
-          <p className="landing-eyebrow">افهمها. أجب بثقة.</p>
-          <h2 id="landing-final-title">افهم الدرس، ثم تدرّب على الإجابة</h2>
+          <GeoStar className="pointer-events-none absolute -end-8 -top-8 size-24 text-accent-cyan sm:-end-6 sm:-top-6 sm:size-28" />
+          <p className="landing-eyebrow">
+            {brand.promiseLeadAr} {brand.promiseHighlightAr}
+          </p>
+          <h2 id="landing-final-title" className="pe-10 sm:pe-0">
+            افهم الدرس، ثم تدرّب على الإجابة
+          </h2>
           <p>سجّل الدخول إلى دِراية وابدأ بالوحدتين المجانيتين.</p>
-          <Button size="lg" onClick={signIn} disabled={loading}>
+          <Button size="lg" className="flex-wrap" onClick={signIn} disabled={loading}>
             {loading ? (
               'جارٍ التحويل…'
             ) : (
@@ -117,9 +123,7 @@ export function LandingPage({
 
       <footer className="landing-footer">
         <div className="landing-shell landing-footer-content">
-          <p>
-            دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر. ليست جهة رسمية ولا تضمن علامة معينة.
-          </p>
+          <p>{brand.footerNoteAr}</p>
           <a href="#curriculum">فهرس الوحدات</a>
           <Link to="/privacy">سياسة الخصوصية</Link>
           <Link to="/terms">شروط الاستخدام</Link>

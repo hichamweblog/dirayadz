@@ -1,5 +1,6 @@
 import { GeoStar } from '#/components/ui/Decorative'
 import { Alert, Button } from '#/components/ui/primitives'
+import { type BrandSettings, DEFAULT_BRAND_SETTINGS } from '#/features/admin/logic/settings'
 import type { LandingUnit } from '../server/landing.fns'
 
 export function LandingHero({
@@ -7,21 +8,23 @@ export function LandingHero({
   loading,
   error,
   units,
+  brand = DEFAULT_BRAND_SETTINGS,
 }: {
   signIn: () => void
   loading: boolean
   error: string | null
   units: LandingUnit[]
+  brand?: BrandSettings
 }) {
   const first = units.find((unit) => unit.isFree)
   return (
     <section className="landing-hero">
       <div className="landing-hero-copy">
-        <p className="landing-eyebrow">العلوم الإسلامية · بكالوريا الجزائر</p>
+        <p className="landing-eyebrow">{brand.heroEyebrowAr}</p>
         <h1 className="landing-title">
-          افهمها.
+          {brand.promiseLeadAr}
           <br />
-          <span className="landing-highlight">أجب بثقة.</span>
+          <span className="landing-highlight">{brand.promiseHighlightAr}</span>
         </h1>
         <p className="landing-lead max-w-lg">
           اقرأ الدرس، وثبّت أفكاره بالمراجعة المتباعدة، ثم تدرّب على بناء إجابة البكالوريا خطوة بخطوة.

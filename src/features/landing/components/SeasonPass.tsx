@@ -31,7 +31,7 @@ export function SeasonPass({
   signIn,
   loading,
   error,
-}: LandingData & { signIn: () => void; loading: boolean; error: string | null }) {
+}: Omit<LandingData, 'brand'> & { signIn: () => void; loading: boolean; error: string | null }) {
   const open = canEnroll(season, priceDzd)
   return (
     <section id="subscription" aria-labelledby="pass-title" className="landing-section">
@@ -73,7 +73,7 @@ export function SeasonPass({
             </div>
           </dl>
           {open && (
-            <Button className="mt-5 w-full" onClick={signIn} disabled={loading}>
+            <Button className="mt-5 w-full flex-wrap" onClick={signIn} disabled={loading}>
               {loading ? (
                 'جارٍ التحويل…'
               ) : (
@@ -86,7 +86,7 @@ export function SeasonPass({
           {error && <Alert tone="danger">{error}</Alert>}
           <p className="mt-3 text-base text-text">
             تراجع المبلغ والطريقة قبل إنشاء الطلب.{' '}
-            <Link to="/terms" className="text-link underline">
+            <Link to="/terms" className="inline-flex min-h-12 items-center text-link underline">
               شروط الاشتراك
             </Link>
           </p>
