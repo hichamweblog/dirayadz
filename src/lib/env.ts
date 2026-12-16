@@ -10,13 +10,13 @@ import { normalizeExternalSupportUrl, normalizeSupportEmail } from './support-li
  *   `process.env` (nodejs_compat) or `.dev.vars` locally. They are never
  *   imported into client bundles.
  */
-const globalEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-  ?.env
-
 function read(name: string): string | undefined {
   const fromImportMeta = (import.meta.env as unknown as Record<string, string | undefined>)[name]
-  const value = fromImportMeta ?? globalEnv?.[name]
-  if (value === undefined || value === '') return undefined
+  const runtimeEnv = (globalThis as { process?: { env?: Record<string, string | undefined> } })
+    .process?.env
+  const raw = fromImportMeta ?? runtimeEnv?.[name]
+  const value = typeof raw === 'string' ? raw.trim() : undefined
+  if (!value) return undefined
   return value
 }
 

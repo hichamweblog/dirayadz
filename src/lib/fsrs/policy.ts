@@ -102,3 +102,35 @@ export function buildReviewQueue<T>(
   const room = Math.max(0, dailyMax - sortedDue.length)
   return [...sortedDue, ...fresh.slice(0, Math.min(budget, room))]
 }
+
+export function extractConfiguredNewCardLimit(value: unknown): number {
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const configured = (value as Record<string, unknown>).new_card_per_day
+    if (typeof configured === 'number' && Number.isFinite(configured)) {
+      return Math.min(Math.max(Math.trunc(configured), 1), 100)
+    }
+  }
+  return NEW_CARDS_PER_DAY
+}
+
+export async function safeReadDailyNewLimit(
+  readSetting: () => PromiseLike<{
+    data: { value: unknown } | null
+    error: { message: string } | null
+  }>,
+): Promise<number> {
+  try {
+    const { data, error } = await readSetting()
+    if (error) {
+      console.error('[review] readNewCardLimit failed, using default:', error.message)
+      return NEW_CARDS_PER_DAY
+    }
+    return extractConfiguredNewCardLimit(data?.value)
+  } catch (error) {
+    console.error(
+      '[review] readNewCardLimit threw, using default:',
+      error instanceof Error ? error.message : String(error),
+    )
+    return NEW_CARDS_PER_DAY
+  }
+}

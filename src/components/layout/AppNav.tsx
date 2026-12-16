@@ -20,10 +20,13 @@ export function BottomNav() {
           <li key={to} className="flex-1">
             <Link
               to={to}
-              className="flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 py-2 text-[15px] font-semibold text-muted"
+              className="flex min-h-[60px] flex-col items-center justify-center gap-0.5 px-1 py-2 text-[15px] font-semibold transition"
               activeProps={{
-                className: 'bg-primary text-on-primary',
+                className: 'bg-primary text-on-primary hover:bg-primary-hover',
                 'aria-current': 'page',
+              }}
+              inactiveProps={{
+                className: 'text-muted hover:bg-surface-soft hover:text-link',
               }}
             >
               <Icon className="h-6 w-6" />
@@ -80,10 +83,13 @@ export function AppHeader({
             <li key={to}>
               <Link
                 to={to}
-                className="flex min-h-12 items-center gap-2 rounded-control px-4 text-[17px] font-semibold text-muted hover:bg-surface-soft"
+                className="flex min-h-12 items-center gap-2 rounded-control px-4 text-[17px] font-semibold transition"
                 activeProps={{
-                  className: 'bg-primary text-on-primary shadow-hard-sm',
+                  className: 'bg-primary text-on-primary shadow-hard-sm hover:bg-primary-hover',
                   'aria-current': 'page',
+                }}
+                inactiveProps={{
+                  className: 'text-muted hover:bg-surface-soft hover:text-link',
                 }}
               >
                 <Icon className="h-5 w-5" />

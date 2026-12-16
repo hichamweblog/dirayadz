@@ -30,30 +30,37 @@ export function LessonElementStepper({
         </p>
       )}
       <ol className="divide-y-2 divide-border">
-        {steps.map((step, i) => (
-          <li key={step.id}>
-            <button
-              type="button"
-              disabled={disabled}
-              aria-current={i === activeIndex ? 'step' : undefined}
-              className="flex min-h-12 w-full items-center gap-3 px-2 py-3 text-start hover:bg-surface-soft aria-[current=step]:bg-primary aria-[current=step]:text-on-primary"
-              onClick={() => {
-                setOpen(false)
-                onSelectStep(i)
-              }}
-            >
-              <span className="grid size-8 shrink-0 place-items-center rounded-control border-2 border-current text-[15px] font-bold tabular">
-                {String(i + 1).padStart(2, '0')}
-              </span>
-              <span className="flex-1">{step.title}</span>
-              {step.isDone && (
-                <span className="text-current">
-                  ✓<span className="sr-only">تمت القراءة</span>
+        {steps.map((step, i) => {
+          const isActive = i === activeIndex
+          return (
+            <li key={step.id}>
+              <button
+                type="button"
+                disabled={disabled}
+                aria-current={isActive ? 'step' : undefined}
+                className={`flex min-h-12 w-full items-center gap-3 px-2 py-3 text-start transition ${
+                  isActive
+                    ? 'bg-primary text-on-primary hover:bg-primary-hover'
+                    : 'text-text hover:bg-surface-soft hover:text-link'
+                }`}
+                onClick={() => {
+                  setOpen(false)
+                  onSelectStep(i)
+                }}
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-control border-2 border-current text-[15px] font-bold tabular">
+                  {String(i + 1).padStart(2, '0')}
                 </span>
-              )}
-            </button>
-          </li>
-        ))}
+                <span className="flex-1">{step.title}</span>
+                {step.isDone && (
+                  <span className="text-current">
+                    ✓<span className="sr-only">تمت القراءة</span>
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
       </ol>
     </nav>
   )

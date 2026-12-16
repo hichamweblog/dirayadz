@@ -65,11 +65,13 @@ export function AdminWorkspace({
                   to={to}
                   onClick={() => setShow(false)}
                   activeOptions={{ exact: to === '/admin', includeSearch: false }}
-                  className="flex min-h-12 items-center border-s-4 border-transparent px-3 font-semibold hover:bg-surface-soft"
+                  className="flex min-h-12 items-center border-s-4 px-3 font-semibold transition"
                   activeProps={{
-                    className:
-                      'flex min-h-12 items-center border-s-4 border-text bg-accent-yellow px-3 font-semibold text-text',
+                    className: 'border-text bg-accent-yellow text-text',
                     'aria-current': 'page',
+                  }}
+                  inactiveProps={{
+                    className: 'border-transparent text-text hover:bg-surface-soft hover:text-link',
                   }}
                 >
                   {title}

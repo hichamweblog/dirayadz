@@ -143,6 +143,9 @@ export type ActionResult<T> =
 
 export function actionFailure(error: unknown): ActionResult<never> {
   const appError = toAppError(error)
+  if (appError.code === 'UNKNOWN') {
+    console.error('[AppError:UNKNOWN]', appError.message)
+  }
   return { ok: false, code: appError.code, message: appErrorMessage(appError.code) }
 }
 

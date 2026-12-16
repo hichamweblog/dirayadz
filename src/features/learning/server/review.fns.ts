@@ -22,6 +22,7 @@ import {
   NEW_CARDS_PER_DAY,
   normalizeReviewLimits,
   remainingNewCardBudget,
+  safeReadDailyNewLimit,
 } from '#/lib/fsrs/policy'
 import type { Json } from '#/lib/supabase/database.types'
 import { isMissingSchemaResource } from '#/lib/supabase/optional-schema'
@@ -47,20 +48,9 @@ function asStringList(value: unknown): string[] {
 async function readNewCardLimit(
   admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
 ): Promise<number> {
-  const { data, error } = await admin
-    .from('app_settings')
-    .select('value')
-    .eq('key', 'learning_sessions')
-    .maybeSingle()
-  if (error) throw toAppError(error)
-  const value = data?.value
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    const configured = (value as Record<string, unknown>).new_card_per_day
-    if (typeof configured === 'number' && Number.isFinite(configured)) {
-      return Math.min(Math.max(Math.trunc(configured), 1), 100)
-    }
-  }
-  return NEW_CARDS_PER_DAY
+  return safeReadDailyNewLimit(() =>
+    admin.from('app_settings').select('value').eq('key', 'learning_sessions').maybeSingle(),
+  )
 }
 
 async function readUserReviewLimits(
@@ -506,6 +496,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
     ])
     const nowIso = new Date().toISOString()
 
+    const statuses = visibleStatuses(isOwner)
     const [dueStates, allCards, introduced, units] = await Promise.all([
       context.supabase
         .from('user_card_states')
@@ -515,12 +506,20 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
         .lte('due_at', nowIso)
         .order('due_at', { ascending: true })
         .limit(MAX_DAILY_MAX_CARDS),
-      context.supabase
-        .from('flashcards')
-        .select('id, front, back, unit_id')
-        .eq('is_deleted', false)
-        .in('status', visibleStatuses(isOwner))
-        .order('position', { ascending: true }),
+      collectAllPages(async (offset, pageSize) => {
+        const { data, error } = await context.supabase
+          .from('flashcards')
+          .select('id, front, back, unit_id')
+          .eq('is_deleted', false)
+          .in('status', statuses)
+          .order('unit_id', { ascending: true })
+          .order('position', { ascending: true })
+          .order('id', { ascending: true })
+          .range(offset, offset + pageSize - 1)
+
+        if (error) throw toAppError(error)
+        return data ?? []
+      }, REVIEW_CARDS_PAGE_SIZE),
       context.supabase
         .from('user_card_states')
         .select('card_id, introduced_on')
@@ -529,7 +528,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
       context.supabase.from('units').select('id, title_ar').eq('is_deleted', false),
     ])
 
-    for (const result of [dueStates, allCards, introduced, units]) {
+    for (const result of [dueStates, introduced, units]) {
       if (result.error) throw toAppError(result.error)
     }
 
@@ -537,7 +536,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
     const introducedToday = (introduced.data ?? []).filter(
       (row) => row.introduced_on === algiersDayKey(),
     ).length
-    const cardById = new Map((allCards.data ?? []).map((card) => [card.id, card]))
+    const cardById = new Map(allCards.map((card) => [card.id, card]))
     const unitTitleById = new Map((units.data ?? []).map((unit) => [unit.id, unit.title_ar]))
 
     const dueCandidates = (dueStates.data ?? []).flatMap((state) => {
@@ -559,7 +558,7 @@ export const getReviewQueueFn = createServerFn({ method: 'GET' }).handler(async 
       ]
     })
 
-    const freshCandidates = (allCards.data ?? [])
+    const freshCandidates = allCards
       .filter((card) => !seen.has(card.id))
       .map((card) => ({
         id: card.id,

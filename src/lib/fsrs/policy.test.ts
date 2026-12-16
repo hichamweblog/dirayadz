@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import {
   buildReviewQueue,
   MAX_DAILY_MAX_CARDS,
@@ -7,6 +7,7 @@ import {
   NEW_CARDS_PER_DAY,
   normalizeReviewLimits,
   remainingNewCardBudget,
+  safeReadDailyNewLimit,
 } from './policy'
 
 describe('fsrs review policy', () => {
@@ -57,5 +58,32 @@ describe('fsrs review policy', () => {
       dailyNew: 25,
       dailyMax: MAX_DAILY_MAX_CARDS,
     })
+  })
+
+  it('safely falls back to NEW_CARDS_PER_DAY when app_settings lookup fails or throws', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      await expect(
+        safeReadDailyNewLimit(async () => ({
+          data: { value: { new_card_per_day: 18 } },
+          error: null,
+        })),
+      ).resolves.toBe(18)
+
+      await expect(
+        safeReadDailyNewLimit(async () => ({
+          data: null,
+          error: { message: 'Invalid API key' },
+        })),
+      ).resolves.toBe(NEW_CARDS_PER_DAY)
+
+      await expect(
+        safeReadDailyNewLimit(async () => {
+          throw new TypeError('Invalid header value')
+        }),
+      ).resolves.toBe(NEW_CARDS_PER_DAY)
+    } finally {
+      errSpy.mockRestore()
+    }
   })
 })
