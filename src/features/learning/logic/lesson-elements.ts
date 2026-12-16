@@ -7,6 +7,8 @@ import type {
   ReligiousText,
 } from '#/features/learning/server/lesson.fns'
 
+import { inferCleanTableTitle, isDocxCoverBannerBlock } from './legacy-adapter'
+
 export type BookElementKind = 'intro' | 'section' | 'synthesis'
 
 export type MemorizationItem = {
@@ -46,25 +48,35 @@ const SECTION_INTRO_DEDUP = 60
 export function buildBookElements(input: BuildBookElementsInput): BookElement[] {
   const elements: BookElement[] = []
   const sectionIds = new Set(input.sections.map((section) => section.id))
+  const cleanBlocks = input.blocks.filter(
+    (block) => !isDocxCoverBannerBlock({ id: block.id, kind: block.kind, body: block.body }),
+  )
+  const cleanTables = input.tables.map((table) => ({
+    ...table,
+    title: inferCleanTableTitle(table.title, table.header),
+  }))
 
-  const introBlocks = input.blocks.filter(
+  const introBlocks = cleanBlocks.filter(
     (block) =>
       block.kind === 'introduction' ||
       (block.kind === 'narrative' && (!block.sectionId || !sectionIds.has(block.sectionId))),
   )
-  const methodologyBlocks = input.blocks.filter((block) => block.kind === 'methodology')
+  const methodologyBlocks = cleanBlocks.filter(
+    (block) =>
+      block.kind === 'methodology' && (!block.sectionId || !sectionIds.has(block.sectionId)),
+  )
 
   const isMemorizationSummaryTable = (table: ContentTable) =>
     table.tableType === 'memorization_summary' || table.tableType === 'memory_summary'
 
-  const unsectionedIntroTables = input.tables.filter(
+  const unsectionedIntroTables = cleanTables.filter(
     (table) =>
       !isMemorizationSummaryTable(table) && (!table.sectionId || !sectionIds.has(table.sectionId)),
   )
   const unsectionedDistinctionTables = input.distinctionTables.filter(
     (table) => !table.sectionId || !sectionIds.has(table.sectionId),
   )
-  const memorizationTables = input.tables.filter(isMemorizationSummaryTable)
+  const memorizationTables = cleanTables.filter(isMemorizationSummaryTable)
 
   if (introBlocks.length > 0 || unsectionedIntroTables.length > 0) {
     elements.push({
@@ -84,10 +96,12 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
   }
 
   for (const section of input.sections) {
-    const sectionBlocks = input.blocks.filter(
-      (block) => block.kind === 'narrative' && block.sectionId === section.id,
+    const sectionBlocks = cleanBlocks.filter(
+      (block) =>
+        (block.kind === 'narrative' || block.kind === 'methodology') &&
+        block.sectionId === section.id,
     )
-    const sectionTables = input.tables.filter(
+    const sectionTables = cleanTables.filter(
       (table) => table.sectionId === section.id && !isMemorizationSummaryTable(table),
     )
     const sectionDistinctions = input.distinctionTables.filter(

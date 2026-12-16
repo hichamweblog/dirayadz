@@ -28,15 +28,36 @@ export function Chapter({
         )}
         {current.subtitle && <p className="text-lg leading-9 text-muted">{current.subtitle}</p>}
       </header>
-      {current.blocks.map((block, index) => (
-        <BookSegments
-          key={block.id}
-          body={block.body}
-          leadingHeadingToSkip={!index && current.kind === 'section' ? current.title : null}
-        />
-      ))}
+      {current.blocks.map((block, index) =>
+        block.kind === 'methodology' ? (
+          <section
+            key={block.id}
+            aria-label="المنهجية وقواعد الإجابة"
+            className="space-y-2 rounded-card border-2 border-text bg-accent-yellow/35 p-4 shadow-hard-sm"
+          >
+            <p className="font-heading text-[18px] font-extrabold text-text">
+              منهجية الفهم وقواعد الإجابة
+            </p>
+            <BookSegments
+              body={block.body}
+              emphasis={block.emphasis}
+              leadingHeadingToSkip={!index && current.kind === 'section' ? current.title : null}
+            />
+          </section>
+        ) : (
+          <BookSegments
+            key={block.id}
+            body={block.body}
+            emphasis={block.emphasis}
+            leadingHeadingToSkip={!index && current.kind === 'section' ? current.title : null}
+          />
+        ),
+      )}
       {current.memorization.map((item) => (
-        <div key={item.id} className="border-s-4 border-secondary ps-4">
+        <div
+          key={item.id}
+          className="rounded-control border-s-4 border-secondary bg-surface-soft/50 py-2 ps-4 pe-3"
+        >
           <BookSegments body={item.body} emphasis={item.emphasis} />
         </div>
       ))}
@@ -48,12 +69,15 @@ export function Chapter({
       ))}
       {[
         { title: 'أحكام وفوائد مستنبطة', items: current.rules },
-        { title: 'فوائد وإضاءات منهجية', items: current.benefits },
+        { title: 'قواعد وإضاءات منهجية للإجابة', items: current.benefits },
       ].map(
         ({ title, items }) =>
           items.length > 0 && (
-            <section key={title}>
-              <h3 className="mb-3 text-2xl text-secondary">{title}</h3>
+            <section
+              key={title}
+              className="rounded-card border-2 border-border bg-surface-soft/60 p-4"
+            >
+              <h3 className="mb-3 font-heading text-xl font-bold text-secondary">{title}</h3>
               <ul className="lesson-prose list-disc space-y-3 ps-6">
                 {items.map((item) => (
                   <li key={item.id}>
@@ -66,14 +90,16 @@ export function Chapter({
           ),
       )}
       {current.texts.length > 0 && (
-        <details>
-          <summary className="py-3 font-semibold text-link">
+        <section className="space-y-3">
+          <h3 className="font-heading text-xl font-bold text-primary">
             النصوص والشواهد الشرعية ({current.texts.length})
-          </summary>
-          {current.texts.map((item) => (
-            <ScripturalSourceCard key={item.id} source={item} />
-          ))}
-        </details>
+          </h3>
+          <div className="space-y-3">
+            {current.texts.map((item) => (
+              <ScripturalSourceCard key={item.id} source={item} />
+            ))}
+          </div>
+        </section>
       )}
     </article>
   )

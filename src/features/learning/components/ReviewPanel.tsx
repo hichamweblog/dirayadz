@@ -1,29 +1,33 @@
-import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Alert, Button, EmptyState, SectionTitle } from '#/components/ui/primitives'
-import { type ReviewCard, useCardReview } from '#/features/learning/hooks/use-card-review'
-import { getAllUnitFlashcardsFn, type MindmapNodeView } from '#/features/learning/server/review.fns'
-import { formatArabicDateTime } from '#/lib/dates'
-import { appErrorMessage } from '#/lib/errors'
-import { AllCardsReview } from './AllCardsReview'
-import { FlashcardStage, FsrsRatingBar } from './FlashcardStage'
+import type {
+  FlashcardView,
+  MemorizationView,
+  MindmapNodeView,
+  UnitFlashcardView,
+} from '#/features/learning/server/review.fns'
 import { InteractiveMindmap } from './InteractiveMindmap'
 import { MemorizationDeck } from './MemorizationDeck'
+import { UnitFlashcardsBoard } from './UnitFlashcardsBoard'
 
-type Mindmap = { title: string; rootTitle: string; nodes: MindmapNodeView[] } | null
+type SubTab = 'summary' | 'mindmap' | 'flashcards'
 
 export function ReviewPanel({
   unitId,
   mindmap,
   memorization,
-  flashcards,
-  counts,
+  unitFlashcards,
+  flashcards = [],
+  resumeCardId,
+  onCardFocus,
 }: {
   unitId: string
-  mindmap: Mindmap
-  memorization: { id: string; body: string }[]
-  flashcards: ReviewCard[]
-  counts: {
+  mindmap: { title: string; rootTitle: string; nodes: MindmapNodeView[] } | null
+  memorization: MemorizationView[]
+  unitFlashcards?: UnitFlashcardView[]
+  flashcards?: FlashcardView[]
+  resumeCardId?: string | null
+  onCardFocus?: (cardId: string) => void
+  counts?: {
     due: number
     fresh: number
     newBudget: number
@@ -31,147 +35,85 @@ export function ReviewPanel({
     nextDueAt: string | null
   }
 }) {
+  const allUnitCards: UnitFlashcardView[] = unitFlashcards ?? flashcards
+  const [activeSubTab, setActiveSubTab] = useState<SubTab>(() => {
+    if (memorization.length > 0) return 'summary'
+    if ((mindmap?.nodes.length ?? 0) > 0) return 'mindmap'
+    return 'flashcards'
+  })
+
+  const subTabs: Array<{ id: SubTab; label: string; badge: number }> = [
+    { id: 'summary', label: 'ملخص الحفظ', badge: memorization.length },
+    { id: 'mindmap', label: 'الخريطة الذهنية', badge: mindmap?.nodes.length ?? 0 },
+    { id: 'flashcards', label: 'بطاقات المراجعة', badge: allUnitCards.length },
+  ]
+
   return (
-    <div className="mx-auto max-w-[780px] space-y-8">
-      <section className="space-y-4">
-        <SectionTitle
-          title="ثبّت معلوماتك"
-          hint={`استرجع الإجابة قبل قلب البطاقة. عند بداية الجلسة: ${counts.due} مستحقة و${flashcards.filter((card) => card.isNew).length} جديدة في قائمة المراجعة.`}
-        />
-        <FlashcardDeck
-          unitId={unitId}
-          cards={flashcards}
-          totalCards={counts.total}
-          nextDueAt={counts.nextDueAt}
-        />
-      </section>
-      {memorization.length ? (
-        <details className="border-t-2 border-border">
-          <summary className="py-4 font-semibold text-link">ملخّص الحفظ</summary>
+    <div className="mx-auto max-w-[1080px] space-y-5">
+      <header className="space-y-3 rounded-card border-2 border-border bg-surface-soft p-4">
+        <div>
+          <h2 className="font-heading text-xl font-extrabold text-primary">
+            2. احفظ — التثبيت والاسترجاع
+          </h2>
+          <p className="text-[15px] text-muted">
+            اختر الأداة المناسبة لتثبيت العناصر المفاهيمية المقررة في هذه الوحدة:
+          </p>
+        </div>
+
+        <div role="tablist" aria-label="تبويبات الحفظ داخل الوحدة" className="flex flex-wrap gap-2">
+          {subTabs.map((tab) => {
+            const selected = activeSubTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                id={`memorize-tab-${tab.id}`}
+                aria-controls={`memorize-panel-${tab.id}`}
+                aria-selected={selected}
+                onClick={() => setActiveSubTab(tab.id)}
+                className={`flex min-h-12 items-center gap-2 rounded-control border-2 px-4 py-2 text-[16px] font-bold transition ${
+                  selected
+                    ? 'border-text bg-primary text-on-primary shadow-hard-sm'
+                    : 'border-border bg-surface text-text hover:border-text hover:bg-surface-tint'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[14px] tabular ${
+                    selected ? 'bg-surface/20 text-on-primary' : 'bg-surface-tint text-muted'
+                  }`}
+                >
+                  {tab.badge}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </header>
+
+      <div
+        role="tabpanel"
+        id={`memorize-panel-${activeSubTab}`}
+        aria-labelledby={`memorize-tab-${activeSubTab}`}
+      >
+        {activeSubTab === 'summary' ? (
           <MemorizationDeck items={memorization} />
-        </details>
-      ) : null}
-      {mindmap ? (
-        <details className="border-t-2 border-border">
-          <summary className="py-4 font-semibold text-link">الخريطة الذهنية</summary>
+        ) : activeSubTab === 'mindmap' ? (
           <InteractiveMindmap
-            title={mindmap.title}
-            rootTitle={mindmap.rootTitle}
-            nodes={mindmap.nodes}
+            title={mindmap?.title ?? 'الخريطة الذهنية'}
+            rootTitle={mindmap?.rootTitle ?? 'العناصر المفاهيمية للوحدة'}
+            nodes={mindmap?.nodes ?? []}
           />
-        </details>
-      ) : null}
-    </div>
-  )
-}
-
-function FlashcardDeck({
-  unitId,
-  cards,
-  totalCards,
-  nextDueAt,
-}: {
-  unitId: string
-  cards: ReviewCard[]
-  totalCards: number
-  nextDueAt: string | null
-}) {
-  const review = useCardReview(cards)
-  const [allCards, setAllCards] = useState<{ id: string; front: string; back: string }[] | null>(
-    null,
-  )
-  const [loadingAllCards, setLoadingAllCards] = useState(false)
-  const [allCardsError, setAllCardsError] = useState<string | null>(null)
-
-  async function loadAllCards() {
-    if (loadingAllCards) return
-    setLoadingAllCards(true)
-    setAllCardsError(null)
-    try {
-      const response = await getAllUnitFlashcardsFn({ data: { unitId } })
-      if (!response.ok) {
-        setAllCardsError(response.message)
-      } else if (!response.data.accessible) {
-        setAllCardsError('تعذّر تحميل بطاقات هذه الوحدة.')
-      } else {
-        setAllCards(response.data.cards)
-      }
-    } catch {
-      setAllCardsError(appErrorMessage('DATABASE_UNAVAILABLE'))
-    } finally {
-      setLoadingAllCards(false)
-    }
-  }
-
-  if (allCards) {
-    return <AllCardsReview cards={allCards} onExit={() => setAllCards(null)} />
-  }
-
-  if (!review.current) {
-    return (
-      <div className="space-y-4">
-        <AllCardsButton loading={loadingAllCards} onClick={() => void loadAllCards()} />
-        {allCardsError ? <Alert tone="danger">{allCardsError}</Alert> : null}
-        <EmptyState
-          action={
-            <Link
-              className="inline-flex min-h-12 items-center text-link underline"
-              to="/units/$unitId"
-              params={{ unitId }}
-              search={{ tab: 'practice' }}
-            >
-              طبّق ما استرجعته ←
-            </Link>
-          }
-          title={review.reviewedCount > 0 ? 'أنهيت جلسة اليوم' : 'لا توجد بطاقات مستحقة الآن'}
-          description={
-            review.reviewedCount > 0
-              ? `راجعت ${review.reviewedCount} بطاقة. عُد في الموعد المجدول أو انتقل إلى التدريب.`
-              : totalCards > 0
-                ? nextDueAt
-                  ? `كل بطاقاتك المجدولة في هذه الوحدة راجعتها مسبقاً. الموعد القادم: ${formatArabicDateTime(nextDueAt)}.`
-                  : 'اكتملت حصة البطاقات الجديدة لهذا اليوم. عُد غداً للمتابعة.'
-                : 'لم تُنشر بطاقات لهذه الوحدة بعد.'
-          }
-        />
+        ) : (
+          <UnitFlashcardsBoard
+            unitId={unitId}
+            cards={allUnitCards}
+            resumeCardId={resumeCardId}
+            onCardFocus={onCardFocus}
+          />
+        )}
       </div>
-    )
-  }
-
-  return (
-    <div className="space-y-4">
-      <FlashcardStage
-        front={review.current.front}
-        back={review.current.back}
-        flipped={review.flipped}
-        onToggleFlip={review.toggleFlip}
-        badge={{
-          label: review.current.isNew ? 'بطاقة جديدة' : 'مستحقة',
-          tone: review.current.isNew ? 'info' : 'warning',
-        }}
-        counterText={`متبقي ${review.remaining}`}
-        footer={
-          <>
-            {review.revealed ? (
-              <FsrsRatingBar
-                disabled={review.submitting}
-                onRate={(value) => void review.rate(value)}
-              />
-            ) : null}
-            {review.error ? <Alert tone="danger">{review.error}</Alert> : null}
-          </>
-        }
-      />
-      <AllCardsButton loading={loadingAllCards} onClick={() => void loadAllCards()} />
-      {allCardsError ? <Alert tone="danger">{allCardsError}</Alert> : null}
     </div>
-  )
-}
-
-function AllCardsButton({ loading, onClick }: { loading: boolean; onClick: () => void }) {
-  return (
-    <Button type="button" tone="secondary" disabled={loading} onClick={onClick}>
-      {loading ? 'جارٍ تحميل البطاقات…' : 'مراجعة جميع بطاقات الوحدة دون حد'}
-    </Button>
   )
 }

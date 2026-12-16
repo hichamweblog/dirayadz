@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   analyzeCommandVerb,
+  defaultMethodologySteps,
   evaluateExamAnswerability,
+  evaluateOpenAnswerElements,
   evaluatePracticeAnswerability,
   guidanceLevelFor,
   normalizeCommandText,
@@ -99,7 +101,7 @@ describe('guidanceLevelFor', () => {
 })
 
 describe('answerability gates', () => {
-  it('refuses open practice items with no model answer', () => {
+  it('refuses open or fill_blank practice items with no model answer', () => {
     expect(
       evaluatePracticeAnswerability({
         selectionMode: 'open',
@@ -107,6 +109,20 @@ describe('answerability gates', () => {
         modelAnswer: '   ',
       }),
     ).toEqual({ ok: false, code: 'MODEL_ANSWER_MISSING' })
+    expect(
+      evaluatePracticeAnswerability({
+        selectionMode: 'fill_blank',
+        correctChoiceIds: [],
+        modelAnswer: '   ',
+      }),
+    ).toEqual({ ok: false, code: 'MODEL_ANSWER_MISSING' })
+    expect(
+      evaluatePracticeAnswerability({
+        selectionMode: 'fill_blank',
+        correctChoiceIds: [],
+        modelAnswer: 'التصديق الجازم',
+      }),
+    ).toEqual({ ok: true })
   })
 
   it('refuses choice items with an empty key', () => {
@@ -124,6 +140,38 @@ describe('answerability gates', () => {
         modelAnswer: null,
       }),
     ).toEqual({ ok: true })
+    expect(
+      evaluatePracticeAnswerability({
+        selectionMode: 'true_false',
+        correctChoiceIds: [],
+        modelAnswer: null,
+      }),
+    ).toEqual({ ok: false, code: 'ANSWER_KEY_MISSING' })
+    expect(
+      evaluatePracticeAnswerability({
+        selectionMode: 'true_false',
+        correctChoiceIds: ['true'],
+        modelAnswer: null,
+      }),
+    ).toEqual({ ok: true })
+    for (const mode of ['word_bank', 'categorization', 'matching'] as const) {
+      expect(
+        evaluatePracticeAnswerability({
+          selectionMode: mode,
+          correctChoiceIds: [],
+          modelAnswer: null,
+          hasInteractiveKey: false,
+        }),
+      ).toEqual({ ok: false, code: 'ANSWER_KEY_MISSING' })
+      expect(
+        evaluatePracticeAnswerability({
+          selectionMode: mode,
+          correctChoiceIds: [],
+          modelAnswer: null,
+          hasInteractiveKey: true,
+        }),
+      ).toEqual({ ok: true })
+    }
   })
 
   it('refuses exam sub-questions with no model answer', () => {
@@ -132,5 +180,42 @@ describe('answerability gates', () => {
       code: 'MODEL_ANSWER_MISSING',
     })
     expect(evaluateExamAnswerability({ modelAnswer: 'الجواب: الجواز' })).toEqual({ ok: true })
+  })
+})
+
+describe('fill_blank normalization', () => {
+  it('normalizes diacritics, hamza forms, teh marbuta, and pipe-separated synonyms', async () => {
+    const { matchFillBlankAnswer } = await import('./answering')
+    expect(matchFillBlankAnswer('الشَّدُّ والرَّبْطُ', 'الشد والربط | الإحكام')).toBe(true)
+    expect(matchFillBlankAnswer('الاحكام', 'الشد والربط | الإحكام')).toBe(true)
+    expect(matchFillBlankAnswer('جواب خاطئ', 'الشد والربط | الإحكام')).toBe(false)
+  })
+})
+
+describe('وظّف and open answer evaluation', () => {
+  it('supports وظّف as an application verb', () => {
+    const analysis = analyzeCommandVerb({ commandVerb: 'وظّف', prompt: 'وظّف القاعدة في المثال' })
+    expect(analysis.status).toBe('tagged')
+    if (analysis.status !== 'tagged') return
+    expect(analysis.profile.capability).toBe('application')
+    expect(defaultMethodologySteps(analysis)).toHaveLength(2)
+  })
+
+  it('flags missing criteria and gives tailored guidance without inventing scores', () => {
+    const feedback = evaluateOpenAnswerElements({
+      studentAnswer: 'العقيدة لغة من العقد وهو الربط',
+      modelAnswer:
+        'لغة: الشد والربط بقوة.\nاصطلاحاً: التصديق الجازم بوجود الله وملائكته وكتبه ورسله.',
+      selfCheckCriteria: [
+        'التعريف اللغوي (الشد والربط)',
+        'التعريف الاصطلاحي (التصديق الجازم بأركان الإيمان)',
+      ],
+      commandVerb: 'عرّف',
+      prompt: 'عرّف العقيدة الإسلامية لغة واصطلاحاً',
+      selfAssessment: 'incomplete',
+    })
+    expect(feedback.missingElements.some((m) => m.includes('الاصطلاحي'))).toBe(true)
+    expect(feedback.irrelevantWarnings.some((w) => w.includes('اصطلاح'))).toBe(true)
+    expect(feedback.improvementSuggestions.length).toBeGreaterThan(0)
   })
 })

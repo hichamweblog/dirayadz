@@ -1,9 +1,19 @@
 import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
+import { assertStudentPayloadSafe } from '#/features/admin/logic/authoring-validation'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { isMissingSchemaResource } from '#/lib/supabase/optional-schema'
+import { recommendUnitArchetype } from '../logic/curriculum-model'
+import {
+  buildStructuredLesson,
+  type RawElementBlockRow,
+  type RawRelationRow,
+  type RawStageRow,
+} from '../logic/legacy-adapter'
 import { sectionLinks } from '../logic/section-links'
 import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
+import { loadUnitHeaderSummary } from './pillar'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 
@@ -87,6 +97,13 @@ function asRecordRows(value: unknown): Record<string, string>[] {
   })
 }
 
+function asRecordObject(value: unknown): Record<string, unknown> {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    return value as Record<string, unknown>
+  }
+  return {}
+}
+
 export const getUnitLessonFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => unitInputSchema.parse(input))
   .handler(async ({ data }) => {
@@ -117,7 +134,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
       const seasonId = access.season?.id ?? '00000000-0000-0000-0000-000000000000'
       const [
         sections,
-        blocks,
+        blocksExtended,
         memorization,
         tables,
         distinctionTables,
@@ -128,6 +145,10 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         sectionProgress,
         nodes,
         checks,
+        stagesResult,
+        relationsResult,
+        unitMetaExtended,
+        unitVideoExtended,
       ] = await Promise.all([
         context.supabase
           .from('unit_sections')
@@ -137,48 +158,51 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .order('position', { ascending: true }),
         context.supabase
           .from('lesson_blocks')
-          .select('id, section_id, kind, body, emphasis, position')
+          .select(
+            'id, unit_id, section_id, stage_id, kind, title, element_type, pedagogical_focus, metadata, origin_source, origin_ref, verbatim_locked, node_ids, body, emphasis, position, status',
+          )
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', statuses)
-          .in('kind', ['narrative', 'introduction', 'methodology'])
           .order('position', { ascending: true }),
         context.supabase
           .from('memorization_summaries')
-          .select('id, body, emphasis, position')
+          .select('id, section_id, body, emphasis, node_ids, position, status')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('content_tables')
-          .select('id, section_id, table_type, title, header, rows, is_comparison_matrix, position')
+          .select(
+            'id, section_id, table_type, title, header, rows, node_ids, is_comparison_matrix, position, status',
+          )
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('distinction_tables')
-          .select('id, section_id, title, columns, rows, golden_rule, position')
+          .select('id, section_id, title, columns, rows, node_ids, golden_rule, position, status')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('religious_texts')
-          .select('id, kind, body, reference, surah, ayah')
+          .select('id, kind, body, reference, surah, ayah, primary_node_id, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .order('position', { ascending: true }),
         context.supabase
           .from('unit_rules')
-          .select('id, title, body')
+          .select('id, title, body, keywords, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .order('position', { ascending: true }),
         context.supabase
           .from('unit_benefits')
-          .select('id, title, body')
+          .select('id, title, body, keywords, position')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .order('position', { ascending: true }),
@@ -208,11 +232,25 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .in('status', statuses)
           .not('primary_node_id', 'is', null)
           .order('position'),
+        context.supabase
+          .from('lesson_stages')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses)
+          .order('position', { ascending: true }),
+        context.supabase
+          .from('content_relations')
+          .select('*')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .order('position', { ascending: true }),
+        context.supabase.from('units').select('unit_archetype').eq('id', data.unitId).maybeSingle(),
+        context.supabase.from('units').select('video_url').eq('id', data.unitId).maybeSingle(),
       ])
 
       for (const result of [
         sections,
-        blocks,
         memorization,
         tables,
         distinctionTables,
@@ -227,16 +265,230 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         if (result.error) throw toAppError(result.error)
       }
 
+      if (stagesResult.error && !isMissingSchemaResource(stagesResult.error)) {
+        throw toAppError(stagesResult.error)
+      }
+      if (relationsResult.error && !isMissingSchemaResource(relationsResult.error)) {
+        throw toAppError(relationsResult.error)
+      }
+      if (unitMetaExtended.error && !isMissingSchemaResource(unitMetaExtended.error)) {
+        throw toAppError(unitMetaExtended.error)
+      }
+      if (unitVideoExtended.error && !isMissingSchemaResource(unitVideoExtended.error)) {
+        throw toAppError(unitVideoExtended.error)
+      }
+
+      let rawBlocksData: Array<Record<string, unknown>> = []
+      if (blocksExtended.error) {
+        if (!isMissingSchemaResource(blocksExtended.error)) {
+          throw toAppError(blocksExtended.error)
+        }
+        const fallbackBlocks = await context.supabase
+          .from('lesson_blocks')
+          .select('id, unit_id, section_id, kind, body, emphasis, node_ids, position, status')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses)
+          .in('kind', ['narrative', 'introduction', 'methodology'])
+          .order('position', { ascending: true })
+        if (fallbackBlocks.error) throw toAppError(fallbackBlocks.error)
+        rawBlocksData = (fallbackBlocks.data ?? []) as Array<Record<string, unknown>>
+      } else {
+        rawBlocksData = (blocksExtended.data ?? []) as Array<Record<string, unknown>>
+      }
+
       const linked = sectionLinks(
         data.unitId,
         nodes.data ?? [],
         sections.data?.map((s) => s.id) ?? [],
       )
+
+      const mappedSections: LessonSection[] = (sections.data ?? []).map((row) => ({
+        practiceId: checks.data?.find((p) => linked([p.primary_node_id]).includes(row.id))?.id,
+        id: row.id,
+        title: row.title,
+        intro: row.intro,
+      }))
+
+      const mappedTables: ContentTable[] = (tables.data ?? []).map((row) => ({
+        id: row.id,
+        sectionId: row.section_id,
+        tableType: row.table_type,
+        title: row.title,
+        header: asStringArray(row.header),
+        rows: asRows(row.rows),
+        isComparison: row.is_comparison_matrix,
+      }))
+
+      const mappedDistinctions: DistinctionTable[] = (distinctionTables.data ?? []).map((row) => ({
+        id: row.id,
+        sectionId: row.section_id,
+        title: row.title,
+        columns: asStringArray(row.columns),
+        rows: asRecordRows(row.rows),
+        goldenRule: row.golden_rule,
+      }))
+
+      const mappedTexts: ReligiousText[] = (texts.data ?? []).map((row) => ({
+        id: row.id,
+        kind: row.kind,
+        body: row.body,
+        reference: row.reference,
+        surah: row.surah,
+        ayah: row.ayah,
+      }))
+
+      const mappedRules: EnrichmentItem[] = (rules.data ?? []).map((row) => ({
+        id: row.id,
+        title: row.title,
+        body: row.body,
+      }))
+
+      const mappedBenefits: EnrichmentItem[] = (benefits.data ?? []).map((row) => ({
+        id: row.id,
+        title: row.title,
+        body: row.body,
+      }))
+
+      const archetype =
+        typeof unitMetaExtended.data?.unit_archetype === 'string'
+          ? unitMetaExtended.data.unit_archetype
+          : recommendUnitArchetype(data.unitId)
+
+      const rawStages: RawStageRow[] = (stagesResult.data ?? []).map((row) => ({
+        id: row.id,
+        unitId: row.unit_id,
+        sectionId: row.section_id,
+        stageType: row.stage_type,
+        title: row.title,
+        goal: row.goal,
+        displayMode: row.display_mode,
+        position: row.position,
+        isEnabled: row.is_enabled,
+        status: row.status,
+      }))
+
+      const rawElements: RawElementBlockRow[] = rawBlocksData.map((row) => ({
+        id: String(row.id),
+        unitId: String(row.unit_id ?? data.unitId),
+        sectionId: typeof row.section_id === 'string' ? row.section_id : null,
+        stageId: typeof row.stage_id === 'string' ? row.stage_id : null,
+        kind: (row.kind as LessonBlock['kind']) ?? 'narrative',
+        title: typeof row.title === 'string' ? row.title : null,
+        elementType: typeof row.element_type === 'string' ? row.element_type : 'explanation',
+        pedagogicalFocus:
+          typeof row.pedagogical_focus === 'string' ? row.pedagogical_focus : 'understand',
+        metadata: asRecordObject(row.metadata),
+        originSource: typeof row.origin_source === 'string' ? row.origin_source : 'json_sot',
+        originRef: typeof row.origin_ref === 'string' ? row.origin_ref : null,
+        verbatimLocked: Boolean(row.verbatim_locked),
+        body: String(row.body ?? ''),
+        emphasis: asEmphasis(row.emphasis),
+        nodeIds: asStringArray(row.node_ids),
+        position: typeof row.position === 'number' ? row.position : 0,
+        status: typeof row.status === 'string' ? row.status : 'published',
+      }))
+
+      const rawRelations: RawRelationRow[] = (relationsResult.data ?? []).map((row) => ({
+        id: row.id,
+        unitId: row.unit_id,
+        sourceType: row.source_type,
+        sourceId: row.source_id,
+        relationType: row.relation_type,
+        targetType: row.target_type,
+        targetId: row.target_id,
+        note: row.note,
+      }))
+
+      const structuredLesson = buildStructuredLesson({
+        unit: {
+          id: access.unit.id,
+          titleAr: access.unit.title_ar,
+          learningObjective: access.unit.learning_objective,
+          archetype,
+          status: access.unit.status,
+        },
+        sections: mappedSections,
+        stages: rawStages,
+        blocks: rawElements,
+        relations: rawRelations,
+        memorization: (memorization.data ?? []).map((m) => ({
+          id: m.id,
+          sectionId: m.section_id,
+          body: m.body,
+          nodeIds: asStringArray(m.node_ids),
+          position: m.position,
+          status: m.status,
+        })),
+        tables: (tables.data ?? []).map((t) => ({
+          id: t.id,
+          sectionId: t.section_id,
+          title: t.title,
+          header: asStringArray(t.header),
+          rows: asRows(t.rows),
+          nodeIds: asStringArray(t.node_ids),
+          position: t.position,
+          status: t.status,
+        })),
+        distinctionTables: (distinctionTables.data ?? []).map((d) => ({
+          id: d.id,
+          sectionId: d.section_id,
+          title: d.title,
+          columns: asStringArray(d.columns),
+          rows: asRows(d.rows),
+          goldenRule: d.golden_rule,
+          nodeIds: asStringArray(d.node_ids),
+          position: d.position,
+          status: d.status,
+        })),
+        texts: (texts.data ?? []).map((t) => ({
+          id: t.id,
+          kind: t.kind,
+          body: t.body,
+          reference: t.reference,
+          surah: t.surah,
+          ayah: t.ayah,
+          primaryNodeId: t.primary_node_id,
+          position: t.position,
+        })),
+        rules: (rules.data ?? []).map((r) => ({
+          id: r.id,
+          title: r.title,
+          body: r.body,
+          keywords: asStringArray(r.keywords),
+          position: r.position,
+        })),
+        benefits: (benefits.data ?? []).map((b) => ({
+          id: b.id,
+          title: b.title,
+          body: b.body,
+          keywords: asStringArray(b.keywords),
+          position: b.position,
+        })),
+        includeUnpublished: access.isOwner,
+      })
+
+      if (!access.isOwner) {
+        assertStudentPayloadSafe(structuredLesson.stages)
+        assertStudentPayloadSafe(structuredLesson.stages.flatMap((s) => s.elements))
+      }
+
+      const headerSummary = await loadUnitHeaderSummary({
+        supabase: context.supabase,
+        userId: context.userId,
+        seasonId,
+        unitId: data.unitId,
+        isOwner: access.isOwner,
+        statuses,
+      })
+
       return actionSuccess({
         accessible: true as const,
         scope: `${context.userId}:${seasonId}:${data.unitId}`,
         unitTitle: access.unit.title_ar,
         officialUnitNumbers: access.unit.official_unit_numbers ?? [],
+        pillarProgress: headerSummary.pillarProgress,
+        nextUnit: headerSummary.nextUnit,
         unit: {
           id: access.unit.id,
           title: access.unit.title_ar,
@@ -245,60 +497,34 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           appNumber: access.unit.app_number,
           officialUnitNumbers: access.unit.official_unit_numbers ?? [],
           isFree: access.unit.is_free,
+          archetype,
+          videoUrl:
+            typeof unitVideoExtended.data?.video_url === 'string' &&
+            unitVideoExtended.data.video_url.trim()
+              ? unitVideoExtended.data.video_url.trim()
+              : null,
         },
-        sections: (sections.data ?? []).map<LessonSection>((row) => ({
-          practiceId: checks.data?.find((p) => linked([p.primary_node_id]).includes(row.id))?.id,
-          id: row.id,
-          title: row.title,
-          intro: row.intro,
-        })),
-        blocks: (blocks.data ?? []).map<LessonBlock>((row) => ({
-          id: row.id,
-          sectionId: row.section_id,
-          kind: row.kind,
-          body: row.body,
-          emphasis: asEmphasis(row.emphasis),
-        })),
+        sections: mappedSections,
+        blocks: rawBlocksData
+          .filter((row) => ['narrative', 'introduction', 'methodology'].includes(String(row.kind)))
+          .map<LessonBlock>((row) => ({
+            id: String(row.id),
+            sectionId: typeof row.section_id === 'string' ? row.section_id : null,
+            kind: (row.kind as LessonBlock['kind']) ?? 'narrative',
+            body: String(row.body ?? ''),
+            emphasis: asEmphasis(row.emphasis),
+          })),
         memorization: (memorization.data ?? []).map((row) => ({
           id: row.id,
           body: row.body,
           emphasis: asEmphasis(row.emphasis),
         })),
-        tables: (tables.data ?? []).map<ContentTable>((row) => ({
-          id: row.id,
-          sectionId: row.section_id,
-          tableType: row.table_type,
-          title: row.title,
-          header: asStringArray(row.header),
-          rows: asRows(row.rows),
-          isComparison: row.is_comparison_matrix,
-        })),
-        distinctionTables: (distinctionTables.data ?? []).map<DistinctionTable>((row) => ({
-          id: row.id,
-          sectionId: row.section_id,
-          title: row.title,
-          columns: asStringArray(row.columns),
-          rows: asRecordRows(row.rows),
-          goldenRule: row.golden_rule,
-        })),
-        texts: (texts.data ?? []).map<ReligiousText>((row) => ({
-          id: row.id,
-          kind: row.kind,
-          body: row.body,
-          reference: row.reference,
-          surah: row.surah,
-          ayah: row.ayah,
-        })),
-        rules: (rules.data ?? []).map<EnrichmentItem>((row) => ({
-          id: row.id,
-          title: row.title,
-          body: row.body,
-        })),
-        benefits: (benefits.data ?? []).map<EnrichmentItem>((row) => ({
-          id: row.id,
-          title: row.title,
-          body: row.body,
-        })),
+        tables: mappedTables,
+        distinctionTables: mappedDistinctions,
+        texts: mappedTexts,
+        rules: mappedRules,
+        benefits: mappedBenefits,
+        structuredLesson,
         progress: {
           readingCompletedAt: progress.data?.reading_completed_at ?? null,
           lastItemId: progress.data?.last_tab === 'lesson' ? progress.data.last_item_id : null,

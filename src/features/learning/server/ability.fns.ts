@@ -2,13 +2,8 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
-import {
-  type AbilityProfile,
-  type AbilityRawSignals,
-  abilityFromRaw,
-  MASTERY_MIN_STABILITY_DAYS,
-} from '../logic/ability'
-import { assertAccessible, loadUnitAccess } from './access'
+import { type AbilityProfile, abilityFromRaw, buildAbilityRawSignals } from '../logic/ability'
+import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 
@@ -31,9 +26,9 @@ export type UnitAbilityResult = {
  * ملف القدرة على مستوى الوحدة. كل بُعد يُبنى من إشارة سلوكية واحدة واضحة
  * المصدر، ولا يُختَرع رقم عند غياب البيانات:
  * - القراءة من علامة القراءة على الخادم.
- * - الفهم من أسئلة الاختيار المحكومة (`is_correct`).
- * - الحفظ والاسترجاع من حالة FSRS الحقيقية للبطاقات.
- * - الإجابة المنهجية من فروع الامتحان المكتوبة وحكم الطالب بعد الكشف.
+ * - الفهم من تمارين الفهم (`kind = 'comprehension'`) المحكومة أو المقيّمة.
+ * - الحفظ والاسترجاع من كامل بطاقات الوحدة وحالة FSRS الحقيقية لها.
+ * - الإجابة المنهجية من فروع الامتحان المكتوبة والمؤكدة وحكم الطالب بعد الكشف.
  */
 export const getUnitAbilityFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => unitInputSchema.parse(input))
@@ -51,8 +46,19 @@ export const getUnitAbilityFn = createServerFn({ method: 'GET' })
       assertAccessible(access)
       const seasonId = access.season.id
       const userId = context.userId
+      const statuses = visibleStatuses(access.isOwner)
 
-      const [progress, sections, sectionDone, cards, practice, exam] = await Promise.all([
+      const [
+        progress,
+        sections,
+        sectionDone,
+        visibleCards,
+        cardStates,
+        compItems,
+        practice,
+        exam,
+        lastLapse,
+      ] = await Promise.all([
         context.supabase
           .from('user_unit_progress')
           .select('reading_completed_at, last_seen_at')
@@ -73,78 +79,77 @@ export const getUnitAbilityFn = createServerFn({ method: 'GET' })
           .eq('unit_id', data.unitId)
           .not('completed_at', 'is', null),
         context.supabase
+          .from('flashcards')
+          .select('id')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses),
+        context.supabase
           .from('user_card_states')
-          .select('reps, lapses, stability, last_review_at')
+          .select('card_id, reps, stability, last_review_at')
           .eq('user_id', userId)
           .eq('season_id', seasonId)
           .eq('unit_id', data.unitId),
         context.supabase
+          .from('practice_items')
+          .select('id')
+          .eq('unit_id', data.unitId)
+          .eq('kind', 'comprehension')
+          .eq('is_deleted', false)
+          .in('status', statuses),
+        context.supabase
           .from('practice_attempts')
-          .select('is_correct, selected_choice_ids, created_at')
+          .select('practice_item_id, is_correct, self_assessment')
           .eq('user_id', userId)
           .eq('season_id', seasonId)
-          .eq('unit_id', data.unitId)
-          .not('is_correct', 'is', null),
+          .eq('unit_id', data.unitId),
         context.supabase
           .from('exam_attempts')
           .select(
-            'sub_question_id, student_answer, attempted_at, model_answer_revealed_at, self_assessment',
+            'student_answer, confirmed_on_paper, attempted_at, model_answer_revealed_at, self_assessment',
           )
           .eq('user_id', userId)
           .eq('season_id', seasonId)
           .eq('unit_id', data.unitId),
+        context.supabase
+          .from('fsrs_review_logs')
+          .select('reviewed_at, flashcards!inner(unit_id)')
+          .eq('user_id', userId)
+          .eq('season_id', seasonId)
+          .eq('rating', 'again')
+          .eq('flashcards.unit_id', data.unitId)
+          .order('reviewed_at', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
       ])
 
-      for (const result of [progress, sections, sectionDone, cards, practice, exam]) {
+      for (const result of [
+        progress,
+        sections,
+        sectionDone,
+        visibleCards,
+        cardStates,
+        compItems,
+        practice,
+        exam,
+        lastLapse,
+      ]) {
         if (result.error) throw toAppError(result.error)
       }
-
-      const cardRows = cards.data ?? []
-      const gradedPractice = (practice.data ?? []).filter((row) => row.selected_choice_ids !== null)
-      const writtenExam = (exam.data ?? []).filter((row) => !!row.student_answer)
-      const accurateExam = writtenExam.filter((row) => row.self_assessment === 'precise')
-      const lateExam = writtenExam.filter(
-        (row) =>
-          row.model_answer_revealed_at !== null &&
-          row.attempted_at !== null &&
-          row.model_answer_revealed_at < row.attempted_at,
-      )
-      const lastPreciseAt =
-        accurateExam
-          .map((row) => row.attempted_at ?? '')
-          .sort()
-          .at(-1) ?? ''
-      const failedAfterSuccess =
-        accurateExam.length > 0 &&
-        writtenExam.some(
-          (row) =>
-            row.self_assessment !== null &&
-            row.self_assessment !== 'precise' &&
-            (row.attempted_at ?? '') > lastPreciseAt,
-        )
 
       const sectionsTotal = (sections.data ?? []).length
       const sectionsCompleted = (sectionDone.data ?? []).length
 
-      const raw: AbilityRawSignals = {
+      const raw = buildAbilityRawSignals({
         lessonOpened: !!progress.data?.last_seen_at || !!progress.data?.reading_completed_at,
         lessonFinished: !!progress.data?.reading_completed_at,
-        understandingCorrect: gradedPractice.filter((row) => row.is_correct === true).length,
-        understandingAttempts: gradedPractice.length,
-        reviewedCards: cardRows.filter((row) => row.last_review_at !== null).length,
-        totalCards: cardRows.length,
-        stableCards: cardRows.filter((row) => (row.stability ?? 0) >= MASTERY_MIN_STABILITY_DAYS)
-          .length,
-        fsrsReviews: cardRows.reduce((sum, row) => sum + (row.reps ?? 0), 0),
-        maxStabilityDays: cardRows.reduce((max, row) => Math.max(max, row.stability ?? 0), 0),
-        lastLapseAt: null,
-        answeredCorrect: accurateExam.length,
-        answeredAttempts: writtenExam.length,
-        independentCorrect: accurateExam.filter((row) => row.model_answer_revealed_at === null)
-          .length,
-        failedAfterSuccess,
-        revealedWithoutAttempt: lateExam.length > 0,
-      }
+        visibleCardIds: (visibleCards.data ?? []).map((row) => row.id),
+        cardStates: cardStates.data ?? [],
+        lastLapseAt: lastLapse.data?.reviewed_at ?? null,
+        comprehensionItemIds: (compItems.data ?? []).map((row) => row.id),
+        practiceAttempts: practice.data ?? [],
+        examAttempts: exam.data ?? [],
+      })
 
       return actionSuccess<UnitAbilityResult>({
         accessible: true,
@@ -157,7 +162,7 @@ export const getUnitAbilityFn = createServerFn({ method: 'GET' })
           reviewedCards: raw.reviewedCards,
           stableCards: raw.stableCards,
           understandingAttempts: raw.understandingAttempts,
-          examAttempts: writtenExam.length,
+          examAttempts: raw.answeredAttempts,
           sectionsTotal,
           sectionsCompleted,
         },

@@ -2,9 +2,9 @@ import { createServerFn } from '@tanstack/react-start'
 import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
-import { nextStep } from '../logic/path'
+import { latestBy, nextStep, writtenState } from '../logic/path'
 import { loadUnitAccess, visibleStatuses } from './access'
-import { catalog } from './catalog'
+import { loadUnitHeaderSummary } from './pillar'
 
 export const getPathFn = createServerFn({ method: 'GET' })
   .validator((input: unknown) => z.object({ unitId: z.string().min(2).max(16) }).parse(input))
@@ -21,7 +21,19 @@ export const getPathFn = createServerFn({ method: 'GET' })
         .eq('is_deleted', false)
         .order('position')
       if (sections.error) throw toAppError(sections.error)
-      const [done, progress, cards, visibleCards, entries] = await Promise.all([
+
+      const statuses = visibleStatuses(isOwner)
+      const [
+        done,
+        progress,
+        cards,
+        visibleCards,
+        nodes,
+        practiceItems,
+        examQuestions,
+        practiceAttempts,
+        examAttempts,
+      ] = await Promise.all([
         db
           .from('user_section_progress')
           .select('section_id')
@@ -47,56 +59,190 @@ export const getPathFn = createServerFn({ method: 'GET' })
           .select('id')
           .eq('unit_id', unitId)
           .eq('is_deleted', false)
-          .in('status', visibleStatuses(isOwner)),
-        catalog(db, userId, season.id, [unitId], isOwner, sections.data),
+          .in('status', statuses),
+        db
+          .from('knowledge_nodes')
+          .select('id,section_id')
+          .eq('unit_id', unitId)
+          .eq('is_deleted', false),
+        db
+          .from('practice_items')
+          .select('id,status,primary_node_id,secondary_node_ids')
+          .eq('unit_id', unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses),
+        db
+          .from('exam_questions')
+          .select('id,status')
+          .eq('unit_id', unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses),
+        db
+          .from('practice_attempts')
+          .select('practice_item_id,is_correct')
+          .eq('unit_id', unitId)
+          .eq('user_id', userId)
+          .eq('season_id', season.id)
+          .order('created_at', { ascending: false }),
+        db
+          .from('exam_attempts')
+          .select('sub_question_id,model_answer_revealed_at,self_assessment')
+          .eq('unit_id', unitId)
+          .eq('user_id', userId)
+          .eq('season_id', season.id)
+          .order('attempted_at', { ascending: false }),
       ])
-      for (const result of [done, progress, cards, visibleCards])
+      for (const result of [
+        done,
+        progress,
+        cards,
+        visibleCards,
+        nodes,
+        practiceItems,
+        examQuestions,
+        practiceAttempts,
+        examAttempts,
+      ]) {
         if (result.error) throw toAppError(result.error)
+      }
+
+      const questionIds = (examQuestions.data ?? []).map((q) => q.id)
+      const subQuestions = questionIds.length
+        ? await db
+            .from('exam_sub_questions')
+            .select('id,question_id,node_ids')
+            .in('question_id', questionIds)
+            .eq('is_deleted', false)
+        : { data: [], error: null }
+      if (subQuestions.error) throw toAppError(subQuestions.error)
+
+      const nodeSection = new Map((nodes.data ?? []).map((n) => [n.id, n.section_id]))
+      const latestPractice = latestBy(practiceAttempts.data ?? [], (a) => a.practice_item_id)
+      const latestExam = latestBy(examAttempts.data ?? [], (a) => a.sub_question_id)
+
+      const practiceEntries = (practiceItems.data ?? []).map((p) => {
+        const nodeIds = [p.primary_node_id, ...(p.secondary_node_ids ?? [])].filter(
+          (id): id is string => Boolean(id),
+        )
+        const sectionIds = [
+          ...new Set(
+            nodeIds
+              .map((nodeId) => nodeSection.get(nodeId))
+              .filter((sid): sid is string => Boolean(sid)),
+          ),
+        ]
+        const attempt = latestPractice.get(p.id)
+        const state = !attempt
+          ? ('new' as const)
+          : attempt.is_correct === null
+            ? ('attempted' as const)
+            : attempt.is_correct
+              ? ('right' as const)
+              : ('wrong' as const)
+        return {
+          sectionIds,
+          tab: 'practice' as const,
+          state,
+          draft: p.status !== 'published',
+        }
+      })
+
+      const subsByQuestion = new Map<string, Array<{ id: string; node_ids: string[] | null }>>()
+      for (const sq of subQuestions.data ?? []) {
+        const list = subsByQuestion.get(sq.question_id) ?? []
+        list.push(sq)
+        subsByQuestion.set(sq.question_id, list)
+      }
+
+      const examEntries = (examQuestions.data ?? []).map((q) => {
+        const subs = subsByQuestion.get(q.id) ?? []
+        const sectionIds = [
+          ...new Set(
+            subs
+              .flatMap((sq) => sq.node_ids ?? [])
+              .map((nodeId) => nodeSection.get(nodeId))
+              .filter((sid): sid is string => Boolean(sid)),
+          ),
+        ]
+        const state = writtenState(
+          subs.map((sq) => sq.id),
+          new Map(
+            [...latestExam.entries()].map(([k, v]) => [
+              k,
+              {
+                revealed: Boolean(v.model_answer_revealed_at),
+                selfAssessment: v.self_assessment,
+              },
+            ]),
+          ),
+        )
+        return {
+          sectionIds,
+          tab: 'exam' as const,
+          state,
+          draft: q.status !== 'published',
+        }
+      })
+
+      const allEntries = [...practiceEntries, ...examEntries]
       const completed = new Set(done.data?.map((s) => s.section_id))
       const topics = sections.data.map((s) => {
-        const linked = entries.filter((e) => e.sectionIds.includes(s.id))
-        const check =
-          linked.find((e) => e.state === 'wrong' || e.state === 'retry') ??
-          linked.find((e) => e.state === 'new') ??
-          linked[0]
+        const hasPractice = practiceEntries.some((e) => e.sectionIds.includes(s.id))
+        const hasExam = examEntries.some((e) => e.sectionIds.includes(s.id))
+        const checkTab = hasPractice ? ('practice' as const) : hasExam ? ('exam' as const) : null
         return {
           ...s,
           done: completed.has(s.id),
-          check: check ? { tab: check.tab, item: check.id } : null,
+          check: checkTab ? { tab: checkTab, section: s.id } : null,
         }
       })
-      const practice = entries.filter((e) => e.tab === 'practice'),
-        writing = entries.filter((e) => e.tab === 'exam')
-      const pending = entries.filter(
+
+      const pendingPractice = practiceEntries.filter(
+        (e) => e.state === 'new' || e.state === 'wrong',
+      )
+      const pendingExam = examEntries.filter(
         (e) =>
           e.state === 'new' ||
           e.state === 'partial' ||
-          e.state === 'wrong' ||
           e.state === 'retry' ||
-          (e.tab === 'exam' && e.state === 'attempted'),
+          e.state === 'attempted',
       )
+
       const last = progress.data
-      const resume = pending.find((e) => e.tab === last?.last_tab && e.id === last.last_item_id)
+      const resumeTab =
+        last?.last_tab === 'practice' && pendingPractice.length > 0
+          ? ('practice' as const)
+          : last?.last_tab === 'exam' && pendingExam.length > 0
+            ? ('exam' as const)
+            : null
       const activeCards = new Set(visibleCards.data?.map((c) => c.id))
       const due = cards.data?.filter((c) => activeCards.has(c.card_id)).length ?? 0
       const readingDone = Boolean(last?.reading_completed_at) && topics.every((s) => s.done)
       const next = nextStep({
-        resume: resume?.tab ?? null,
+        resume: resumeTab,
         due,
         readingDone,
-        practiceLeft: pending.filter((e) => e.tab === 'practice').length,
-        writingLeft: pending.filter((e) => e.tab === 'exam').length,
+        practiceLeft: pendingPractice.length,
+        writingLeft: pendingExam.length,
       })
-      const target =
-        resume ??
-        pending.find((e) => e.tab === next && e.state !== 'new') ??
-        pending.find((e) => e.tab === next)
       const nextTopic =
         topics.find((t) => !t.done && t.id === last?.last_item_id) ?? topics.find((t) => !t.done)
+
+      const headerSummary = await loadUnitHeaderSummary({
+        supabase: db,
+        userId,
+        seasonId: season.id,
+        unitId,
+        isOwner,
+        statuses,
+      })
+
       return actionSuccess({
         ...base,
         accessible: true as const,
         officialUnitNumbers: unit.official_unit_numbers ?? [],
+        pillarProgress: headerSummary.pillarProgress,
+        nextUnit: headerSummary.nextUnit,
         path: {
           unitId,
           objective: unit.learning_objective,
@@ -104,17 +250,19 @@ export const getPathFn = createServerFn({ method: 'GET' })
           due,
           next,
           item:
-            target?.id ??
-            (next === 'lesson' && last ? (nextTopic?.id ?? 'book-synthesis') : undefined),
-          resume: Boolean(resume),
-          practice: practice.length,
-          attempted: practice.filter((e) => e.state !== 'new').length,
-          wrong: practice.filter((e) => e.state === 'wrong').length,
-          writing: writing.length,
-          written: writing.filter((e) => e.state !== 'new' && e.state !== 'partial').length,
-          review: writing.filter((e) => e.state === 'retry').length,
+            next === 'lesson' && (last || nextTopic)
+              ? (nextTopic?.id ?? 'book-synthesis')
+              : undefined,
+          resume: Boolean(resumeTab),
+          practiceTotal: isOwner ? practiceEntries.length : null,
+          attempted: practiceEntries.filter((e) => e.state !== 'new').length,
+          wrong: practiceEntries.filter((e) => e.state === 'wrong').length,
+          writingTotal: isOwner ? examEntries.length : null,
+          written: examEntries.filter((e) => e.state !== 'new' && e.state !== 'partial').length,
+          review: examEntries.filter((e) => e.state === 'retry').length,
           preview: isOwner,
-          published: unit.status === 'published' ? entries.filter((e) => !e.draft).length : 0,
+          published:
+            isOwner && unit.status === 'published' ? allEntries.filter((e) => !e.draft).length : 0,
         },
       })
     } catch (error) {

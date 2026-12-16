@@ -4,11 +4,19 @@ import { Alert, Badge, Card, SectionTitle } from '#/components/ui/primitives'
 import { signOutLocalFn } from '#/features/auth/server/auth.fns'
 import { ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
 import { getAccountOverviewFn } from '#/features/billing/server/billing.fns'
+import { ReviewSettingsCard } from '#/features/learning/components/ReviewSettingsCard'
+import { getMyReviewSettingsFn } from '#/features/learning/server/review.fns'
 import { formatArabicDate } from '#/lib/dates'
 import { SUPPORT_LINKS } from '#/lib/env'
 
 export const Route = createFileRoute('/_app/account/')({
-  loader: () => getAccountOverviewFn(),
+  loader: async () => {
+    const [overview, reviewSettings] = await Promise.all([
+      getAccountOverviewFn(),
+      getMyReviewSettingsFn(),
+    ])
+    return { overview, reviewSettings }
+  },
   component: AccountPage,
 })
 
@@ -26,7 +34,7 @@ const LINKS = [
 ] as const
 
 function AccountPage() {
-  const result = Route.useLoaderData()
+  const { overview: result, reviewSettings } = Route.useLoaderData()
   const router = useRouter()
 
   async function signOut() {
@@ -38,7 +46,9 @@ function AccountPage() {
     <div className="space-y-5">
       <header>
         <h1 className="text-[28px]">حسابي</h1>
-        <p className="mt-1 text-[17px] text-muted">الاشتراك، الطلبات، الأجهزة، والدعم.</p>
+        <p className="mt-1 text-[17px] text-muted">
+          الاشتراك، الطلبات، الأجهزة، وإعدادات المراجعة.
+        </p>
       </header>
 
       {!result.ok ? (
@@ -88,6 +98,13 @@ function AccountPage() {
               </li>
             ))}
           </ul>
+
+          {reviewSettings.ok ? (
+            <ReviewSettingsCard
+              initialDailyNew={reviewSettings.data.dailyNew}
+              initialDailyMax={reviewSettings.data.dailyMax}
+            />
+          ) : null}
 
           <Card>
             <SectionTitle title="آخر الطلبات" />

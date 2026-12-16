@@ -3,13 +3,7 @@ import { z } from 'zod'
 import { isSubscriptionActive } from '#/features/access/logic/entitlement'
 import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { createSupabaseServerClient } from '#/lib/supabase/server'
-import {
-  DEVICE_COOKIE,
-  getAuthContext,
-  readDeviceCookie,
-  registerCurrentDevice,
-  requireUser,
-} from './session'
+import { getAuthContext, readDeviceCookie, registerCurrentDevice, requireUser } from './session'
 
 const exchangeCodeSchema = z.object({ code: z.string().min(1) })
 
@@ -106,8 +100,6 @@ export const getAuthSessionFn = createServerFn({ method: 'GET' }).handler(async 
 export const signOutLocalFn = createServerFn({ method: 'POST' }).handler(async () => {
   const supabase = createSupabaseServerClient()
   await supabase.auth.signOut({ scope: 'local' })
-  const { deleteCookie } = await import('@tanstack/react-start/server')
-  deleteCookie(DEVICE_COOKIE, { path: '/' })
   return actionSuccess({ ok: true })
 })
 

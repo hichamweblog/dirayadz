@@ -144,6 +144,13 @@ export const COMMAND_VERB_PROFILES: readonly CommandVerbProfile[] = [
     modelAnswerRequired: true,
   },
   {
+    verb: 'وظّف',
+    capability: 'application',
+    answerShape: 'application',
+    requiresText: false,
+    modelAnswerRequired: true,
+  },
+  {
     verb: 'أعطِ مثالاً',
     capability: 'application',
     answerShape: 'application',
@@ -263,9 +270,9 @@ export function analyzeCommandVerb(input: VerbAnalysisInput): VerbAnalysis {
 }
 
 export const GUIDANCE_LABELS: Record<GuidanceLevel, string> = {
-  guided: 'المنهجية خطوة بخطوة',
-  semi_guided: 'تلميح ثم تقييم ذاتي',
-  independent: 'أجب وحدك ثم قارن بالنموذج',
+  guided: 'إجابة موجّهة (خطوة بخطوة)',
+  semi_guided: 'إجابة شبه موجّهة (تلميح ثم تقييم)',
+  independent: 'بناء مستقل ثم مقارنة بالنموذج',
 }
 
 export type GuidanceInput = {
@@ -299,16 +306,48 @@ export type Answerability =
 
 /**
  * سؤال تدريبي قابل للتصحيح آلياً أو ذاتياً؟ نرفض تقديمه داخل الجلسة إن لم يمكن
- * إعطاء تغذية راجعة (تصحيح مفرد/متعدد، أو نموذج للإجابة المفتوحة).
+ * إعطاء تغذية راجعة (تصحيح مفرد/متعدد، إكمال فراغ، أو نموذج للإجابة المفتوحة).
  */
+export function normalizeArabicFill(value: string): string {
+  return value
+    .replace(/[\u064B-\u065F\u0670\u0640]/gu, '')
+    .toLowerCase()
+    .replace(/[أإآ]/gu, 'ا')
+    .replace(/ى/gu, 'ي')
+    .replace(/ة/gu, 'ه')
+    .replace(/\s+/gu, ' ')
+    .trim()
+}
+
+export function matchFillBlankAnswer(student: string, accepted: string): boolean {
+  const cleanStudent = normalizeArabicFill(student)
+  if (!cleanStudent) return false
+  return accepted
+    .split(/[|؛]/u)
+    .map((candidate) => normalizeArabicFill(candidate))
+    .some((candidate) => candidate.length > 0 && candidate === cleanStudent)
+}
+
+import type { PracticeSelectionMode } from './interactive-practice'
+
+export type { PracticeSelectionMode }
+
 export function evaluatePracticeAnswerability(input: {
-  readonly selectionMode: 'single' | 'multiple' | 'open'
+  readonly selectionMode: PracticeSelectionMode
   readonly correctChoiceIds: readonly string[]
   readonly modelAnswer: string | null
+  readonly hasInteractiveKey?: boolean
 }): Answerability {
-  if (input.selectionMode === 'open') {
+  if (input.selectionMode === 'open' || input.selectionMode === 'fill_blank') {
     const hasModel = normalizeCommandText(input.modelAnswer ?? '').length > 0
     return hasModel ? { ok: true } : { ok: false, code: 'MODEL_ANSWER_MISSING' }
+  }
+  if (
+    input.selectionMode === 'word_bank' ||
+    input.selectionMode === 'categorization' ||
+    input.selectionMode === 'matching'
+  ) {
+    return input.hasInteractiveKey ? { ok: true } : { ok: false, code: 'ANSWER_KEY_MISSING' }
   }
   return input.correctChoiceIds.length > 0
     ? { ok: true }
@@ -321,6 +360,218 @@ export function evaluateExamAnswerability(input: {
 }): Answerability {
   const hasModel = normalizeCommandText(input.modelAnswer ?? '').length > 0
   return hasModel ? { ok: true } : { ok: false, code: 'MODEL_ANSWER_MISSING' }
+}
+
+const DEFAULT_STEPS_BY_SHAPE: Record<AnswerShape, readonly string[]> = {
+  definition: [
+    'اذكر المعنى اللغوي بإيجاز (أصل الكلمة في اللغة).',
+    'قدّم التعريف الاصطلاحي بدقة وفق العبارات المعتمدة في الدرس.',
+  ],
+  explanation: [
+    'سمِّ المفهوم أو العنصر المطلوب بالعبارة العلمية الدقيقة.',
+    'اشرح المقصود منه بعبارة واضحة مترابطة دون خلط مع عناصر أخرى.',
+  ],
+  reasoning: [
+    'حدّد السبب الشرعي أو المقصد المرتبط بالحكم المطلوب.',
+    'اربط التعليل بالنص أو القاعدة الشرعية كلما دعت صيغة السؤال.',
+  ],
+  evidence: [
+    'اقرأ السند الشرعي وحدّد محل الشاهد بدقة (دون نسخ السند كاملًا).',
+    'صُغ الحكم أو الفائدة أو الأثر بالعبارة المقررة واربِطه بموضع الاستشهاد.',
+  ],
+  comparison: [
+    'اذكر أوجه التشابه أو المعيار المشترك أولاً.',
+    'ميّز أوجه الاختلاف في نقاط متقابلة ومنظمة (أو في جدول عند الحاجة).',
+  ],
+  classification: [
+    'حدّد الصنف الدقيق للعنصر وفق تقسيم الدرس الرسمي.',
+    'اذكر مستند التصنيف أو العلامة المميزة لكل صنف.',
+  ],
+  list: [
+    'التزم بالعدد المطلوب ورتّب العناصر في نقاط مرقّمة واضحة.',
+    'استخدم العناوين المعتمدة في المنهاج دون اختصار مخلّ.',
+  ],
+  application: [
+    'شخّص الواقعة أو المثال ثم اربطه بالقاعدة أو الحكم الشرعي المناسب.',
+    'علّل تطبيقك بذكر الضابط أو الدليل المعتمد.',
+  ],
+  free: [
+    'حدّد المطلوب بدقة من نص السؤال.',
+    'رتّب إجابتك في نقاط واضحة واستند إلى عبارات الدرس المعتمدة.',
+  ],
+}
+
+/** خطوات إرشادية عامة مشتقة من فعل الأمر عند غياب قالب مخصص في قاعدة البيانات. */
+export function defaultMethodologySteps(analysis: VerbAnalysis): string[] {
+  if (analysis.status === 'none') return [...DEFAULT_STEPS_BY_SHAPE.free]
+  return [...DEFAULT_STEPS_BY_SHAPE[analysis.profile.answerShape]]
+}
+
+export type OpenAnswerFeedback = {
+  readonly missingElements: string[]
+  readonly irrelevantWarnings: string[]
+  readonly improvementSuggestions: string[]
+}
+
+const STOP_WORDS = new Set([
+  'من',
+  'في',
+  'على',
+  'الى',
+  'عن',
+  'مع',
+  'هو',
+  'هي',
+  'هم',
+  'التي',
+  'الذي',
+  'التى',
+  'الذين',
+  'هذا',
+  'هذه',
+  'ذلك',
+  'ان',
+  'انها',
+  'انه',
+  'كان',
+  'يكون',
+  'تكون',
+  'قال',
+  'تعالى',
+  'الله',
+  'بين',
+  'عند',
+  'بعد',
+  'قبل',
+  'حيث',
+  'كل',
+  'لا',
+  'ما',
+  'او',
+  'ثم',
+  'بل',
+])
+
+function contentTokens(text: string): string[] {
+  return normalizeCommandText(text)
+    .split(' ')
+    .filter((token) => token.length >= 3 && !STOP_WORDS.has(token))
+}
+
+function modelBulletPoints(modelAnswer: string): string[] {
+  return modelAnswer
+    .split(/\n+/)
+    .map((line) => line.replace(/^[\s●▪\-–—\d.)]+/, '').trim())
+    .filter((line) => {
+      if (line.length < 8) return false
+      const norm = normalizeCommandText(line)
+      return (
+        norm !== 'الجواب المنهجي' &&
+        norm !== 'الجواب المنهجي النموذجي' &&
+        norm !== 'الاجابه النموذجيه'
+      )
+    })
+}
+
+/**
+ * تحليل موضوعي غير عددي لإجابة الطالب المكتوبة بعد كشف النموذج:
+ * يرصد العناصر الغائبة أو غير المنسجمة مع صيغة السؤال ويقترح التحسين
+ * استناداً حصراً إلى النموذج ومعايير التحقق المعتمدة دون اختراع علامة رسمية.
+ */
+export function evaluateOpenAnswerElements(input: {
+  readonly studentAnswer: string
+  readonly modelAnswer: string | null
+  readonly selfCheckCriteria: readonly string[]
+  readonly commandVerb: string | null
+  readonly prompt: string
+  readonly selfAssessment: string | null
+}): OpenAnswerFeedback {
+  const answer = input.studentAnswer.trim()
+  const missingElements: string[] = []
+  const irrelevantWarnings: string[] = []
+  const improvementSuggestions: string[] = []
+  const analysis = analyzeCommandVerb({ commandVerb: input.commandVerb, prompt: input.prompt })
+
+  const expectedPoints =
+    input.selfCheckCriteria.length > 0
+      ? input.selfCheckCriteria.map((c) => c.trim()).filter(Boolean)
+      : input.modelAnswer
+        ? modelBulletPoints(input.modelAnswer)
+        : []
+
+  if (answer.length > 0 && expectedPoints.length > 0) {
+    const answerSet = new Set(contentTokens(answer))
+    for (const point of expectedPoints) {
+      const tokens = contentTokens(point)
+      if (tokens.length === 0) continue
+      const hits = tokens.filter((t) => answerSet.has(t)).length
+      const threshold = Math.max(1, Math.ceil(tokens.length * 0.25))
+      if (hits < threshold) missingElements.push(point)
+    }
+  }
+
+  if (answer.length > 0) {
+    const normAnswer = normalizeCommandText(answer)
+    if (
+      analysis.status !== 'none' &&
+      analysis.profile.answerShape === 'definition' &&
+      normalizeCommandText(input.prompt).includes('لغ') &&
+      (!normAnswer.includes('لغ') || !normAnswer.includes('اصطلاح'))
+    ) {
+      irrelevantWarnings.push(
+        'انتبه لصيغة سؤال التعريف: افصل بوضوح بين «لغةً» و«اصطلاحاً» ولا تكتفِ بأحدهما.',
+      )
+    }
+    if (
+      analysis.status !== 'none' &&
+      analysis.profile.answerShape === 'evidence' &&
+      (answer.includes('﴿') || answer.includes('«')) &&
+      !/وجوب|استحباب|تحريم|اباح|كراه|جواز|بيان|اهمية|فضل|تحذير|دعوة|مشروعية|الاثر|الحكم/.test(
+        normAnswer,
+      )
+    ) {
+      irrelevantWarnings.push(
+        'تجنّب الاكتفاء بنسخ الآية أو الحديث؛ صُغ الحكم أو الفائدة أو الأثر ثم عيّن محل الشاهد.',
+      )
+    }
+    if (
+      analysis.status !== 'none' &&
+      analysis.profile.answerShape === 'comparison' &&
+      expectedPoints.length >= 2 &&
+      answer.length < 30
+    ) {
+      irrelevantWarnings.push('جواب المقارنة مختصر جداً وقد يفقد التمييز الدقيق بين الطرفين.')
+    }
+  }
+
+  if (missingElements.length > 0) {
+    improvementSuggestions.push(
+      'راجع النقاط غير الظاهرة في خلاصتك أعلاه وتحقّق من إدراجها بعبارات المنهجية الرسمية.',
+    )
+  }
+  if (input.selfAssessment === 'incomplete') {
+    improvementSuggestions.push(
+      'أكمل العناصر الناقصة في دفترك ثم أعد محاولة سؤال مشابه للتحقق من تثبيت المنهجية.',
+    )
+  } else if (input.selfAssessment === 'needs_review') {
+    improvementSuggestions.push(
+      'عُد إلى قسم الدرس وبطاقات الحفظ المرتبطة بهذا المفهوم قبل الانتقال إلى فرع مستقل.',
+    )
+  } else if (
+    improvementSuggestions.length === 0 &&
+    analysis.status !== 'none' &&
+    answer.length === 0
+  ) {
+    improvementSuggestions.push(
+      'كتابة خلاصة أو كلمات مفتاحية هنا تتيح فحص حضور العناصر الأساسية في إجابتك قبل التقييم الذاتي.',
+    )
+  }
+
+  return {
+    missingElements: missingElements.slice(0, 4),
+    irrelevantWarnings: irrelevantWarnings.slice(0, 2),
+    improvementSuggestions: improvementSuggestions.slice(0, 2),
+  }
 }
 
 function emptyToNull(value: string | null | undefined): string | null {

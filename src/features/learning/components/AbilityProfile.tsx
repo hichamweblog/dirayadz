@@ -38,7 +38,7 @@ export function AbilityProfileCard(props: {
         <h2 id="ability-profile-title" className="text-[18px]">
           ملف القدرة
         </h2>
-        <p className="text-[13px] text-muted">
+        <p className="text-[15px] text-muted">
           أرقام من نشاطك فعلًا: {counts.reviewedCards}/{counts.totalCards} بطاقة، و
           {counts.understandingAttempts} سؤال فهم، و{counts.examAttempts} فرع امتحان.
         </p>
@@ -53,16 +53,16 @@ export function AbilityProfileCard(props: {
               className="rounded-control border-2 border-control-border px-3 py-2"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[15px] font-bold">{ABILITY_LABELS[dimension]}</span>
+                <span className="text-[16px] font-bold">{ABILITY_LABELS[dimension]}</span>
                 <span
-                  className={`rounded-full border px-2 py-0.5 text-[12px] font-bold ${STATUS_CLASS[assessment.status]}`}
+                  className={`rounded-full border-2 px-2.5 py-0.5 text-[15px] font-bold ${STATUS_CLASS[assessment.status]}`}
                 >
                   {STATUS_MARK[assessment.status]}
                 </span>
               </div>
-              <p className="mt-1 text-[14px] text-ink">{assessment.evidence}</p>
+              <p className="mt-1 text-[16px] leading-7 text-text">{assessment.evidence}</p>
               {assessment.nextAction ? (
-                <p className="mt-1 text-[13px] text-muted">
+                <p className="mt-1 text-[15px] leading-7 text-muted">
                   الخطوة التالية: {assessment.nextAction}
                 </p>
               ) : null}

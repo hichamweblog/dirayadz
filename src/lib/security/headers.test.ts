@@ -37,6 +37,9 @@ describe('buildCsp', () => {
     expect(directive(csp, 'img-src')).toBe("img-src 'self' data: https://proj.supabase.co")
     expect(directive(csp, 'font-src')).toContain('https://fonts.gstatic.com')
     expect(directive(csp, 'style-src')).toContain('https://fonts.googleapis.com')
+    expect(directive(csp, 'frame-src')).toBe(
+      'frame-src https://www.youtube-nocookie.com https://player.vimeo.com',
+    )
     expect(directive(csp, 'worker-src')).toBe("worker-src 'self'")
   })
 

@@ -82,18 +82,22 @@ export async function requireUser(options: { allowUnregisteredDevice?: boolean }
   if (deviceError) throw toAppError(deviceError)
   if (!device || device.revoked_at) throw new AppError('DEVICE_REVOKED')
 
-  // نبضة الجهاز تربط السجل بجلسة الرموز الحالية: إعادة الدخول من نفس المتصفّح
-  // لا تُغلق الوصول، بينما يبقى الجهاز الملغى مرفوضاً.
-  void context.supabase
-    .from('registered_devices')
-    .update({
-      last_seen_at: new Date().toISOString(),
-      ...(context.authSessionId ? { auth_session_id: context.authSessionId } : {}),
-    })
-    .eq('id', deviceId)
-    .then(({ error }) => {
-      if (error) console.warn('device heartbeat failed', error.message)
-    })
+  const nowIso = new Date().toISOString()
+  if (context.authSessionId && device.auth_session_id !== context.authSessionId) {
+    const { error: syncError } = await context.supabase
+      .from('registered_devices')
+      .update({ last_seen_at: nowIso, auth_session_id: context.authSessionId })
+      .eq('id', deviceId)
+    if (syncError) throw toAppError(syncError)
+  } else {
+    void context.supabase
+      .from('registered_devices')
+      .update({ last_seen_at: nowIso })
+      .eq('id', deviceId)
+      .then(({ error }) => {
+        if (error) console.warn('device heartbeat failed', error.message)
+      })
+  }
 
   return { ...context, deviceId }
 }
@@ -120,15 +124,44 @@ export function requestIp(): string | null {
 }
 
 /**
- * Registers the current browser as a device. Returns `limit` when the account
- * already has four devices — the user must choose one to remove; nothing is
- * evicted automatically.
+ * Registers the current browser as a device, or reuses its existing active
+ * registration cookie for the same user. Returns `limit` when the account
+ * already has four distinct active devices — nothing is evicted automatically.
  */
 export async function registerCurrentDevice(
   supabase: SupabaseServer,
   userId: string,
   authSessionId: string | null = null,
 ): Promise<{ status: 'registered'; deviceId: string } | { status: 'limit' }> {
+  const existingCookie = readDeviceCookie()
+  const userAgent = requestUserAgent()
+  if (existingCookie) {
+    const { data: existingDevice, error: lookupError } = await supabase
+      .from('registered_devices')
+      .select('id')
+      .eq('id', existingCookie)
+      .eq('user_id', userId)
+      .is('revoked_at', null)
+      .maybeSingle()
+
+    if (lookupError) throw toAppError(lookupError)
+    if (existingDevice) {
+      const { error: updateError } = await supabase
+        .from('registered_devices')
+        .update({
+          last_seen_at: new Date().toISOString(),
+          label: describeUserAgent(userAgent),
+          user_agent: userAgent,
+          ...(authSessionId ? { auth_session_id: authSessionId } : {}),
+        })
+        .eq('id', existingDevice.id)
+
+      if (updateError) throw toAppError(updateError)
+      writeDeviceCookie(existingDevice.id)
+      return { status: 'registered', deviceId: existingDevice.id }
+    }
+  }
+
   const { count, error: countError } = await supabase
     .from('registered_devices')
     .select('id', { count: 'exact', head: true })
@@ -139,7 +172,6 @@ export async function registerCurrentDevice(
   if ((count ?? 0) >= 4) return { status: 'limit' }
 
   const deviceId = crypto.randomUUID()
-  const userAgent = requestUserAgent()
   const { error } = await supabase.from('registered_devices').insert({
     id: deviceId,
     user_id: userId,

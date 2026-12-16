@@ -11,10 +11,22 @@ export function UnitPath({ path: p }: { path: Path }) {
   const done = p.topics.filter((t) => t.done).length
   const params = { unitId: p.unitId }
   const details: Record<Mode, string> = {
-    lesson: `قرأت ${done} من ${p.topics.length} محاور`,
-    review: p.due ? `${p.due} بطاقات مستحقة الآن` : 'استرجع الأفكار بالبطاقات والملخّص',
-    practice: `حاولت ${p.attempted} من ${p.practice} · أخطاء في آخر محاولة: ${p.wrong}`,
-    exam: `حاولت كل أجزاء ${p.written} من ${p.writing} أسئلة · للمراجعة: ${p.review}`,
+    lesson: `قرأت ${done} من ${p.topics.length} محاور · شرح مفصل مع قواعد الإجابة`,
+    review: p.due
+      ? `${p.due} بطاقات مستحقة · ملخص وخريطة ذهنية وكل بطاقات الوحدة`
+      : 'ملخص مفاهيمي، خريطة ذهنية تفاعلية، وكل بطاقات الوحدة',
+    practice:
+      p.practiceTotal !== null
+        ? `حاولت ${p.attempted} من ${p.practiceTotal} · أخطاء في آخر محاولة: ${p.wrong}`
+        : p.attempted > 0
+          ? `أتممت ${p.attempted} محاولة تدريب · أخطاء تحتاج إعادة: ${p.wrong}`
+          : 'أسئلة تطبيقية متنوعة مع تصحيح وتعليل فوري',
+    exam:
+      p.writingTotal !== null
+        ? `حاولت كل أجزاء ${p.written} من ${p.writingTotal} أسئلة · للمراجعة: ${p.review}`
+        : p.written > 0
+          ? `أنجزت ${p.written} أسئلة كتابية · للمراجعة: ${p.review}`
+          : 'أسئلة البكالوريا والمقترحة وفق منهجية الإجابة',
   }
   return (
     <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
@@ -37,7 +49,7 @@ export function UnitPath({ path: p }: { path: Path }) {
               search={{ tab: p.next, item: p.item }}
               className="mt-2 flex min-h-[52px] items-center justify-center rounded-control border-2 border-text bg-primary px-4 font-semibold text-on-primary shadow-hard-sm transition hover:bg-primary-hover"
             >
-              {p.next === 'exam' ? 'تدرّب للبكالوريا' : modes[p.next]} ←
+              {p.next === 'exam' ? 'أجب بمنهجية (البكالوريا)' : modes[p.next]} ←
             </Link>
           </div>
         </section>
@@ -82,9 +94,10 @@ export function UnitPath({ path: p }: { path: Path }) {
       <section className="study-panel p-5">
         <h2 className="text-2xl">مسارك في الوحدة</h2>
         <p className="mt-1 text-muted">اختر أي نشاط، أو اتبع الخطوة المقترحة.</p>
-        {p.preview ? (
+        {p.preview && p.practiceTotal !== null && p.writingTotal !== null ? (
           <p className="mt-3 rounded-control border-2 border-warning bg-warning-soft p-3 text-warning">
-            معاينة المالك · أسئلة منشورة للطلبة المؤهلين: {p.published} من {p.practice + p.writing}
+            معاينة المالك · أسئلة منشورة للطلبة المؤهلين: {p.published} من{' '}
+            {p.practiceTotal + p.writingTotal}
           </p>
         ) : null}
         <ol className="mt-3 divide-y divide-border-soft">

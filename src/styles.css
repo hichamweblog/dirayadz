@@ -93,9 +93,6 @@
     background: var(--color-surface);
     box-shadow: var(--shadow-hard-sm);
   }
-  .segments.is-unit {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(88px, 1.35fr);
-  }
   .segments a {
     display: flex;
     align-items: center;
@@ -109,6 +106,15 @@
     transition:
       background-color var(--motion-fast),
       color var(--motion-fast);
+  }
+  .segments.is-unit {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(82px, 1.35fr);
+    gap: 2px;
+  }
+  .segments.is-unit a {
+    padding-inline: 4px;
+    font-size: clamp(0.8125rem, 3.3vw, 1rem);
+    gap: 4px;
   }
   .segments a:hover {
     background: var(--color-surface);
@@ -1027,7 +1033,12 @@ select {
   cursor: pointer;
 }
 :where(main, header) :is(p, h1, h2, h3, button, label) {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+:where(main, header) bdi {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  white-space: nowrap;
 }
 .rounded-\[12px\] {
   border-radius: var(--radius-card);

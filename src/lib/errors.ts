@@ -38,7 +38,9 @@ export type AppErrorCode =
   | 'ITEM_ALREADY_ANSWERED'
   | 'ANSWER_REQUIRED'
   | 'CONTENT_GAP'
+  | 'NO_WRONG_ITEMS'
   | 'CONFIRM_PAPER_REQUIRED'
+  | 'SCHEMA_OUTDATED'
   | 'CONFIGURATION_MISSING'
   | 'DATABASE_UNAVAILABLE'
   | 'VALIDATION_FAILED'
@@ -87,7 +89,9 @@ const MESSAGES: Record<AppErrorCode, string> = {
   ANSWER_REQUIRED: 'اكتب إجابتك أو اختر إجاباتك قبل الإرسال.',
   CONTENT_GAP:
     'محتوى هذه الوحدة لا يتيح هذه المرحلة بعد: الأسئلة أو البطاقات الناقصة قيد الإعداد. يمكنك الإبلاغ عن النقص.',
+  NO_WRONG_ITEMS: 'لا توجد أخطاء سابقة لإعادتها الآن — إجاباتك الأخيرة في هذه الوحدة صحيحة.',
   CONFIRM_PAPER_REQUIRED: 'أجب على ورقة الإجابة أولاً، ثم أكّد أنك كتبت عليها لتتمكن من كشف النموذج.',
+  SCHEMA_OUTDATED: 'هذه الميزة تتطلب تطبيق أحدث ترحيل لقاعدة البيانات أولًا.',
   CONFIGURATION_MISSING: 'إعدادات الخادم غير مكتملة. تواصل مع الدعم.',
   DATABASE_UNAVAILABLE: 'تعذّر الاتصال بالخادم حالياً. تحقق من الشبكة وأعد المحاولة.',
   VALIDATION_FAILED: 'المدخلات غير صحيحة. راجع الحقول وأعد المحاولة.',

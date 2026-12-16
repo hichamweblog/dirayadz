@@ -41,16 +41,34 @@ export type NodeReferenceView = {
   officialElements: { label: string | null; detail: string | null; verification: string | null }[]
 }
 
+import {
+  ALL_SELECTION_MODES,
+  type PracticeAnswerSpec,
+  type PracticeInteractionData,
+  type PracticeSelectionMode,
+  parseAnswerSpec,
+  parseInteractionData,
+} from './interactive-practice'
+
 export type PracticeItemView = {
   kind: string
   skill: string | null
   prompt: string
-  selectionMode: 'single' | 'multiple' | 'open'
+  selectionMode: PracticeSelectionMode
   difficulty: number
   source: string | null
   textId: string | null
   choices: { id: string; body: string }[]
   sourceText: SourceTextView | null
+  interactionData: PracticeInteractionData | null
+}
+
+export type ExamSubQuestionView = {
+  id: string
+  label: string | null
+  commandVerb: string | null
+  prompt: string
+  position: number
 }
 
 export type ExamItemView = {
@@ -63,6 +81,7 @@ export type ExamItemView = {
   commandVerb: string | null
   prompt: string
   nodeIds: string[]
+  subQuestions: ExamSubQuestionView[]
 }
 
 export type SessionFeedbackView = {
@@ -111,6 +130,7 @@ export type SubmitResultView = {
   isCorrect: boolean | null
   correctChoiceIds: string[]
   modelAnswer: string | null
+  answerSpec: PracticeAnswerSpec | null
   selfCheckCriteria: string[]
   explanation: string | null
   alreadySubmitted: boolean
@@ -247,30 +267,58 @@ function parseItem(value: unknown): SessionItemView | null {
     answered: bool(raw.answered),
     outcome: pick(raw.outcome, OUTCOMES, 'pending'),
     practice: practice
-      ? {
-          kind: str(practice.kind, 'practice'),
-          skill: nullableStr(practice.skill),
-          prompt: str(practice.prompt),
-          selectionMode: pick(practice.selection_mode, ['single', 'multiple', 'open'], 'single'),
-          difficulty: num(practice.difficulty, 2),
-          source: nullableStr(practice.source),
-          textId: nullableStr(practice.text_id),
-          sourceText: parseSourceText(practice.source_text),
-          choices,
-        }
+      ? (() => {
+          const selectionMode = pick(practice.selection_mode, [...ALL_SELECTION_MODES], 'single')
+          return {
+            kind: str(practice.kind, 'practice'),
+            skill: nullableStr(practice.skill),
+            prompt: str(practice.prompt),
+            selectionMode,
+            difficulty: num(practice.difficulty, 2),
+            source: nullableStr(practice.source),
+            textId: nullableStr(practice.text_id),
+            sourceText: parseSourceText(practice.source_text),
+            choices,
+            interactionData: parseInteractionData(practice.interaction_data, selectionMode),
+          }
+        })()
       : null,
     exam: exam
-      ? {
-          questionId: str(exam.question_id),
-          kind: str(exam.kind),
-          year: typeof exam.year === 'number' ? exam.year : null,
-          topic: nullableStr(exam.topic),
-          passage: nullableStr(exam.passage),
-          label: nullableStr(exam.label),
-          commandVerb: nullableStr(exam.command_verb),
-          prompt: str(exam.prompt),
-          nodeIds: strings(exam.node_ids),
-        }
+      ? (() => {
+          const fallbackSub: ExamSubQuestionView = {
+            id: raw.item_id,
+            label: nullableStr(exam.label),
+            commandVerb: nullableStr(exam.command_verb),
+            prompt: str(exam.prompt),
+            position: 0,
+          }
+          const rawSubs = Array.isArray(exam.sub_questions) ? exam.sub_questions : []
+          const parsedSubs = rawSubs
+            .map((entry, idx): ExamSubQuestionView | null => {
+              const row = asRecord(entry)
+              if (typeof row.id !== 'string' || !row.id) return null
+              return {
+                id: row.id,
+                label: nullableStr(row.label),
+                commandVerb: nullableStr(row.command_verb),
+                prompt: str(row.prompt),
+                position: num(row.position, idx),
+              }
+            })
+            .filter((sub): sub is ExamSubQuestionView => sub !== null)
+          return {
+            questionId: str(exam.question_id),
+            kind: str(exam.kind),
+            year: typeof exam.year === 'number' ? exam.year : null,
+            topic: nullableStr(exam.topic),
+            passage: nullableStr(exam.passage),
+            label: nullableStr(exam.label),
+            commandVerb: nullableStr(exam.command_verb),
+            prompt: str(exam.prompt),
+            nodeIds: strings(exam.node_ids),
+            subQuestions: parsedSubs.length > 0 ? parsedSubs : [fallbackSub],
+          }
+        })()
       : null,
     methodologySteps: flattenSteps(raw.methodology_steps),
     references: parseReferences(refs),
@@ -393,6 +441,7 @@ export function parseSubmitResult(raw: unknown): SubmitSessionResult {
     isCorrect: typeof root.is_correct === 'boolean' ? root.is_correct : null,
     correctChoiceIds: strings(root.correct_choice_ids),
     modelAnswer: nullableStr(root.model_answer),
+    answerSpec: parseAnswerSpec(root.answer_spec),
     selfCheckCriteria: strings(root.self_check_criteria),
     explanation: nullableStr(root.explanation),
     alreadySubmitted: bool(root.already_submitted),

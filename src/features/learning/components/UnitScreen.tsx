@@ -1,6 +1,6 @@
-import { getRouteApi, Link } from '@tanstack/react-router'
-import { useCallback, useEffect, useState } from 'react'
-import { LockIcon } from '#/components/layout/icons'
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
+import { useCallback, useState } from 'react'
+import { CheckIcon, LockIcon } from '#/components/layout/icons'
 import { Alert, Button, Card, EmptyState } from '#/components/ui/primitives'
 import { UnitAbilityCard } from '#/features/learning/components/AbilityProfile'
 import { ExamSession } from '#/features/learning/components/ExamSession'
@@ -8,7 +8,7 @@ import { LessonReader } from '#/features/learning/components/LessonReader'
 import { PracticeSession } from '#/features/learning/components/PracticeSession'
 import { ReportDialog } from '#/features/learning/components/ReportDialog'
 import { ReviewPanel } from '#/features/learning/components/ReviewPanel'
-import { UnitStageTrack } from '#/features/learning/components/StageTrack'
+import { UnitCelebrationCard } from '#/features/learning/components/UnitCelebrationCard'
 import { UnitPath } from '#/features/learning/components/UnitPath'
 import { type Mode, modes } from '#/features/learning/logic/path'
 import {
@@ -24,10 +24,14 @@ const TABS = (Object.keys(modes) as Mode[]).map((value) => ({ value, label: mode
 export function UnitScreen() {
   const { tab, result } = Route.useLoaderData()
   const { unitId } = Route.useParams()
-  const { item } = Route.useSearch()
+  const { item, section } = Route.useSearch()
+  const navigate = useNavigate()
   const [saveError, setSaveError] = useState(false)
   const [completing, setCompleting] = useState(false)
-  const [readingCompletedAt, setReadingCompletedAt] = useState<string | null>(null)
+  const [readingCompletedState, setReadingCompletedState] = useState<{
+    unitId: string
+    at: string
+  } | null>(null)
   const [activeItemId, setActiveItemId] = useState<string | null>(null)
 
   const touch = useCallback(
@@ -44,10 +48,6 @@ export function UnitScreen() {
     },
     [unitId, tab],
   )
-  useEffect(() => {
-    setReadingCompletedAt(null)
-    if (result.ok && result.data.accessible && tab === 'review') touch(null)
-  }, [touch, tab, result])
 
   if (!result.ok) {
     return (
@@ -70,10 +70,16 @@ export function UnitScreen() {
 
   const unitTitle = payload.unitTitle
   const officialUnitNumbers = 'officialUnitNumbers' in payload ? payload.officialUnitNumbers : []
+  const pillarProgress = 'pillarProgress' in payload ? payload.pillarProgress : null
+  const nextUnit = 'nextUnit' in payload ? payload.nextUnit : null
 
+  const optimisticCompletedAt =
+    readingCompletedState && readingCompletedState.unitId === unitId
+      ? readingCompletedState.at
+      : null
   const readingValue =
     tab === 'lesson' && 'progress' in payload
-      ? (readingCompletedAt ?? payload.progress.readingCompletedAt)
+      ? (optimisticCompletedAt ?? payload.progress.readingCompletedAt)
       : null
 
   async function handleCompleteReading() {
@@ -81,7 +87,14 @@ export function UnitScreen() {
     try {
       const response = await completeReadingFn({ data: { unitId } })
       setSaveError(!response.ok)
-      if (response.ok) setReadingCompletedAt(response.data.completedAt)
+      if (response.ok) {
+        setReadingCompletedState({ unitId, at: response.data.completedAt })
+        await navigate({
+          to: '/units/$unitId',
+          params: { unitId },
+          search: { tab: 'review' },
+        })
+      }
     } catch {
       setSaveError(true)
     } finally {
@@ -100,55 +113,94 @@ export function UnitScreen() {
     }
   }
 
+  const completionPct = pillarProgress?.overallCompletionPct ?? 0
+
   return (
     <div className="space-y-5">
-      <header className="mx-auto max-w-[1080px] space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/units"
-            className="inline-flex min-h-12 items-center text-base font-semibold text-link underline"
+      <div className="sticky top-0 z-20 -mx-4 border-b-2 border-border bg-canvas/95 px-4 py-2.5 backdrop-blur-sm sm:mx-0 sm:rounded-b-card sm:px-2">
+        <header className="mx-auto max-w-[1080px] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                to="/units"
+                className="inline-flex min-h-12 shrink-0 items-center rounded-control border-2 border-border bg-surface px-3 text-[15px] font-bold text-link hover:border-text hover:bg-surface-soft"
+              >
+                → الوحدات
+              </Link>
+              <Link
+                to="/units/$unitId"
+                params={{ unitId }}
+                search={{ tab: 'overview' }}
+                className="min-w-0 truncate font-heading text-[18px] font-extrabold text-text hover:text-primary sm:text-[22px]"
+              >
+                {unitTitle}
+              </Link>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[14px] font-bold text-muted tabular">
+                إنجاز الأقسام: {completionPct}%
+              </span>
+            </div>
+          </div>
+
+          <div
+            role="progressbar"
+            aria-label="نسبة إنجاز أقسام الوحدة الأربعة"
+            aria-valuenow={completionPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="h-2.5 w-full overflow-hidden rounded-full border-2 border-text bg-surface-tint"
           >
-            الوحدات
-          </Link>
-          <span aria-hidden="true" className="text-muted">
-            /
-          </span>
-          <Link
-            className="inline-flex min-h-12 items-center text-link underline"
-            to="/units/$unitId"
-            params={{ unitId }}
-            search={{ tab: 'overview' }}
-          >
-            مسار الوحدة
-          </Link>
-        </div>
-        <h1 className="text-[26px] leading-9">{unitTitle}</h1>
-        {tab === 'overview' && officialUnitNumbers.length > 0 ? (
-          <p className="text-[15px] text-muted">
-            الوحدات الوزارية: {officialUnitNumbers.join('، ')}
-          </p>
-        ) : null}
-      </header>
+            <div
+              className="h-full bg-primary transition-[width] duration-300"
+              style={{ width: `${completionPct}%` }}
+            />
+          </div>
+
+          <nav aria-label="أنشطة الوحدة" className="segments is-unit mx-auto max-w-[780px]">
+            {TABS.map((item) => {
+              const isDone = pillarProgress?.pillars[item.value]?.completed ?? false
+              const isCurrent = tab === item.value
+              return (
+                <Link
+                  key={item.value}
+                  to="/units/$unitId"
+                  params={{ unitId }}
+                  search={{ tab: item.value }}
+                  aria-current={isCurrent ? 'page' : undefined}
+                >
+                  <span>{item.label}</span>
+                  {isDone ? (
+                    <CheckIcon
+                      aria-label="مكتمل"
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isCurrent ? 'text-on-primary' : 'text-success'
+                      }`}
+                    />
+                  ) : null}
+                </Link>
+              )
+            })}
+          </nav>
+        </header>
+      </div>
+
+      {tab === 'overview' && officialUnitNumbers.length > 0 ? (
+        <p className="mx-auto max-w-[1080px] text-[15px] text-muted">
+          الوحدات الوزارية: {officialUnitNumbers.join('، ')}
+        </p>
+      ) : null}
 
       {saveError ? (
         <Alert tone="warning">تعذّر حفظ التقدّم. تحقّق من اتصالك وحاول مجددًا.</Alert>
       ) : null}
-      <nav aria-label="أنشطة الوحدة" className="segments is-unit mx-auto max-w-[720px]">
-        {TABS.map((item) => (
-          <Link
-            key={item.value}
-            to="/units/$unitId"
-            params={{ unitId }}
-            search={{ tab: item.value }}
-            aria-current={tab === item.value ? 'page' : undefined}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+
+      {pillarProgress?.isUnitCompleted && tab === 'overview' ? (
+        <UnitCelebrationCard unitTitle={unitTitle} progress={pillarProgress} nextUnit={nextUnit} />
+      ) : null}
+
       {'path' in payload ? <UnitPath path={payload.path} /> : null}
       {tab === 'overview' ? <UnitAbilityCard unitId={unitId} /> : null}
-      <UnitStageTrack unitId={unitId} />
 
       {tab === 'lesson' && 'blocks' in payload ? (
         <LessonReader
@@ -159,6 +211,7 @@ export function UnitScreen() {
             unitTitle: payload.unitTitle,
             officialUnitNumbers: payload.officialUnitNumbers,
             objective: payload.unit.objective ?? null,
+            videoUrl: payload.unit.videoUrl ?? null,
             sections: payload.sections,
             blocks: payload.blocks,
             memorization: payload.memorization,
@@ -187,17 +240,31 @@ export function UnitScreen() {
           unitId={unitId}
           mindmap={payload.mindmap}
           memorization={payload.memorization}
+          unitFlashcards={payload.unitFlashcards ?? payload.flashcards}
           flashcards={payload.flashcards}
+          resumeCardId={'resumeCardId' in payload ? payload.resumeCardId : null}
+          onCardFocus={(cardId) => touch(cardId)}
           counts={payload.counts}
         />
       ) : null}
 
       {tab === 'practice' && 'mode' in payload ? (
-        <PracticeSession key={`${unitId}:${item}`} unitId={unitId} onActiveItemChange={touch} />
+        <PracticeSession
+          key={`${unitId}:${section ?? ''}`}
+          unitId={unitId}
+          sectionId={section ?? null}
+          initialSummary={'summary' in payload ? payload.summary : undefined}
+          onActiveItemChange={touch}
+        />
       ) : null}
 
       {tab === 'exam' && 'mode' in payload ? (
-        <ExamSession key={`${unitId}:${item}`} unitId={unitId} onActiveItemChange={touch} />
+        <ExamSession
+          key={`${unitId}:${section ?? ''}`}
+          unitId={unitId}
+          sectionId={section ?? null}
+          onActiveItemChange={touch}
+        />
       ) : null}
 
       <div className="border-t-2 border-border pt-4">

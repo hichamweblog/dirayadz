@@ -4,7 +4,7 @@ import { requireUser } from '#/features/auth/server/session'
 import { algiersDayKey } from '#/lib/dates'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { buildStageEntries, type LearningStage, type StageEntry } from '../logic/stages'
-import { assertAccessible, loadUnitAccess } from './access'
+import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
 
 const unitInputSchema = z.object({ unitId: z.string().min(2).max(16) })
 
@@ -24,8 +24,19 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
       assertAccessible(access)
       const seasonId = access.season.id
       const nowIso = new Date().toISOString()
+      const statuses = visibleStatuses(access.isOwner)
 
-      const [unit, sections, cards, practice, exam] = await Promise.all([
+      const [
+        unit,
+        allSections,
+        sections,
+        cards,
+        practice,
+        exam,
+        flashcardPool,
+        practicePool,
+        examPool,
+      ] = await Promise.all([
         context.supabase
           .from('user_unit_progress')
           .select('reading_completed_at, last_item_id')
@@ -34,11 +45,17 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
           .eq('unit_id', data.unitId)
           .maybeSingle(),
         context.supabase
+          .from('unit_sections')
+          .select('id', { count: 'exact', head: true })
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false),
+        context.supabase
           .from('user_section_progress')
           .select('section_id, completed_at')
           .eq('user_id', context.userId)
           .eq('season_id', seasonId)
-          .eq('unit_id', data.unitId),
+          .eq('unit_id', data.unitId)
+          .not('completed_at', 'is', null),
         context.supabase
           .from('user_card_states')
           .select('card_id, due_at, last_review_at, introduced_on')
@@ -47,11 +64,10 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
           .eq('unit_id', data.unitId),
         context.supabase
           .from('practice_attempts')
-          .select('practice_item_id, is_correct', { count: 'exact', head: true })
+          .select('id', { count: 'exact', head: true })
           .eq('user_id', context.userId)
           .eq('season_id', seasonId)
-          .eq('unit_id', data.unitId)
-          .not('is_correct', 'is', null),
+          .eq('unit_id', data.unitId),
         context.supabase
           .from('exam_attempts')
           .select('id', { count: 'exact', head: true })
@@ -59,9 +75,37 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
           .eq('season_id', seasonId)
           .eq('unit_id', data.unitId)
           .eq('confirmed_on_paper', true),
+        context.supabase
+          .from('flashcards')
+          .select('id', { count: 'exact', head: true })
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses),
+        context.supabase
+          .from('practice_items')
+          .select('id', { count: 'exact', head: true })
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses),
+        context.supabase
+          .from('exam_questions')
+          .select('id', { count: 'exact', head: true })
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses),
       ])
 
-      for (const result of [unit, sections, cards, practice, exam]) {
+      for (const result of [
+        unit,
+        allSections,
+        sections,
+        cards,
+        practice,
+        exam,
+        flashcardPool,
+        practicePool,
+        examPool,
+      ]) {
         if (result.error) throw toAppError(result.error)
       }
 
@@ -70,6 +114,14 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
       const memorizedToday = (cards.data ?? []).filter(
         (row) => row.introduced_on === algiersDayKey(),
       )
+      const sectionsTotal = allSections.count ?? 0
+      const sectionsDone = (sections.data ?? []).length
+
+      const gapStages: LearningStage[] = []
+      if (sectionsTotal === 0) gapStages.push('understand')
+      if ((flashcardPool.count ?? 0) === 0) gapStages.push('memorize', 'recall')
+      if ((practicePool.count ?? 0) === 0) gapStages.push('answer')
+      if ((examPool.count ?? 0) === 0) gapStages.push('master')
 
       const entries = buildStageEntries({
         readingDone: unit.data?.reading_completed_at !== null && !!unit.data?.reading_completed_at,
@@ -77,6 +129,9 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
         recallDue: dueNow.length > 0,
         practiceAnswered: practice.count ?? 0,
         examAnswered: exam.count ?? 0,
+        sectionCount: sectionsTotal,
+        sectionsCompleted: sectionsDone,
+        gapStages,
         currentStage: stageFromProgress(
           !!unit.data?.reading_completed_at,
           reviewedCards.length,
@@ -89,7 +144,7 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
         accessible: true as const,
         entries,
         counts: {
-          sectionsCompleted: (sections.data ?? []).length,
+          sectionsCompleted: sectionsDone,
           cardsReviewed: reviewedCards.length,
           cardsDue: dueNow.length,
           cardsIntroducedToday: memorizedToday.length,

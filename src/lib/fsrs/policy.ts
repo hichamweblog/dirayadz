@@ -1,31 +1,104 @@
 /**
- * Server-side review policy. Students never choose a numeric daily target;
- * the system decides how many new cards to introduce each day, bounded by the
- * backlog of due cards.
+ * Spaced-repetition daily batch policy. Supports server-managed defaults
+ * (`app_settings` / constants) overridden safely within bounds (`3..50` new,
+ * `10..120` max cards/day) by a student's saved preference on `profiles`.
  */
 export const NEW_CARDS_PER_DAY = 12
 export const MAX_REVIEW_BATCH = 40
+export const MIN_DAILY_NEW_CARDS = 3
+export const MAX_DAILY_NEW_CARDS = 50
+export const MIN_DAILY_MAX_CARDS = 10
+export const MAX_DAILY_MAX_CARDS = 120
 
-export function remainingNewCardBudget(introducedToday: number): number {
-  return Math.max(0, NEW_CARDS_PER_DAY - Math.max(0, introducedToday))
+export type ReviewPresetKey = 'light' | 'balanced' | 'intensive'
+
+export const REVIEW_PRESETS: Record<
+  ReviewPresetKey,
+  { label: string; dailyNew: number; dailyMax: number; hint: string }
+> = {
+  light: {
+    label: 'مراجعة خفيفة',
+    dailyNew: 5,
+    dailyMax: 20,
+    hint: '5 بطاقات جديدة · حد أقصى 20 بطاقة يوميًا',
+  },
+  balanced: {
+    label: 'وتيرة متوازنة (مستحسن)',
+    dailyNew: 12,
+    dailyMax: 40,
+    hint: '12 بطاقة جديدة · حد أقصى 40 بطاقة يوميًا',
+  },
+  intensive: {
+    label: 'تحضير مكثف للبكالوريا',
+    dailyNew: 20,
+    dailyMax: 60,
+    hint: '20 بطاقة جديدة · حد أقصى 60 بطاقة يوميًا',
+  },
+}
+
+function clampInt(value: number | null | undefined, fallback: number, min: number, max: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.min(Math.max(Math.trunc(value), min), max)
+}
+
+export function normalizeReviewLimits(
+  input?: { dailyNew?: number | null; dailyMax?: number | null },
+  defaultNewLimit = NEW_CARDS_PER_DAY,
+): { dailyNew: number; dailyMax: number } {
+  const safeDefaultNew = clampInt(
+    defaultNewLimit,
+    NEW_CARDS_PER_DAY,
+    MIN_DAILY_NEW_CARDS,
+    MAX_DAILY_NEW_CARDS,
+  )
+  const dailyNew = clampInt(
+    input?.dailyNew,
+    safeDefaultNew,
+    MIN_DAILY_NEW_CARDS,
+    MAX_DAILY_NEW_CARDS,
+  )
+  const rawMax = clampInt(
+    input?.dailyMax,
+    MAX_REVIEW_BATCH,
+    MIN_DAILY_MAX_CARDS,
+    MAX_DAILY_MAX_CARDS,
+  )
+  return {
+    dailyNew,
+    dailyMax: Math.max(rawMax, dailyNew),
+  }
+}
+
+export function remainingNewCardBudget(
+  introducedToday: number,
+  dailyNewLimit = NEW_CARDS_PER_DAY,
+): number {
+  const safeLimit = clampInt(dailyNewLimit, NEW_CARDS_PER_DAY, 0, MAX_DAILY_NEW_CARDS)
+  return Math.max(0, safeLimit - Math.max(0, introducedToday))
 }
 
 export type QueueCandidate<T> = { item: T; dueAt: string | null }
 
 /**
- * Due cards come first (oldest due first); new cards fill the remaining budget.
+ * Due cards come first (oldest due first); new cards fill the remaining budget
+ * up to the session cap.
  */
 export function buildReviewQueue<T>(
   due: QueueCandidate<T>[],
   fresh: T[],
   introducedToday: number,
+  options?: { dailyNewLimit?: number; maxCards?: number },
 ): T[] {
+  const { dailyNew, dailyMax } = normalizeReviewLimits({
+    dailyNew: options?.dailyNewLimit,
+    dailyMax: options?.maxCards,
+  })
   const sortedDue = [...due]
     .sort((a, b) => (a.dueAt ?? '').localeCompare(b.dueAt ?? ''))
-    .slice(0, MAX_REVIEW_BATCH)
+    .slice(0, dailyMax)
     .map((entry) => entry.item)
 
-  const budget = remainingNewCardBudget(introducedToday)
-  const room = Math.max(0, MAX_REVIEW_BATCH - sortedDue.length)
+  const budget = remainingNewCardBudget(introducedToday, dailyNew)
+  const room = Math.max(0, dailyMax - sortedDue.length)
   return [...sortedDue, ...fresh.slice(0, Math.min(budget, room))]
 }

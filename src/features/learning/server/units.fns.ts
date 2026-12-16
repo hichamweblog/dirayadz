@@ -14,7 +14,7 @@ export type UnitOverview = {
   subtitle: string | null
   officialUnitNumbers: number[]
   isFree: boolean
-  status: 'draft' | 'published' | 'archived'
+  status: 'draft' | 'in_review' | 'published' | 'archived'
   accessible: boolean
   readingCompleted: boolean
   practice: { attempts: number; accuracy: number }

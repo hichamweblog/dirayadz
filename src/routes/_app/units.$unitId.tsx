@@ -9,6 +9,7 @@ import { getSessionShellFn } from '#/features/learning/server/session.fns'
 const searchSchema = z.object({
   tab: z.enum(['overview', 'lesson', 'review', 'practice', 'exam']).default('overview'),
   item: z.string().max(64).optional(),
+  section: z.string().max(64).optional(),
 })
 export const Route = createFileRoute('/_app/units/$unitId')({
   validateSearch: (search: Record<string, unknown>) => searchSchema.parse(search),

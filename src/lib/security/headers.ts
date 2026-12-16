@@ -12,6 +12,7 @@ export const CSP_REPORT_ONLY_HEADER = 'Content-Security-Policy-Report-Only'
 
 const FONT_STYLE_HOSTS = ['https://fonts.googleapis.com'] as const
 const FONT_FILE_HOSTS = ['https://fonts.gstatic.com'] as const
+const VIDEO_EMBED_HOSTS = ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'] as const
 
 /**
  * أصل Supabase (REST + Storage) من البيئة. يُرجع null عند غياب الإعداد، فتُبنى
@@ -59,7 +60,7 @@ export function buildCsp(options: CspOptions): string {
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
-    "frame-src 'none'",
+    `frame-src ${VIDEO_EMBED_HOSTS.join(' ')}`,
     "form-action 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",

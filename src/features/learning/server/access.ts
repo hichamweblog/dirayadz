@@ -27,8 +27,8 @@ export async function isOwnerAccount(supabase: SupabaseServer, userId: string): 
   return Boolean(data)
 }
 
-export function visibleStatuses(isOwner: boolean): ('draft' | 'published')[] {
-  return isOwner ? ['draft', 'published'] : ['published']
+export function visibleStatuses(isOwner: boolean): ('draft' | 'in_review' | 'published')[] {
+  return isOwner ? ['draft', 'in_review', 'published'] : ['published']
 }
 
 export async function getActiveSeason(supabase: SupabaseServer): Promise<ActiveSeason> {
@@ -81,7 +81,7 @@ export type UnitRecord = {
   learning_objective: string | null
   official_unit_numbers: number[] | null
   is_free: boolean
-  status: 'draft' | 'published' | 'archived'
+  status: 'draft' | 'in_review' | 'published' | 'archived'
   position: number
 }
 

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/components/ui/primitives'
 import { useLearningSession } from '../hooks/use-learning-session'
+import { analyzeCommandVerb, defaultMethodologySteps } from '../logic/answering'
 import { Attribution } from './Attribution'
 import { InlineFormattedText } from './lesson/BookSegments'
+import { OpenAnswerFeedback, SELF_ASSESSMENT_OPTIONS } from './OpenAnswerFeedback'
 import { QuestionAnalysisCard } from './QuestionAnalysisCard'
 import {
   GapNotice,
@@ -12,6 +14,7 @@ import {
   SessionHeader,
   SessionLoading,
 } from './SessionShell'
+import { ThumbZoneBar } from './ThumbZoneBar'
 
 type Props = {
   unitId: string
@@ -22,8 +25,8 @@ type Props = {
 type Step = 'answer' | 'reveal' | 'assess'
 
 /**
- * جلسة البكالوريا: الكتابة على ورقة الإجابة أولاً، ثم التأكيد، ثم الكشف، ثم
- * التقييم الذاتي. لا رقم درجة ولا نموذج قبل الكتابة (PRD §9.4).
+ * جلسة البكالوريا: تدرّج المرافقة (موجّه -> شبه موجّه -> مستقل)، الكتابة على
+ * ورقة الإجابة أولاً، ثم التأكيد، ثم الكشف والمقارنة والتقييم الذاتي.
  */
 export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Props) {
   const session = useLearningSession({ unitId, mode: 'exam', sectionId })
@@ -31,15 +34,17 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
   const [confirmed, setConfirmed] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
 
-  useEffect(() => {
-    onActiveItemChange?.(item?.itemId ?? null)
-  }, [item?.itemId, onActiveItemChange])
+  const currentItemId = item?.itemId ?? null
 
   useEffect(() => {
-    if (!item) return
+    onActiveItemChange?.(currentItemId)
+  }, [currentItemId, onActiveItemChange])
+
+  useEffect(() => {
+    if (!currentItemId) return
     setConfirmed(false)
     heading.current?.focus({ preventScroll: true })
-  }, [item])
+  }, [currentItemId])
 
   // المرحلة مشتقّة من الحالة المحفوظة: تعمل أيضاً بعد تحديث الصفحة.
   const attemptId = session.submitted?.attemptId || item?.feedback?.attemptId || null
@@ -55,6 +60,18 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
     return <GapNotice session={session} unitId={unitId} />
 
   const finished = session.isFinished || (session.payload !== null && session.item === null)
+  const verbAnalysis = item?.exam
+    ? analyzeCommandVerb({
+        commandVerb: item.exam.commandVerb,
+        prompt: item.exam.prompt,
+      })
+    : null
+  const guidanceSteps =
+    item && verbAnalysis
+      ? item.methodologySteps.length > 0
+        ? item.methodologySteps
+        : defaultMethodologySteps(verbAnalysis)
+      : []
 
   return (
     <div className="mx-auto max-w-[1080px] gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
@@ -66,7 +83,8 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
         ) : item?.exam ? (
           <section className="space-y-5 border-t-2 border-border pt-5">
             <h3 className="text-xl text-secondary" tabIndex={-1} ref={heading}>
-              فرع السؤال {item.ordinal + 1}
+              السؤال {item.ordinal + 1}
+              {item.exam.subQuestions.length > 1 ? ` (${item.exam.subQuestions.length} أجزاء)` : ''}
             </h3>
             <Attribution
               format={
@@ -81,7 +99,9 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
             <SessionGuidanceBadge session={session} />
             <div className="flex flex-wrap items-center gap-2">
               {item.exam.topic ? <Badge>{item.exam.topic}</Badge> : null}
-              {item.exam.label ? <Badge tone="info">{item.exam.label}</Badge> : null}
+              {item.exam.subQuestions.length <= 1 && item.exam.label ? (
+                <Badge tone="info">{item.exam.label}</Badge>
+              ) : null}
             </div>
             {item.exam.passage ? (
               <figure className="rounded-control border-2 border-border bg-surface-soft p-4">
@@ -91,26 +111,73 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
                 </p>
               </figure>
             ) : null}
-            <p className="lesson-prose">
-              <InlineFormattedText text={item.exam.prompt} />
-            </p>
 
-            {item.exam.commandVerb ? (
-              <Alert tone="info" title="كيف تُجيب؟">
-                فعل الأمر: {item.exam.commandVerb}. التزم بشكل الإجابة الذي طلبه السؤال، واكتبه على
-                ورقة الإجابة لا هنا.
+            {item.exam.subQuestions.length > 1 ? (
+              <ol className="space-y-3 rounded-control border-2 border-border bg-surface p-4">
+                {item.exam.subQuestions.map((sub, subIdx) => (
+                  <li
+                    key={sub.id}
+                    className="space-y-1 border-b border-border-soft pb-2.5 last:border-b-0 last:pb-0"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge tone="info">{sub.label || `الجزء ${subIdx + 1}`}</Badge>
+                      {sub.commandVerb ? (
+                        <span className="text-[14px] font-bold text-secondary">
+                          فعل الأمر: {sub.commandVerb}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="lesson-prose">
+                      <InlineFormattedText text={sub.prompt} />
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="lesson-prose">
+                <InlineFormattedText text={item.exam.prompt} />
+              </p>
+            )}
+
+            {step === 'answer' && item.guidance === 'guided' && guidanceSteps.length > 0 ? (
+              <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-4">
+                <p className="text-base font-bold text-primary">
+                  منهجية البناء الموجّه (
+                  {verbAnalysis && verbAnalysis.status !== 'none'
+                    ? verbAnalysis.verb
+                    : 'خطوة بخطوة'}
+                  )
+                </p>
+                <ol className="list-decimal space-y-1 ps-6 text-[16px] leading-8">
+                  {guidanceSteps.map((guidanceStep) => (
+                    <li key={guidanceStep}>{guidanceStep}</li>
+                  ))}
+                </ol>
+              </div>
+            ) : step === 'answer' && item.guidance === 'semi_guided' ? (
+              <Alert tone="info" title="إرشاد شبه موجّه">
+                {verbAnalysis && verbAnalysis.status !== 'none'
+                  ? `فعل الأمر: ${verbAnalysis.verb}. ركّز على العناصر الأساسية دون سرد خارج المطلوب.`
+                  : 'نظّم إجابتك في نقاط واضحة وفق المطلوب في السؤال ثم اكتب خلاصتك.'}
+              </Alert>
+            ) : item.exam.commandVerb ? (
+              <Alert tone="info" title="المستوى المستقل">
+                فعل الأمر: {item.exam.commandVerb}. أنشئ إجابتك الكاملة وحدك على الورقة قبل كشف
+                النموذج.
               </Alert>
             ) : null}
 
             <label className="block">
-              خلاصة ما كتبته على الورقة (كلمات مفتاحية، اختياري)
+              {item.exam.subQuestions.length > 1
+                ? 'مساحة إجابة واحدة لجميع أجزاء السؤال (أو خلاصة ما كتبته على الورقة)'
+                : 'خلاصة ما كتبته على الورقة (للتشخيص والمراجعة، اختياري)'}
               <textarea
                 value={session.input.answer}
                 onChange={(event) => session.remember({ answer: event.target.value, selected: [] })}
-                rows={3}
-                maxLength={4000}
+                rows={4}
+                maxLength={8000}
                 disabled={session.busy || step !== 'answer'}
-                placeholder="مثال: التعريف، الدليل، وجه الاستدلال."
+                placeholder="نظّم إجابتك في نقاط واضحة حسب الأجزاء المطلوبة..."
                 className={`${inputClass} leading-8 disabled:bg-surface-soft`}
               />
             </label>
@@ -125,55 +192,93 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
                     className="mt-1 size-5"
                   />
                   <span className="text-[16px] leading-7">
-                    كتبت إجابتي كاملة على ورقة الإجابة، وأريد مقارنتها بالنموذج.
+                    كتبت إجابتي كاملة على ورقة الإجابة (أو في المساحة أعلاه)، وأريد مقارنتها
+                    بالنموذج.
                   </span>
                 </label>
-                <Button
-                  className="w-full"
-                  disabled={!confirmed || session.busy}
-                  onClick={() => void session.submit()}
-                >
-                  {session.busy ? 'جارٍ التسجيل…' : 'أرسلت إجابتي على الورقة'}
-                </Button>
+                <ThumbZoneBar>
+                  <Button
+                    className="w-full"
+                    disabled={!confirmed || session.busy}
+                    onClick={() => void session.submit()}
+                  >
+                    {session.busy ? 'جارٍ التسجيل…' : 'أتممت المحاولة ← جاهز لكشف النموذج'}
+                  </Button>
+                </ThumbZoneBar>
               </div>
             ) : step === 'reveal' ? (
-              <div className="space-y-3">
+              <ThumbZoneBar className="space-y-2">
                 <Button
                   className="w-full"
                   disabled={session.busy}
                   onClick={() => void session.reveal()}
                 >
-                  اكشف الإجابة النموذجية
+                  أظهر الإجابة النموذجية
                 </Button>
-                <p className="text-[15px] text-muted">لن يُكشف النموذج قبل تسجيل إجابتك.</p>
-              </div>
+                <p className="text-center text-[14px] text-muted">
+                  لن يُكشف النموذج والتنبيه المنهجي قبل هذه الخطوة.
+                </p>
+              </ThumbZoneBar>
             ) : (
               <div className="space-y-4 rounded-control border-2 border-border bg-surface-tint/40 p-4">
-                {session.revealed?.modelAnswer ? (
+                {session.revealed?.subAnswers && session.revealed.subAnswers.length > 1 ? (
+                  <div className="space-y-3">
+                    <p className="text-base font-semibold text-muted">
+                      الإجابة النموذجية لجميع الأجزاء
+                    </p>
+                    {session.revealed.subAnswers.map((subAns, idx) => (
+                      <div
+                        key={subAns.subQuestionId}
+                        className="space-y-1 rounded-control border-2 border-border bg-surface p-3.5"
+                      >
+                        <p className="font-heading text-[15px] font-extrabold text-primary">
+                          {subAns.label || `الجزء ${idx + 1}`}: {subAns.prompt}
+                        </p>
+                        <p className="lesson-prose whitespace-pre-line">
+                          <InlineFormattedText text={subAns.modelAnswer} />
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : session.revealed?.modelAnswer ? (
                   <div>
                     <p className="mb-1 text-base font-semibold text-muted">الإجابة النموذجية</p>
-                    <p className="lesson-prose">
+                    <p className="lesson-prose whitespace-pre-line">
                       <InlineFormattedText text={session.revealed.modelAnswer} />
                     </p>
                   </div>
                 ) : (
                   <p className="text-[15px] text-muted">
-                    لا تتوفر إجابة نموذجية لهذا الفرع؛ بلّغ عن النقص ليعالج في لوحة المحتوى.
+                    لا تتوفر إجابة نموذجية لهذا السؤال؛ بلّغ عن النقص ليعالج في لوحة المحتوى.
                   </p>
                 )}
+
+                {session.revealed?.methodologyTip ? (
+                  <div className="rounded-control border-2 border-text bg-accent-yellow/35 p-3.5 text-[16px] leading-8 text-text">
+                    <p className="mb-1 font-heading text-[15px] font-extrabold text-text">
+                      تنبيه منهجي
+                    </p>
+                    <InlineFormattedText text={session.revealed.methodologyTip} />
+                  </div>
+                ) : null}
+
                 {session.revealed?.explanation ? (
                   <p className="text-[16px] leading-8">{session.revealed.explanation}</p>
                 ) : null}
+
+                <OpenAnswerFeedback
+                  studentAnswer={session.input.answer || item.feedback?.studentAnswer || ''}
+                  modelAnswer={session.revealed?.modelAnswer ?? null}
+                  selfCheckCriteria={session.revealed?.selfCheckCriteria ?? []}
+                  commandVerb={item.exam.commandVerb}
+                  prompt={item.exam.prompt}
+                  selfAssessment={session.revealed?.selfAssessment ?? null}
+                />
+
                 <div className="space-y-2">
                   <p className="text-base font-semibold text-muted">قيّم إجابتك مقابل النموذج</p>
                   <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        ['precise', 'مطابقة'],
-                        ['incomplete', 'ناقصة'],
-                        ['needs_review', 'بعيدة'],
-                      ] as const
-                    ).map(([value, label]) => (
+                    {SELF_ASSESSMENT_OPTIONS.map(([value, label]) => (
                       <Button
                         key={value}
                         tone={session.revealed?.selfAssessment === value ? 'primary' : 'secondary'}
@@ -184,14 +289,20 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
                       </Button>
                     ))}
                   </div>
+                  {session.revealed?.selfAssessment ? (
+                    <Badge tone="success">سجّلنا تقييمك</Badge>
+                  ) : null}
                 </div>
-                <Button
-                  className="w-full"
-                  disabled={session.busy}
-                  onClick={() => void session.next('not_scored')}
-                >
-                  الفرع التالي
-                </Button>
+
+                <ThumbZoneBar>
+                  <Button
+                    className="w-full"
+                    disabled={session.busy}
+                    onClick={() => void session.next('not_scored')}
+                  >
+                    السؤال التالي ←
+                  </Button>
+                </ThumbZoneBar>
               </div>
             )}
 

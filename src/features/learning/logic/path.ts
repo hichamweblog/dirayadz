@@ -1,17 +1,17 @@
+import { SELECTION_MODE_LABELS } from './interactive-practice'
+
 export const modes = {
-  lesson: 'الدرس',
-  review: 'المراجعة',
-  practice: 'التدريب',
-  exam: 'الامتحان',
+  lesson: 'افهم',
+  review: 'احفظ',
+  practice: 'تدرب',
+  exam: 'أجب بمنهجية',
 } as const
 export type Mode = keyof typeof modes
 export const formats = {
-  single: 'اختيار واحد',
-  multiple: 'اختيار متعدد',
-  open: 'تطبيق كتابي',
+  ...SELECTION_MODE_LABELS,
   bac: 'منسوب إلى البكالوريا',
   extraction: 'تحليل السندات',
-  suggested: 'سؤال مقترح',
+  suggested: 'سؤال مقترح / شبيه',
 }
 export const states = {
   new: 'لم تبدأ',
@@ -29,7 +29,7 @@ export const origins = {
   unknown: 'الأصل غير موثّق',
 }
 export function origin(source?: string | null): keyof typeof origins {
-  if (source === 'docx_generated') return 'adapted'
+  if (source === 'docx_generated' || source === 'curriculum_generated_interactive') return 'adapted'
   if (source === 'studio_quiz') return 'studio'
   return source && /^(docx_sec\d+$)|\.(pdf|docx)\b/i.test(source) ? 'document' : 'unknown'
 }

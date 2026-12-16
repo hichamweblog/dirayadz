@@ -49,8 +49,8 @@ export function StageTrack(props: { unitId: string; entries: StageEntry[] }) {
               {STATE_MARKS[entry.state]}
             </span>
             <span className="min-w-0">
-              <span className="block text-[15px] font-semibold leading-6">{label}</span>
-              <span className="block text-[13px] leading-5 text-muted">
+              <span className="block text-[16px] font-semibold leading-6">{label}</span>
+              <span className="block text-[15px] leading-6 text-muted">
                 {entry.hint ?? STATE_TITLES[entry.state]}
               </span>
             </span>

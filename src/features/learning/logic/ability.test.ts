@@ -4,6 +4,7 @@ import {
   abilityFromRaw,
   assessAbility,
   assessMastery,
+  buildAbilityRawSignals,
   MASTERY_MIN_STABILITY_DAYS,
   toAbilitySignals,
 } from './ability'
@@ -178,5 +179,90 @@ describe('toAbilitySignals / abilityFromRaw', () => {
     expect(profile.mastery.achievedAt).toBe(NOW)
     expect(profile.dimensions.answering.status).toBe('solid')
     expect(profile.dimensions.recall.status).toBe('solid')
+  })
+})
+
+describe('buildAbilityRawSignals', () => {
+  it('counts total visible cards instead of reviewed user_card_states only', () => {
+    const raw = buildAbilityRawSignals({
+      lessonOpened: true,
+      lessonFinished: true,
+      visibleCardIds: ['c1', 'c2', 'c3', 'c4', 'c5'],
+      cardStates: [{ card_id: 'c1', reps: 1, stability: 22, last_review_at: NOW }],
+      lastLapseAt: null,
+      comprehensionItemIds: [],
+      practiceAttempts: [],
+      examAttempts: [],
+    })
+    expect(raw.reviewedCards).toBe(1)
+    expect(raw.totalCards).toBe(5)
+    expect(
+      abilityFromRaw(raw, { sectionCompleted: true, now: NOW }).dimensions.memorization.status,
+    ).toBe('developing')
+  })
+
+  it('filters understanding strictly to comprehension items including self-assessed open items', () => {
+    const raw = buildAbilityRawSignals({
+      lessonOpened: true,
+      lessonFinished: false,
+      visibleCardIds: [],
+      cardStates: [],
+      lastLapseAt: null,
+      comprehensionItemIds: ['cp1', 'cp2'],
+      practiceAttempts: [
+        { practice_item_id: 'cp1', is_correct: null, self_assessment: 'precise' },
+        { practice_item_id: 'cp2', is_correct: false, self_assessment: null },
+        { practice_item_id: 'p_other', is_correct: true, self_assessment: null },
+      ],
+      examAttempts: [],
+    })
+    expect(raw.understandingAttempts).toBe(2)
+    expect(raw.understandingCorrect).toBe(1)
+  })
+
+  it('counts standard post-attempt reveal as independentCorrect and flags reveal-before-attempt', () => {
+    const raw = buildAbilityRawSignals({
+      lessonOpened: true,
+      lessonFinished: true,
+      visibleCardIds: ['c1'],
+      cardStates: [{ card_id: 'c1', reps: 3, stability: 25, last_review_at: NOW }],
+      lastLapseAt: null,
+      comprehensionItemIds: [],
+      practiceAttempts: [],
+      examAttempts: [
+        {
+          student_answer: null,
+          confirmed_on_paper: true,
+          attempted_at: '2026-12-15T10:00:00.000Z',
+          model_answer_revealed_at: '2026-12-15T10:01:00.000Z',
+          self_assessment: 'precise',
+        },
+      ],
+    })
+    expect(raw.answeredAttempts).toBe(1)
+    expect(raw.independentCorrect).toBe(1)
+    expect(raw.revealedWithoutAttempt).toBe(false)
+    expect(abilityFromRaw(raw, { sectionCompleted: true, now: NOW }).mastery.achievedAt).toBe(NOW)
+
+    const lateRaw = buildAbilityRawSignals({
+      lessonOpened: true,
+      lessonFinished: true,
+      visibleCardIds: ['c1'],
+      cardStates: [{ card_id: 'c1', reps: 3, stability: 25, last_review_at: NOW }],
+      lastLapseAt: null,
+      comprehensionItemIds: [],
+      practiceAttempts: [],
+      examAttempts: [
+        {
+          student_answer: 'كتبت بعد الكشف',
+          confirmed_on_paper: true,
+          attempted_at: '2026-12-15T10:05:00.000Z',
+          model_answer_revealed_at: '2026-12-15T10:01:00.000Z',
+          self_assessment: 'precise',
+        },
+      ],
+    })
+    expect(lateRaw.independentCorrect).toBe(0)
+    expect(lateRaw.revealedWithoutAttempt).toBe(true)
   })
 })

@@ -320,3 +320,93 @@ export function abilityFromRaw(
     now: input.now,
   })
 }
+
+export type AbilityDbInput = {
+  readonly lessonOpened: boolean
+  readonly lessonFinished: boolean
+  readonly visibleCardIds: readonly string[]
+  readonly cardStates: readonly {
+    readonly card_id: string
+    readonly reps: number | null
+    readonly stability: number | null
+    readonly last_review_at: string | null
+  }[]
+  readonly lastLapseAt: string | null
+  readonly comprehensionItemIds: readonly string[]
+  readonly practiceAttempts: readonly {
+    readonly practice_item_id: string
+    readonly is_correct: boolean | null
+    readonly self_assessment: string | null
+  }[]
+  readonly examAttempts: readonly {
+    readonly student_answer: string | null
+    readonly confirmed_on_paper: boolean
+    readonly attempted_at: string | null
+    readonly model_answer_revealed_at: string | null
+    readonly self_assessment: string | null
+  }[]
+}
+
+/** تجميع الإشارات الخام بدقة من صفوف قاعدة البيانات دون تزوير المقام أو البسط. */
+export function buildAbilityRawSignals(input: AbilityDbInput): AbilityRawSignals {
+  const cardSet = new Set(input.visibleCardIds)
+  const scopedCards =
+    cardSet.size > 0 ? input.cardStates.filter((row) => cardSet.has(row.card_id)) : input.cardStates
+
+  const compSet = new Set(input.comprehensionItemIds)
+  const understandingRows = input.practiceAttempts.filter(
+    (row) =>
+      compSet.has(row.practice_item_id) &&
+      (row.is_correct !== null || row.self_assessment !== null),
+  )
+
+  const writtenExam = input.examAttempts.filter(
+    (row) => row.confirmed_on_paper || Boolean(row.student_answer?.trim()),
+  )
+  const accurateExam = writtenExam.filter((row) => row.self_assessment === 'precise')
+  const independentAccurate = accurateExam.filter(
+    (row) =>
+      row.attempted_at !== null &&
+      (row.model_answer_revealed_at === null || row.attempted_at <= row.model_answer_revealed_at),
+  )
+  const lateExam = writtenExam.filter(
+    (row) =>
+      row.model_answer_revealed_at !== null &&
+      row.attempted_at !== null &&
+      row.model_answer_revealed_at < row.attempted_at,
+  )
+  const lastIndependentAt =
+    independentAccurate
+      .map((row) => row.attempted_at ?? '')
+      .sort()
+      .at(-1) ?? ''
+  const failedAfterSuccess =
+    independentAccurate.length > 0 &&
+    writtenExam.some(
+      (row) =>
+        row.self_assessment !== null &&
+        row.self_assessment !== 'precise' &&
+        (row.attempted_at ?? '') > lastIndependentAt,
+    )
+
+  return {
+    lessonOpened: input.lessonOpened,
+    lessonFinished: input.lessonFinished,
+    understandingCorrect: understandingRows.filter(
+      (row) => row.is_correct === true || row.self_assessment === 'precise',
+    ).length,
+    understandingAttempts: understandingRows.length,
+    reviewedCards: scopedCards.filter((row) => row.last_review_at !== null).length,
+    totalCards: input.visibleCardIds.length,
+    stableCards: scopedCards.filter((row) => (row.stability ?? 0) >= MASTERY_MIN_STABILITY_DAYS)
+      .length,
+    fsrsReviews: scopedCards.reduce((sum, row) => sum + (row.reps ?? 0), 0),
+    maxStabilityDays: scopedCards.reduce((max, row) => Math.max(max, row.stability ?? 0), 0),
+    lastLapseAt: input.lastLapseAt,
+    answeredCorrect: accurateExam.length,
+    answeredAttempts: writtenExam.length,
+    independentCorrect: independentAccurate.length,
+    failedAfterSuccess,
+    revealedWithoutAttempt: lateExam.length > 0,
+  }
+}

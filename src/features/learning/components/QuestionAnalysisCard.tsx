@@ -56,8 +56,15 @@ export function QuestionAnalysisCard(props: {
     methodologyTip: revealed?.methodologyTip ?? null,
   })
   const hasMethodology = item.methodologySteps.length > 0
+  const hasRevealedCriteria = Boolean(revealed && revealed.selfCheckCriteria.length > 0)
 
-  if (analysis.status === 'none' && !hasMethodology && item.references.length === 0) return null
+  if (
+    analysis.status === 'none' &&
+    !hasMethodology &&
+    !hasRevealedCriteria &&
+    item.references.length === 0
+  )
+    return null
 
   return (
     <Card className="space-y-4">
@@ -112,7 +119,7 @@ export function QuestionAnalysisCard(props: {
               <p className="text-[17px] font-semibold">
                 {node.title ?? 'عنصر بلا عنوان'}
                 {node.classification ? (
-                  <span className="ms-2 text-[14px] font-normal text-muted">
+                  <span className="ms-2 text-[15px] font-normal text-muted">
                     {CLASSIFICATION_LABELS[node.classification] ?? node.classification}
                   </span>
                 ) : null}
@@ -129,7 +136,7 @@ export function QuestionAnalysisCard(props: {
                 </ul>
               ) : null}
               {node.approvalStatus && node.approvalStatus !== 'within_approved_scope' ? (
-                <p className="text-[14px] text-warning">
+                <p className="text-[15px] text-warning">
                   هذا العنصر قيد التحقّق من الرجوع الرسمي؛ لا نعتمد عليه في الحكم.
                 </p>
               ) : null}

@@ -10,6 +10,7 @@ import {
   evaluateExamAnswerability,
   evaluatePracticeAnswerability,
   type GuidanceLevel,
+  type PracticeSelectionMode,
 } from './answering'
 
 export type LearningStage = 'understand' | 'memorize' | 'recall' | 'answer' | 'master'
@@ -64,9 +65,10 @@ export type SectionMaterial = {
 
 export type PracticeMaterial = {
   readonly status: 'draft' | 'published' | 'archived'
-  readonly selectionMode: 'single' | 'multiple' | 'open'
+  readonly selectionMode: PracticeSelectionMode
   readonly correctChoiceIds: readonly string[]
   readonly modelAnswer: string | null
+  readonly hasInteractiveKey?: boolean
 }
 
 export type ExamSubMaterial = {
@@ -110,6 +112,7 @@ function answerablePracticeCount(items: readonly PracticeMaterial[]): number {
       selectionMode: item.selectionMode,
       correctChoiceIds: item.correctChoiceIds,
       modelAnswer: item.modelAnswer,
+      hasInteractiveKey: item.hasInteractiveKey,
     }).ok
   }).length
 }
