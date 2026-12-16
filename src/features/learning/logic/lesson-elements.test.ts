@@ -40,4 +40,42 @@ describe('buildBookElements', () => {
     expect(elements[0]?.memorization).toEqual([])
     expect(elements[0]?.tables).toEqual([])
   })
+
+  it('keeps standalone religious texts out of lesson elements', () => {
+    const text = {
+      id: 'text-1',
+      kind: 'athar' as const,
+      body: 'شاهد تجريبي مستقل عن شرح الدرس',
+      reference: 'مرجع تجريبي',
+      surah: null,
+      ayah: null,
+    }
+
+    const elements = buildBookElements({
+      sections: [{ id: 'section-1', title: 'المحور الأول', intro: null }],
+      blocks: [],
+      memorization: [],
+      tables: [],
+      distinctionTables: [],
+      texts: [text],
+      rules: [],
+      benefits: [],
+    })
+
+    expect(elements).toHaveLength(1)
+    expect(elements[0]?.texts).toEqual([])
+
+    const textOnlyElements = buildBookElements({
+      sections: [],
+      blocks: [],
+      memorization: [],
+      tables: [],
+      distinctionTables: [],
+      texts: [text],
+      rules: [],
+      benefits: [],
+    })
+
+    expect(textOnlyElements).toEqual([])
+  })
 })

@@ -135,7 +135,6 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
     lastSection.distinctionTables.push(...unsectionedDistinctionTables)
     lastSection.rules.push(...input.rules)
     lastSection.benefits.push(...input.benefits)
-    lastSection.texts.push(...input.texts)
   }
 
   const hasSynthesis =
@@ -143,8 +142,7 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
     (methodologyBlocks.length > 0 ||
       unsectionedDistinctionTables.length > 0 ||
       input.rules.length > 0 ||
-      input.benefits.length > 0 ||
-      input.texts.length > 0)
+      input.benefits.length > 0)
 
   if (hasSynthesis) {
     elements.push({
@@ -159,7 +157,7 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
       memorization: [],
       rules: input.rules,
       benefits: input.benefits,
-      texts: input.texts,
+      texts: [],
     })
   }
 
