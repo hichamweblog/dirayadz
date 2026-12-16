@@ -1,0 +1,2 @@
+-- Rollback for 20261216100100_fix_fsrs_admin_touch_progress.sql
+-- Restore private.record_fsrs_review_admin from 20261216100000_audit_remediation.sql if ever needed.

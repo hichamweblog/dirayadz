@@ -261,6 +261,51 @@ export type Database = {
         }>
         Relationships: []
       }
+      content_relations: {
+        Row: {
+          id: string
+          unit_id: string
+          source_type: string
+          source_id: string
+          relation_type: string
+          target_type: string
+          target_id: string
+          note: string | null
+          position: number
+          is_deleted: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: Partial<{
+          id: string
+          unit_id: string
+          source_type: string
+          source_id: string
+          relation_type: string
+          target_type: string
+          target_id: string
+          note: string | null
+          position: number
+          is_deleted: boolean
+          created_at: string
+          updated_at: string
+        }>
+        Update: Partial<{
+          id: string
+          unit_id: string
+          source_type: string
+          source_id: string
+          relation_type: string
+          target_type: string
+          target_id: string
+          note: string | null
+          position: number
+          is_deleted: boolean
+          created_at: string
+          updated_at: string
+        }>
+        Relationships: []
+      }
       content_tables: {
         Row: {
           id: string
@@ -273,7 +318,7 @@ export type Database = {
           rows: Json
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -289,7 +334,7 @@ export type Database = {
           rows: Json
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -305,7 +350,7 @@ export type Database = {
           rows: Json
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -323,7 +368,7 @@ export type Database = {
           golden_rule: string | null
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -338,7 +383,7 @@ export type Database = {
           golden_rule: string | null
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -353,7 +398,7 @@ export type Database = {
           golden_rule: string | null
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -457,7 +502,7 @@ export type Database = {
           text_id: string | null
           source: string | null
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -474,7 +519,7 @@ export type Database = {
           text_id: string | null
           source: string | null
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -491,7 +536,7 @@ export type Database = {
           text_id: string | null
           source: string | null
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -547,7 +592,7 @@ export type Database = {
           sibling_group: string | null
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -561,7 +606,7 @@ export type Database = {
           sibling_group: string | null
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -575,7 +620,7 @@ export type Database = {
           sibling_group: string | null
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -804,17 +849,18 @@ export type Database = {
         }>
         Relationships: []
       }
-      lesson_blocks: {
+      lesson_stages: {
         Row: {
           id: string
           unit_id: string
           section_id: string | null
-          kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'
-          body: string
-          emphasis: Json
-          node_ids: string[]
+          stage_type: string
+          title: string
+          goal: string
+          display_mode: string
           position: number
-          status: 'draft' | 'published' | 'archived'
+          is_enabled: boolean
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -823,12 +869,13 @@ export type Database = {
           id: string
           unit_id: string
           section_id: string | null
-          kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'
-          body: string
-          emphasis: Json
-          node_ids: string[]
+          stage_type: string
+          title: string
+          goal: string
+          display_mode: string
           position: number
-          status: 'draft' | 'published' | 'archived'
+          is_enabled: boolean
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -837,12 +884,82 @@ export type Database = {
           id: string
           unit_id: string
           section_id: string | null
+          stage_type: string
+          title: string
+          goal: string
+          display_mode: string
+          position: number
+          is_enabled: boolean
+          status: 'draft' | 'in_review' | 'published' | 'archived'
+          is_deleted: boolean
+          created_at: string
+          updated_at: string
+        }>
+        Relationships: []
+      }
+      lesson_blocks: {
+        Row: {
+          id: string
+          unit_id: string
+          section_id: string | null
+          stage_id: string | null
           kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'
+          title: string | null
+          element_type: string
+          pedagogical_focus: string
+          metadata: Json
+          origin_source: string
+          origin_ref: string | null
+          verbatim_locked: boolean
           body: string
           emphasis: Json
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
+          is_deleted: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: Partial<{
+          id: string
+          unit_id: string
+          section_id: string | null
+          stage_id: string | null
+          kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'
+          title: string | null
+          element_type: string
+          pedagogical_focus: string
+          metadata: Json
+          origin_source: string
+          origin_ref: string | null
+          verbatim_locked: boolean
+          body: string
+          emphasis: Json
+          node_ids: string[]
+          position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
+          is_deleted: boolean
+          created_at: string
+          updated_at: string
+        }>
+        Update: Partial<{
+          id: string
+          unit_id: string
+          section_id: string | null
+          stage_id: string | null
+          kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'
+          title: string | null
+          element_type: string
+          pedagogical_focus: string
+          metadata: Json
+          origin_source: string
+          origin_ref: string | null
+          verbatim_locked: boolean
+          body: string
+          emphasis: Json
+          node_ids: string[]
+          position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -854,11 +971,14 @@ export type Database = {
           id: string
           unit_id: string
           section_id: string | null
+          title: string | null
+          is_official_conceptual: boolean
+          hidden_phrases: string[]
           body: string
           emphasis: Json
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -867,11 +987,14 @@ export type Database = {
           id: string
           unit_id: string
           section_id: string | null
+          title: string | null
+          is_official_conceptual: boolean
+          hidden_phrases: string[]
           body: string
           emphasis: Json
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -880,11 +1003,14 @@ export type Database = {
           id: string
           unit_id: string
           section_id: string | null
+          title: string | null
+          is_official_conceptual: boolean
+          hidden_phrases: string[]
           body: string
           emphasis: Json
           node_ids: string[]
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -897,6 +1023,8 @@ export type Database = {
           mindmap_id: string
           parent_id: string | null
           title: string
+          summary_content: string | null
+          memorization_id: string | null
           node_ids: string[]
           position: number
           is_deleted: boolean
@@ -908,6 +1036,8 @@ export type Database = {
           mindmap_id: string
           parent_id: string | null
           title: string
+          summary_content: string | null
+          memorization_id: string | null
           node_ids: string[]
           position: number
           is_deleted: boolean
@@ -919,6 +1049,8 @@ export type Database = {
           mindmap_id: string
           parent_id: string | null
           title: string
+          summary_content: string | null
+          memorization_id: string | null
           node_ids: string[]
           position: number
           is_deleted: boolean
@@ -1088,6 +1220,7 @@ export type Database = {
           practice_id: string
           correct_choice_ids: string[]
           model_answer: string | null
+          answer_spec: Json | null
           self_check_criteria: string[]
           explanation: string
           distractor_rationales: Json
@@ -1097,6 +1230,7 @@ export type Database = {
           practice_id: string
           correct_choice_ids: string[]
           model_answer: string | null
+          answer_spec: Json | null
           self_check_criteria: string[]
           explanation: string
           distractor_rationales: Json
@@ -1106,6 +1240,7 @@ export type Database = {
           practice_id: string
           correct_choice_ids: string[]
           model_answer: string | null
+          answer_spec: Json | null
           self_check_criteria: string[]
           explanation: string
           distractor_rationales: Json
@@ -1210,9 +1345,10 @@ export type Database = {
           difficulty: number
           counts_for_mastery: boolean
           selection_mode: string
+          interaction_data: Json | null
           source: string | null
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1229,9 +1365,10 @@ export type Database = {
           difficulty: number
           counts_for_mastery: boolean
           selection_mode: string
+          interaction_data: Json | null
           source: string | null
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1248,9 +1385,10 @@ export type Database = {
           difficulty: number
           counts_for_mastery: boolean
           selection_mode: string
+          interaction_data: Json | null
           source: string | null
           position: number
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1263,6 +1401,8 @@ export type Database = {
           email: string
           full_name: string | null
           avatar_url: string | null
+          review_daily_new_limit: number | null
+          review_daily_max_cards: number | null
           is_suspended: boolean
           suspended_reason: string | null
           created_at: string
@@ -1273,6 +1413,8 @@ export type Database = {
           email: string
           full_name: string | null
           avatar_url: string | null
+          review_daily_new_limit: number | null
+          review_daily_max_cards: number | null
           is_suspended: boolean
           suspended_reason: string | null
           created_at: string
@@ -1283,6 +1425,8 @@ export type Database = {
           email: string
           full_name: string | null
           avatar_url: string | null
+          review_daily_new_limit: number | null
+          review_daily_max_cards: number | null
           is_suspended: boolean
           suspended_reason: string | null
           created_at: string
@@ -1577,10 +1721,16 @@ export type Database = {
           title_ar: string
           subtitle_ar: string | null
           learning_objective: string | null
+          video_url: string | null
+          unit_archetype: string
+          scope_in: Json
+          scope_out: Json
+          cross_unit_links: Json
+          performance_indicators: Json
           official_unit_numbers: number[]
           estimated_minutes: number | null
           is_free: boolean
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           position: number
           is_deleted: boolean
           published_at: string | null
@@ -1596,10 +1746,16 @@ export type Database = {
           title_ar: string
           subtitle_ar: string | null
           learning_objective: string | null
+          video_url: string | null
+          unit_archetype: string
+          scope_in: Json
+          scope_out: Json
+          cross_unit_links: Json
+          performance_indicators: Json
           official_unit_numbers: number[]
           estimated_minutes: number | null
           is_free: boolean
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           position: number
           is_deleted: boolean
           published_at: string | null
@@ -1615,10 +1771,16 @@ export type Database = {
           title_ar: string
           subtitle_ar: string | null
           learning_objective: string | null
+          video_url: string | null
+          unit_archetype: string
+          scope_in: Json
+          scope_out: Json
+          cross_unit_links: Json
+          performance_indicators: Json
           official_unit_numbers: number[]
           estimated_minutes: number | null
           is_free: boolean
-          status: 'draft' | 'published' | 'archived'
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           position: number
           is_deleted: boolean
           published_at: string | null
@@ -1860,6 +2022,7 @@ p_unit_id: string
 p_mode: 'understanding' | 'practice' | 'exam'
 p_stage?: 'understand' | 'memorize' | 'recall' | 'answer' | 'master' | null
 p_section_id?: string | null
+p_retry_wrong?: boolean
         }
         Returns: Json
       }
@@ -2054,6 +2217,14 @@ p_unit_id: string
         }
         Returns: Json
       }
+      cms_reorder_entities: {
+        Args: {
+p_unit_id: string
+p_entity: string
+p_ordered_ids: string[]
+        }
+        Returns: Json
+      }
       cms_restore_revision: {
         Args: {
 p_revision_id: string
@@ -2111,8 +2282,27 @@ p_update_learning_objective: boolean
 p_official_unit_numbers: number[]
 p_update_official_numbers: boolean
 p_is_free: boolean
-p_status: 'draft' | 'published' | 'archived'
+p_status: 'draft' | 'in_review' | 'published' | 'archived'
 p_position: number
+p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_set_unit_video: {
+        Args: {
+p_unit_id: string
+p_video_url?: string | null
+        }
+        Returns: Json
+      }
+      cms_update_unit_pedagogy: {
+        Args: {
+p_unit_id: string
+p_unit_archetype: string
+p_scope_in?: Json | null
+p_scope_out?: Json | null
+p_cross_unit_links?: Json | null
+p_performance_indicators?: Json | null
 p_expected_updated_at?: string | null
         }
         Returns: Json
@@ -2225,10 +2415,17 @@ p_item_id?: string
         }
         Returns: Json
       }
+      update_my_review_settings: {
+        Args: {
+p_daily_new: number
+p_daily_max: number
+        }
+        Returns: Json
+      }
     }
     Enums: {
       app_role: 'owner' | 'admin' | 'order_manager'
-      content_status: 'draft' | 'published' | 'archived'
+      content_status: 'draft' | 'in_review' | 'published' | 'archived'
       exam_question_kind: 'bac' | 'suggested' | 'extraction'
       guidance_level: 'guided' | 'semi_guided' | 'independent'
       lesson_block_kind: 'narrative' | 'memorization' | 'introduction' | 'methodology'

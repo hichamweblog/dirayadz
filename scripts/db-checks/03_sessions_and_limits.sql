@@ -207,11 +207,20 @@ begin
   select pg_get_functiondef(p.oid) into v_conc
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private' and p.proname = 'cms_check_concurrency';
-  select pg_get_functiondef(p.oid) into v_restore
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'public' and p.proname = 'cms_restore_revision';
+  select coalesce(
+    (
+      select pg_get_functiondef(p.oid)
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'private' and p.proname = 'cms_restore_revision'
+    ),
+    (
+      select pg_get_functiondef(p.oid)
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'cms_restore_revision'
+    )
+  ) into v_restore;
 
-  if v_conc is null or v_restore is null then
+  if v_conc is null or v_restore is null or to_regprocedure('public.cms_restore_revision(uuid)') is null then
     raise exception 'MISSING: دوال CMS غير موجودة';
   end if;
   if v_conc not ilike '%knowledge_nodes%' or v_conc not ilike '%official_elements%' then
@@ -224,6 +233,42 @@ begin
     raise exception 'MISSING: public.admin_coverage_board';
   end if;
   raise notice 'OK: الكيانات المرجعية ضمن دورة CMS كاملة (حفظ/تزامن/استرجاع/لوحة)';
+end;
+$$;
+
+-- 8) تزامن الملفات الشخصية ومرجع user_id لجدول الجلسات وحراسة section_id.
+do $$
+declare
+  v_missing_profiles integer;
+  v_fk_target regclass;
+  v_fn text;
+begin
+  select count(*) into v_missing_profiles
+  from auth.users u
+  where not exists (select 1 from public.profiles p where p.id = u.id);
+
+  if v_missing_profiles > 0 then
+    raise exception 'PROFILES: % مستخدم(ين) في auth.users بلا سجل في public.profiles', v_missing_profiles;
+  end if;
+
+  select c.confrelid into v_fk_target
+  from pg_constraint c
+  where c.conrelid = 'public.learning_sessions'::regclass
+    and c.conname = 'learning_sessions_user_id_fkey'
+    and c.contype = 'f';
+
+  if v_fk_target is distinct from 'auth.users'::regclass then
+    raise exception 'FK: learning_sessions_user_id_fkey يشير إلى % بدل auth.users', v_fk_target;
+  end if;
+
+  select pg_get_functiondef('private.start_learning_session(text, public.session_mode, public.session_stage, text)'::regprocedure)
+    into v_fn;
+
+  if v_fn not ilike '%unit_sections%' then
+    raise exception 'GUARD: start_learning_session لا يتحقق من صحة section_id';
+  end if;
+
+  raise notice 'OK: الملفات الشخصية متزامنة ومرجع الجلسات يشير إلى auth.users';
 end;
 $$;
 
