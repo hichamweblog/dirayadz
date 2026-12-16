@@ -245,15 +245,25 @@ export function ReviewMindmapEditor({
     )
   }
 
+  const memNodeIdsSet = new Set<string>()
+  for (const m of memorization) {
+    if (Array.isArray(m.node_ids)) {
+      for (const nid of m.node_ids) memNodeIdsSet.add(String(nid))
+    }
+  }
+
   function renderBranch(node: CmsRow, depth: number) {
     const id = String(node.id)
     const children = childrenOf(id)
     const isEditing = editingNodeId === id
     const isAddingHere = addingParentId === id
+    const nodeRefs = Array.isArray(node.node_ids) ? node.node_ids.map((x) => String(x)) : []
     const hasLinkedSummary = Boolean(
       (typeof node.summary_content === 'string' && node.summary_content.trim()) ||
-        (typeof node.memorization_id === 'string' && node.memorization_id.trim()),
+        (typeof node.memorization_id === 'string' && node.memorization_id.trim()) ||
+        nodeRefs.some((refId) => memNodeIdsSet.has(refId)),
     )
+    const isMissingLeafContent = children.length === 0 && !hasLinkedSummary
 
     return (
       <li key={id} style={{ marginInlineStart: depth === 0 ? 0 : 14 }}>
@@ -264,7 +274,11 @@ export function ReviewMindmapEditor({
             <span className="flex flex-wrap items-center gap-2 text-[17px] font-medium text-text">
               <span className="text-secondary">{children.length > 0 ? '+' : '•'}</span>
               <span>{String(node.title ?? '')}</span>
-              {hasLinkedSummary ? <Badge tone="success">محتوى تفاعلي جاهز</Badge> : null}
+              {hasLinkedSummary ? (
+                <Badge tone="success">محتوى تفاعلي جاهز</Badge>
+              ) : isMissingLeafContent ? (
+                <Badge tone="warning">فرع نهائي بلا ملخص</Badge>
+              ) : null}
             </span>
             <div className="flex gap-1.5">
               <button

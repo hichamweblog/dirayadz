@@ -631,9 +631,9 @@ export function ReferenceLayerTab({ unitId }: { unitId: string }) {
       </Card>
 
       <Card className="space-y-3">
-        <h3 className="text-xl font-extrabold text-primary">هدف كل تقسيم</h3>
+        <h3 className="text-xl font-extrabold text-primary">هدف كل محور</h3>
         <p className="text-[14px] text-muted">
-          الهدف التعلماتي هو ما يُقاس عليه «أتقنت»؛ يُطلب في امتحان التقويم ولا يُشتق تلقائيًا.
+          الهدف التعلماتي للمحور يوجّه بناء الشرح، التسميع، وتقويم «أجب بمنهجية» ولا يُشتق تلقائيًا.
         </p>
         {sections.map((section) => (
           <div key={section.id} className="flex flex-wrap items-end gap-3">

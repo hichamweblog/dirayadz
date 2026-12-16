@@ -11,10 +11,14 @@ vi.mock('@tanstack/react-router', () => ({
   }),
 }))
 
+import { buildUnitRows, parseCoverageBoard } from '../../logic/coverage-board'
+import { CoverageBoardTable } from '../CoverageBoard'
+import { ExamWysiwygTab } from '../cms/ExamWysiwygTab'
 import { PracticeForm } from '../cms/PracticeAndExamForms'
 import { ReviewMindmapEditor } from '../cms/ReviewMindmapEditor'
 import { UnitVideoBar } from '../cms/UnitVideoBar'
 import { AuthoringHeader } from './AuthoringHeader'
+import { AuthoringMethodologyBar } from './AuthoringMethodologyBar'
 import { StudentPreviewPane } from './StudentPreviewPane'
 
 const VERIFIED_QURAN = '﴿وَمَا خَلَقْتُ الْجِنَّ وَالإِنسَ إِلَّا لِيَعْبُدُونِ﴾'
@@ -161,9 +165,81 @@ describe('4-pillar authoring studio UI rendering', () => {
     expect(memorizeHtml).toContain('ملخص الحفظ')
     expect(memorizeHtml).toContain('الخريطة الذهنية')
     expect(memorizeHtml).toContain('بطاقات المراجعة')
+    expect(memorizeHtml).toContain('معاينة 3. تدرب')
+    expect(memorizeHtml).toContain('معاينة 4. أجب بمنهجية')
+
+    const practicePreviewHtml = renderToStaticMarkup(
+      <StudentPreviewPane
+        unitId="U01"
+        lesson={lessonData}
+        review={reviewPreview}
+        practicePreview={[
+          {
+            id: 'P1',
+            selectionMode: 'word_bank',
+            prompt: 'أتمم تعريف العقيدة:',
+            sourceText: null,
+            choices: [],
+            correctChoiceIds: [],
+            modelAnswer: '',
+            explanation: 'التعريف اللغوي هو الشد والربط.',
+            interactionData: {
+              mode: 'word_bank',
+              blanksCount: 2,
+              bank: ['الشد', 'الربط'],
+              template: 'العقيدة لغة من ____ و____.',
+            },
+            answerSpec: { blanks: ['الشد', 'الربط'] },
+          },
+        ]}
+        pillar="practice"
+        onPillarChange={() => undefined}
+        viewport="mobile"
+        onViewportChange={() => undefined}
+      />,
+    )
+    expect(practicePreviewHtml).toContain('3. تدرب — معاينة الطالب (1/1)')
+    expect(practicePreviewHtml).toContain('أتمم تعريف العقيدة:')
+
+    const examPreviewHtml = renderToStaticMarkup(
+      <StudentPreviewPane
+        unitId="U01"
+        lesson={lessonData}
+        review={reviewPreview}
+        examPreview={[
+          {
+            id: 'E1',
+            kind: 'bac',
+            year: 2024,
+            topic: 'الموضوع الأول',
+            passage: null,
+            prompt: 'انطلاقاً من النص:',
+            methodologyTip: 'استخرج الحكم بلفظه الشرعي الدقيق.',
+            sourceText: null,
+            subQuestions: [
+              {
+                id: 'S1',
+                label: 'أ',
+                commandVerb: 'استخرج',
+                prompt: 'استخرج حكماً شرعياً.',
+                modelAnswer: 'تحريم الشرك.',
+                criteria: ['صياغة الحكم', 'الربط بالنص'],
+              },
+            ],
+          },
+        ]}
+        pillar="exam"
+        onPillarChange={() => undefined}
+        viewport="desktop"
+        onViewportChange={() => undefined}
+      />,
+    )
+    expect(examPreviewHtml).toContain('4. أجب بمنهجية — معاينة الطالب (1/1)')
+    expect(examPreviewHtml).toContain('مساحة الإجابة الموحّدة للطالب')
+    expect(examPreviewHtml).toContain('استخرج حكماً شرعياً.')
   })
 
-  it('renders ReviewMindmapEditor with interactive content badge and PracticeForm fill_blank + interactive controls', () => {
+  it('renders ReviewMindmapEditor with leaf warning badges and PracticeForm 8 modes', () => {
     const mindmapHtml = renderToStaticMarkup(
       <ReviewMindmapEditor
         unitTitle="العقيدة"
@@ -176,6 +252,15 @@ describe('4-pillar authoring studio UI rendering', () => {
             summary_content: 'شرح تفاعلي من الملخص',
             position: 0,
           },
+          {
+            id: 'N2',
+            parent_id: 'N1',
+            title: 'فرع ناقص',
+            summary_content: null,
+            memorization_id: null,
+            node_ids: [],
+            position: 1,
+          },
         ]}
         memorization={[]}
         busy={false}
@@ -187,6 +272,7 @@ describe('4-pillar authoring studio UI rendering', () => {
     )
     expect(mindmapHtml).toContain('تعريف العقيدة')
     expect(mindmapHtml).toContain('محتوى تفاعلي جاهز')
+    expect(mindmapHtml).toContain('فرع نهائي بلا ملخص')
     expect(mindmapHtml).toContain('معاينة تجربة الطالب للخريطة')
 
     const practiceHtml = renderToStaticMarkup(
@@ -218,5 +304,109 @@ describe('4-pillar authoring studio UI rendering', () => {
     expect(practiceHtml).toContain('أكمل الفراغات (بنك الكلمات)')
     expect(practiceHtml).toContain('التصنيف والفرز')
     expect(practiceHtml).toContain('الربط والمطابقة')
+  })
+
+  it('renders ExamWysiwygTab self_check_criteria + تنبيه منهجي, AuthoringMethodologyBar, and 4-pillar CoverageBoardTable', () => {
+    const examHtml = renderToStaticMarkup(
+      <ExamWysiwygTab
+        examQuestions={[
+          {
+            id: 'EX1',
+            kind: 'bac',
+            year: 2024,
+            topic: 'الموضوع الأول',
+            prompt: 'أجب عما يلي:',
+            methodology_tip: 'تجنب نسخ الآية فقط.',
+            status: 'published',
+          },
+        ]}
+        examSubQuestions={[
+          {
+            id: 'SUB1',
+            question_id: 'EX1',
+            label: '1',
+            command_verb: 'استخرج',
+            prompt: 'استخرج فائدة.',
+          },
+        ]}
+        modelAnswers={[
+          {
+            sub_question_id: 'SUB1',
+            model_answer: 'بيان أهمية التوحيد.',
+            self_check_criteria: ['فعل اسمي مناسب', 'دقة المعنى'],
+          },
+        ]}
+        texts={[]}
+        busy={false}
+        focusItemId={null}
+        onSave={async () => 'EX1'}
+        onDelete={async () => true}
+      />,
+    )
+    expect(examHtml).toContain('تنبيه منهجي:')
+    expect(examHtml).toContain('تجنب نسخ الآية فقط.')
+    expect(examHtml).toContain('فعل اسمي مناسب')
+    expect(examHtml).toContain('دقة المعنى')
+    expect(examHtml).not.toContain('نصيحة التصحيح')
+
+    const barHtml = renderToStaticMarkup(
+      <AuthoringMethodologyBar
+        unit={{
+          id: 'U01',
+          title_ar: 'العقيدة',
+          subtitle_ar: null,
+          video_url: null,
+          is_free: true,
+          status: 'published',
+          position: 1,
+        }}
+        payload={{
+          nodes: [{ id: 'N1', title: 'التوحيد' }],
+          sections: [],
+          blocks: [],
+          memorization: [],
+          flashcards: [],
+          practice: [],
+          examQuestions: [],
+          texts: [],
+          tables: [],
+          distinctionTables: [],
+          rules: [],
+          benefits: [],
+          choices: [],
+          answerKeys: [],
+          examSubQuestions: [],
+          modelAnswers: [],
+          mindmap: null,
+          mindmapNodes: [],
+          revisions: [],
+        }}
+        onNavigatePillar={() => undefined}
+      />,
+    )
+    expect(barHtml).toContain('1. افهم — البناء والشرح')
+    expect(barHtml).toContain('2. احفظ — الملخص والخريطة')
+    expect(barHtml).toContain('3. تدرب — التفاعلي')
+    expect(barHtml).toContain('4. أجب بمنهجية — البكالوريا')
+    expect(barHtml).toContain('جودة المحتوى')
+
+    const board = parseCoverageBoard({
+      units: [
+        {
+          id: 'U01',
+          title: 'العقيدة',
+          status: 'published',
+          isFree: true,
+          sections: [],
+        },
+      ],
+      summaryCounts: {},
+      methodologyFrameworks: [],
+    })
+    const coverageHtml = renderToStaticMarkup(<CoverageBoardTable rows={buildUnitRows(board)} />)
+    expect(coverageHtml).toContain('1. افهم (الدرس)')
+    expect(coverageHtml).toContain('4. أجب بمنهجية')
+    expect(coverageHtml).not.toContain('أسترجع')
+    expect(coverageHtml).not.toContain('أتقن')
   })
 })

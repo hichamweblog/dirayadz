@@ -18,6 +18,7 @@ import { RevisionsDrawer } from '../cms/RevisionsDrawer'
 import { UnitMetaCard } from '../cms/UnitMetaCard'
 import { UnitVideoBar } from '../cms/UnitVideoBar'
 import { AuthoringHeader } from './AuthoringHeader'
+import { AuthoringMethodologyBar } from './AuthoringMethodologyBar'
 import { StudentPreviewPane } from './StudentPreviewPane'
 
 export function AuthoringStudio({
@@ -84,6 +85,8 @@ export function AuthoringStudio({
           onToggleMeta={() => setShowMeta((v) => !v)}
           onToggleRevisions={() => setShowRevisions((v) => !v)}
         />
+
+        <AuthoringMethodologyBar unit={unit} payload={payload} onNavigatePillar={studio.setMode} />
 
         {mutations.error ? <Alert tone="danger">{mutations.error}</Alert> : null}
         {mutations.notice ? <Alert tone="success">{mutations.notice}</Alert> : null}
@@ -176,6 +179,8 @@ export function AuthoringStudio({
             unitId={unit.id}
             lesson={studio.previewLesson}
             review={studio.previewReview}
+            practicePreview={studio.previewPractice}
+            examPreview={studio.previewExam}
             pillar={studio.previewPillar}
             onPillarChange={studio.setPreviewPillar}
             viewport={studio.previewViewport}

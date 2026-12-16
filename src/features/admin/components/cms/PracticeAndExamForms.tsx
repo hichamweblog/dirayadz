@@ -1,4 +1,5 @@
 import { Button, Field, inputClass } from '#/components/ui/primitives'
+import { COMMAND_VERB_PROFILES } from '#/features/learning/logic/answering'
 import {
   ALL_SELECTION_MODES,
   isInteractiveMode,
@@ -340,15 +341,23 @@ export function ExamForm({
           onChange={(event) => update('prompt', event.target.value)}
         />
       </Field>
-      <Field label="تلميح منهجي">
+      <Field label="تنبيه منهجي (يظهر للطالب في بطاقة الإجابة النموذجية)">
         <textarea
           className={`${inputClass} min-h-16`}
           value={text(values, 'methodologyTip')}
           onChange={(event) => update('methodologyTip', event.target.value || null)}
+          placeholder="مثال: استخرج الحكم بلفظ (تحريم/وجوب...) ثم عيّن محل الشاهد ولا تنسَ وجه الاستدلال."
         />
       </Field>
+      <datalist id="approved-command-verbs">
+        {COMMAND_VERB_PROFILES.map((profile) => (
+          <option key={profile.verb} value={profile.verb} />
+        ))}
+      </datalist>
       <fieldset className="space-y-3">
-        <legend className="text-[15px] font-semibold">الأسئلة الفرعية ونماذج الإجابة</legend>
+        <legend className="text-[15px] font-semibold">
+          الأسئلة الفرعية ونماذج الإجابة (تُعرض معاً بمساحة كتابة موحّدة للطالب)
+        </legend>
         {subs.map((sub, index) => (
           <div
             key={sub.uid ?? `sub-${sub.position}-${sub.label}`}
@@ -378,18 +387,19 @@ export function ExamForm({
               />
               <input
                 className={inputClass}
-                placeholder="الفعل المطلوب"
+                list="approved-command-verbs"
+                placeholder="فعل الأمر (استخرج، علّل...)"
                 value={sub.commandVerb ?? ''}
                 onChange={(event) => updateSub(index, { commandVerb: event.target.value || null })}
               />
               <input
                 className={inputClass}
-                placeholder="المعايير (مفصولة بفاصلة)"
+                placeholder="معايير التحقق (مفصولة بفاصلة)"
                 value={(sub.criteria ?? []).join(', ')}
                 onChange={(event) =>
                   updateSub(index, {
                     criteria: event.target.value
-                      .split(',')
+                      .split(/[,،]/)
                       .map((item) => item.trim())
                       .filter(Boolean),
                   })

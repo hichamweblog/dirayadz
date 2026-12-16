@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { CmsRow } from '#/features/admin/components/cms/form-state'
+import type {
+  AdminExamPreviewItem,
+  AdminPracticePreviewItem,
+} from '#/features/admin/components/editor/AdminPillarPreviewCards'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import {
   entityToWorkspaceTab,
+  sortCmsRows,
   toContentTables,
   toDistinctionTables,
   toEnrichmentItems,
@@ -11,6 +16,12 @@ import {
   toReligiousTexts,
 } from '#/features/admin/logic/wysiwyg'
 import type { LessonData } from '#/features/learning/components/LessonReader'
+import {
+  ALL_SELECTION_MODES,
+  type PracticeSelectionMode,
+  parseAnswerSpec,
+  parseInteractionData,
+} from '#/features/learning/logic/interactive-practice'
 import { resolveMindmapNodeSummary } from '#/features/learning/logic/mindmap'
 import type {
   MemorizationView,
@@ -19,6 +30,7 @@ import type {
 } from '#/features/learning/server/review.fns'
 
 export type StudioMode = 'understand' | 'memorize' | 'practice' | 'exam' | 'reference' | 'preview'
+export type PreviewPillar = 'understand' | 'memorize' | 'practice' | 'exam'
 
 export type StudioUnitHeader = {
   id: string
@@ -81,7 +93,7 @@ export function useAuthoringStudio({
 }) {
   const [mode, setMode] = useState<StudioMode>(() => initialStudioMode(initialEntity))
   const [previewViewport, setPreviewViewport] = useState<'mobile' | 'desktop'>('desktop')
-  const [previewPillar, setPreviewPillar] = useState<'understand' | 'memorize'>('understand')
+  const [previewPillar, setPreviewPillar] = useState<PreviewPillar>('understand')
 
   const previewLesson: LessonData = useMemo(() => {
     return {
@@ -192,6 +204,78 @@ export function useAuthoringStudio({
     unit.title_ar,
   ])
 
+  const previewPractice: AdminPracticePreviewItem[] = useMemo(() => {
+    const textById = new Map(toReligiousTexts(payload.texts).map((t) => [t.id, t]))
+    const keyById = new Map(payload.answerKeys.map((k) => [String(k.practice_id), k]))
+    const validModes = new Set<string>(ALL_SELECTION_MODES)
+
+    return sortCmsRows(payload.practice).map((row) => {
+      const id = String(row.id)
+      const rawMode = String(row.selection_mode ?? 'single')
+      const selectionMode: PracticeSelectionMode = validModes.has(rawMode)
+        ? (rawMode as PracticeSelectionMode)
+        : 'single'
+      const rowKey = keyById.get(id)
+      const rowChoices = sortCmsRows(
+        payload.choices.filter((c) => String(c.practice_id) === id),
+      ).map((c) => ({
+        id: String(c.choice_id ?? ''),
+        body: String(c.body ?? ''),
+      }))
+
+      return {
+        id,
+        selectionMode,
+        prompt: String(row.prompt ?? ''),
+        sourceText: typeof row.text_id === 'string' ? (textById.get(row.text_id) ?? null) : null,
+        choices: rowChoices,
+        correctChoiceIds: Array.isArray(rowKey?.correct_choice_ids)
+          ? rowKey.correct_choice_ids.map((x) => String(x))
+          : [],
+        modelAnswer: String(rowKey?.model_answer ?? ''),
+        explanation: String(rowKey?.explanation ?? ''),
+        interactionData: parseInteractionData(row.interaction_data),
+        answerSpec: parseAnswerSpec(rowKey?.answer_spec),
+      }
+    })
+  }, [payload.answerKeys, payload.choices, payload.practice, payload.texts])
+
+  const previewExam: AdminExamPreviewItem[] = useMemo(() => {
+    const textById = new Map(toReligiousTexts(payload.texts).map((t) => [t.id, t]))
+    const modelBySub = new Map(payload.modelAnswers.map((m) => [String(m.sub_question_id), m]))
+
+    return sortCmsRows(payload.examQuestions).map((q) => {
+      const qId = String(q.id)
+      const subs = sortCmsRows(
+        payload.examSubQuestions.filter((s) => String(s.question_id) === qId),
+      ).map((sub, idx) => {
+        const subId = String(sub.id)
+        const modelRow = modelBySub.get(subId)
+        const rawCrit = modelRow?.self_check_criteria ?? modelRow?.criteria
+        return {
+          id: subId,
+          label: String(sub.label ?? String(idx + 1)),
+          commandVerb: typeof sub.command_verb === 'string' ? sub.command_verb : null,
+          prompt: String(sub.prompt ?? ''),
+          modelAnswer: String(modelRow?.model_answer ?? ''),
+          criteria: Array.isArray(rawCrit) ? rawCrit.map((x) => String(x)) : [],
+        }
+      })
+
+      return {
+        id: qId,
+        kind: String(q.kind ?? 'bac'),
+        year: typeof q.year === 'number' ? q.year : null,
+        topic: typeof q.topic === 'string' ? q.topic : null,
+        passage: typeof q.passage === 'string' ? q.passage : null,
+        prompt: String(q.prompt ?? ''),
+        methodologyTip: typeof q.methodology_tip === 'string' ? q.methodology_tip : null,
+        sourceText: typeof q.text_id === 'string' ? (textById.get(q.text_id) ?? null) : null,
+        subQuestions: subs,
+      }
+    })
+  }, [payload.examQuestions, payload.examSubQuestions, payload.modelAnswers, payload.texts])
+
   return {
     mode,
     setMode,
@@ -201,5 +285,7 @@ export function useAuthoringStudio({
     setPreviewPillar,
     previewLesson,
     previewReview,
+    previewPractice,
+    previewExam,
   }
 }

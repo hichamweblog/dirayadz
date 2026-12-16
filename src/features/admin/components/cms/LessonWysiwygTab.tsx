@@ -288,7 +288,9 @@ export function LessonWysiwygTab({
                 className="rounded-card border-2 border-border bg-surface-soft p-4"
               >
                 <div className="mb-1.5 flex items-center justify-between">
-                  <span className="text-[13px] font-bold text-primary">ملخص للحفظ السريع</span>
+                  <span className="text-[13px] font-bold text-primary">
+                    عنصر مفاهيمي (يُعرض في «2. احفظ»)
+                  </span>
                   <EditableStatusRibbon
                     status={typeof raw?.status === 'string' ? raw.status : undefined}
                     onEdit={() =>

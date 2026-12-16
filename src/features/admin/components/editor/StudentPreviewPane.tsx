@@ -1,3 +1,4 @@
+import type { PreviewPillar } from '#/features/admin/hooks/useAuthoringStudio'
 import { type LessonData, LessonReader } from '#/features/learning/components/LessonReader'
 import { ReviewPanel } from '#/features/learning/components/ReviewPanel'
 import type {
@@ -5,11 +6,26 @@ import type {
   MindmapNodeView,
   UnitFlashcardView,
 } from '#/features/learning/server/review.fns'
+import {
+  AdminExamPreview,
+  type AdminExamPreviewItem,
+  AdminPracticePreview,
+  type AdminPracticePreviewItem,
+} from './AdminPillarPreviewCards'
+
+const PREVIEW_PILLARS: ReadonlyArray<{ id: PreviewPillar; label: string }> = [
+  { id: 'understand', label: 'معاينة 1. افهم' },
+  { id: 'memorize', label: 'معاينة 2. احفظ' },
+  { id: 'practice', label: 'معاينة 3. تدرب' },
+  { id: 'exam', label: 'معاينة 4. أجب بمنهجية' },
+]
 
 export function StudentPreviewPane({
   unitId,
   lesson,
   review,
+  practicePreview = [],
+  examPreview = [],
   pillar,
   onPillarChange,
   viewport,
@@ -22,8 +38,10 @@ export function StudentPreviewPane({
     memorization: MemorizationView[]
     unitFlashcards: UnitFlashcardView[]
   }
-  pillar: 'understand' | 'memorize'
-  onPillarChange: (next: 'understand' | 'memorize') => void
+  practicePreview?: AdminPracticePreviewItem[]
+  examPreview?: AdminExamPreviewItem[]
+  pillar: PreviewPillar
+  onPillarChange: (next: PreviewPillar) => void
   viewport: 'mobile' | 'desktop'
   onViewportChange: (next: 'mobile' | 'desktop') => void
 }) {
@@ -33,37 +51,28 @@ export function StudentPreviewPane({
         <div>
           <h2 className="text-[19px] font-extrabold text-primary">معاينة حية لتجربة الطالب</h2>
           <p className="text-[15px] text-muted">
-            تشمل المسودات الحالية للتأكد من وضوح الشرح والملخص والخريطة قبل النشر.
+            معاينة الأركان الأربعة كما يراها الطالب (بما فيها المسودات قبل النشر).
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <fieldset className="flex gap-1.5 border-0 p-0">
+          <fieldset className="flex flex-wrap gap-1.5 border-0 p-0">
             <legend className="sr-only">الركن المعاين</legend>
-            <button
-              type="button"
-              aria-pressed={pillar === 'understand'}
-              onClick={() => onPillarChange('understand')}
-              className={`min-h-11 rounded-control border-2 px-3 text-[15px] font-bold ${
-                pillar === 'understand'
-                  ? 'border-text bg-secondary text-on-primary'
-                  : 'border-border bg-surface text-text'
-              }`}
-            >
-              معاينة 1. افهم
-            </button>
-            <button
-              type="button"
-              aria-pressed={pillar === 'memorize'}
-              onClick={() => onPillarChange('memorize')}
-              className={`min-h-11 rounded-control border-2 px-3 text-[15px] font-bold ${
-                pillar === 'memorize'
-                  ? 'border-text bg-secondary text-on-primary'
-                  : 'border-border bg-surface text-text'
-              }`}
-            >
-              معاينة 2. احفظ
-            </button>
+            {PREVIEW_PILLARS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={pillar === item.id}
+                onClick={() => onPillarChange(item.id)}
+                className={`min-h-11 rounded-control border-2 px-3 text-[15px] font-bold ${
+                  pillar === item.id
+                    ? 'border-text bg-secondary text-on-primary'
+                    : 'border-border bg-surface text-text'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
           </fieldset>
 
           <fieldset className="flex gap-1.5 border-0 p-0">
@@ -112,13 +121,17 @@ export function StudentPreviewPane({
             onCompleteSection={async () => true}
             onTouchSection={() => undefined}
           />
-        ) : (
+        ) : pillar === 'memorize' ? (
           <ReviewPanel
             unitId={unitId}
             mindmap={review.mindmap}
             memorization={review.memorization}
             unitFlashcards={review.unitFlashcards}
           />
+        ) : pillar === 'practice' ? (
+          <AdminPracticePreview items={practicePreview} />
+        ) : (
+          <AdminExamPreview items={examPreview} />
         )}
       </div>
     </div>

@@ -23,7 +23,7 @@ const KIND_LABELS: Record<string, string> = {
   extraction: 'استخراج من السندات',
 }
 
-type KindFilter = 'all' | 'bac' | 'suggested' | 'extraction'
+type KindFilter = 'all' | 'missing_tip' | 'bac' | 'suggested' | 'extraction'
 
 function ExamQuestionCard({
   question,
@@ -73,6 +73,7 @@ function ExamQuestionCard({
             </Badge>
           ) : null}
           <Badge tone={STATUS_TONES[status] ?? 'neutral'}>{STATUS_LABELS[status] ?? status}</Badge>
+          {!methodologyTip?.trim() ? <Badge tone="warning">ناقص تنبيه منهجي</Badge> : null}
         </div>
         <Button size="sm" tone="secondary" onClick={onEdit}>
           تعديل السؤال مباشرة
@@ -96,8 +97,14 @@ function ExamQuestionCard({
 
       {methodologyTip ? (
         <p className="rounded-control border-2 border-warning bg-warning-soft px-3.5 py-2.5 text-[16px] leading-7 text-text">
-          <strong className="font-bold text-warning">نصيحة التصحيح: </strong>
+          <strong className="font-bold text-warning">تنبيه منهجي: </strong>
           <InlineFormattedText text={methodologyTip} />
+        </p>
+      ) : null}
+
+      {subQuestions.length > 1 ? (
+        <p className="text-[14px] font-semibold text-secondary">
+          الأجزاء الفرعية ({subQuestions.length}) — تُعرض معاً للطالب في مساحة إجابة واحدة موحّدة:
         </p>
       ) : null}
 
@@ -106,9 +113,8 @@ function ExamQuestionCard({
           const answerRow = modelAnswers.find(
             (ans) => String(ans.sub_question_id) === String(sub.id),
           )
-          const criteria = Array.isArray(answerRow?.criteria)
-            ? (answerRow.criteria as string[])
-            : []
+          const rawCriteria = answerRow?.self_check_criteria ?? answerRow?.criteria
+          const criteria = Array.isArray(rawCriteria) ? (rawCriteria as string[]) : []
           const answerText =
             typeof answerRow?.model_answer === 'string' ? answerRow.model_answer : ''
           return (
@@ -118,7 +124,12 @@ function ExamQuestionCard({
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{String(sub.label ?? '1')}</Badge>
-                {sub.command_verb ? <Badge tone="info">{String(sub.command_verb)}</Badge> : null}
+                {sub.command_verb ? (
+                  <Badge tone="info">{String(sub.command_verb)}</Badge>
+                ) : (
+                  <Badge tone="warning">ناقص فعل الأمر</Badge>
+                )}
+                {criteria.length === 0 ? <Badge tone="warning">ناقصة معايير التحقق</Badge> : null}
               </div>
               <p className="text-[18px] leading-8 font-medium text-text">
                 <InlineFormattedText text={String(sub.prompt ?? '')} />
@@ -208,7 +219,13 @@ export function ExamWysiwygTab({
   }, [focusItemId, sorted, examSubQuestions])
 
   const filtered =
-    kindFilter === 'all' ? sorted : sorted.filter((item) => String(item.kind) === kindFilter)
+    kindFilter === 'all'
+      ? sorted
+      : kindFilter === 'missing_tip'
+        ? sorted.filter(
+            (item) => typeof item.methodology_tip !== 'string' || !item.methodology_tip.trim(),
+          )
+        : sorted.filter((item) => String(item.kind) === kindFilter)
   const safeIndex = Math.min(index, Math.max(filtered.length - 1, 0))
   const current = filtered[safeIndex]
 
@@ -235,8 +252,8 @@ export function ExamWysiwygTab({
   return (
     <div className="mx-auto max-w-[780px] space-y-5">
       <SectionTitle
-        title="التحضير الكتابي للبكالوريا"
-        hint="تعديل مباشر على بطاقة الامتحان كما يراها الطالب (سؤالاً بعد سؤال، السند، والإجابة النموذجية)."
+        title="4. أجب بمنهجية — التحضير للبكالوريا"
+        hint="تُعرض الأسئلة متعددة الأجزاء للطالب في مساحة إجابة واحدة موحّدة مع «تنبيه منهجي» ومعايير التصحيح الذاتي."
         action={
           <div className="flex flex-wrap items-center gap-2">
             {current && editing === undefined && (
@@ -262,10 +279,22 @@ export function ExamWysiwygTab({
       {sorted.length > 0 ? (
         <fieldset className="flex flex-wrap gap-2">
           <legend className="sr-only">تصفية نوع أسئلة الامتحان</legend>
-          {(['all', 'bac', 'suggested', 'extraction'] as const).map((kind) => {
+          {(['all', 'missing_tip', 'bac', 'suggested', 'extraction'] as const).map((kind) => {
             const count =
-              kind === 'all' ? sorted.length : sorted.filter((q) => String(q.kind) === kind).length
+              kind === 'all'
+                ? sorted.length
+                : kind === 'missing_tip'
+                  ? sorted.filter(
+                      (q) => typeof q.methodology_tip !== 'string' || !q.methodology_tip.trim(),
+                    ).length
+                  : sorted.filter((q) => String(q.kind) === kind).length
             if (kind !== 'all' && count === 0) return null
+            const label =
+              kind === 'all'
+                ? 'الكل'
+                : kind === 'missing_tip'
+                  ? 'ناقص تنبيه منهجي'
+                  : (KIND_LABELS[kind] ?? kind)
             return (
               <button
                 key={kind}
@@ -281,7 +310,7 @@ export function ExamWysiwygTab({
                     : 'border-border bg-surface text-text'
                 }`}
               >
-                {kind === 'all' ? 'الكل' : (KIND_LABELS[kind] ?? kind)} ({count})
+                {label} ({count})
               </button>
             )
           })}

@@ -13,6 +13,7 @@ import {
   ScripturalSourceCard,
 } from '#/features/learning/components/lesson/BookSegments'
 import {
+  ALL_SELECTION_MODES,
   formatInteractiveModelSummary,
   isInteractiveMode,
   type PracticeSelectionMode,
@@ -54,9 +55,13 @@ export function PracticeWysiwygTab({
   const [kindFilter, setKindFilter] = useState<'all' | 'practice' | 'comprehension' | 'drill'>(
     'all',
   )
+  const [modeFilter, setModeFilter] = useState<
+    'all' | PracticeSelectionMode | 'missing_explanation'
+  >('all')
   const [index, setIndex] = useState(0)
   const [editing, setEditing] = useState<string | null | undefined>(undefined)
   const appliedFocusRef = useRef<string | null>(null)
+  const keyByPracticeId = new Map(answerKeys.map((k) => [String(k.practice_id), k]))
 
   useEffect(() => {
     if (!focusItemId) {
@@ -68,13 +73,21 @@ export function PracticeWysiwygTab({
     if (idx >= 0) {
       appliedFocusRef.current = focusItemId
       setKindFilter('all')
+      setModeFilter('all')
       setIndex(idx)
       setEditing(focusItemId)
     }
   }, [focusItemId, sorted])
 
-  const filtered =
-    kindFilter === 'all' ? sorted : sorted.filter((item) => String(item.kind) === kindFilter)
+  const filtered = sorted.filter((item) => {
+    if (kindFilter !== 'all' && String(item.kind) !== kindFilter) return false
+    if (modeFilter === 'missing_explanation') {
+      const k = keyByPracticeId.get(String(item.id))
+      return typeof k?.explanation !== 'string' || !k.explanation.trim()
+    }
+    if (modeFilter !== 'all' && String(item.selection_mode ?? 'single') !== modeFilter) return false
+    return true
+  })
   const safeIndex = Math.min(index, Math.max(filtered.length - 1, 0))
   const current = filtered[safeIndex]
 
@@ -93,9 +106,7 @@ export function PracticeWysiwygTab({
   const rowChoices = current
     ? sortCmsRows(choices.filter((c) => String(c.practice_id) === String(current.id)))
     : []
-  const rowKey = current
-    ? answerKeys.find((k) => String(k.practice_id) === String(current.id))
-    : undefined
+  const rowKey = current ? keyByPracticeId.get(String(current.id)) : undefined
   const correctIds = Array.isArray(rowKey?.correct_choice_ids)
     ? (rowKey.correct_choice_ids as string[])
     : []
@@ -107,8 +118,8 @@ export function PracticeWysiwygTab({
   return (
     <div className="mx-auto max-w-[780px] space-y-5">
       <SectionTitle
-        title="التدريب"
-        hint="تعديل مباشر على بطاقة السؤال كما يراها الطالب (اختيارات، إجابة نموذجية، وسند شرعي)."
+        title="3. تدرب — الأسئلة التفاعلية والتثبيت السريع"
+        hint="أسئلة لمسية فورية التصحيح مع تعليل يظهر بعد كل إجابة (صواب/خطأ، بنك كلمات، تصنيف، مطابقة، اختيار)."
         action={
           <div className="flex flex-wrap gap-2">
             {current && editing === undefined && (
@@ -127,32 +138,103 @@ export function PracticeWysiwygTab({
       />
 
       {sorted.length > 0 ? (
-        <fieldset className="flex flex-wrap gap-2">
-          <legend className="sr-only">تصفية نوع أسئلة التدريب</legend>
-          {(['all', 'practice', 'comprehension', 'drill'] as const).map((kind) => {
-            const count =
-              kind === 'all' ? sorted.length : sorted.filter((q) => String(q.kind) === kind).length
-            if (kind !== 'all' && count === 0) return null
-            return (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => {
-                  setKindFilter(kind)
-                  setIndex(0)
-                  setEditing(undefined)
-                }}
-                className={`min-h-10 rounded-control border-2 px-3 text-[14px] font-semibold ${
-                  kindFilter === kind
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-surface text-text'
-                }`}
-              >
-                {kind === 'all' ? 'الكل' : (KIND_LABELS[kind] ?? kind)} ({count})
-              </button>
-            )
-          })}
-        </fieldset>
+        <div className="space-y-2">
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="sr-only">تصفية نوع أسئلة التدريب</legend>
+            {(['all', 'practice', 'comprehension', 'drill'] as const).map((kind) => {
+              const count =
+                kind === 'all'
+                  ? sorted.length
+                  : sorted.filter((q) => String(q.kind) === kind).length
+              if (kind !== 'all' && count === 0) return null
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => {
+                    setKindFilter(kind)
+                    setIndex(0)
+                    setEditing(undefined)
+                  }}
+                  className={`min-h-10 rounded-control border-2 px-3 text-[14px] font-semibold ${
+                    kindFilter === kind
+                      ? 'border-primary bg-primary text-on-primary'
+                      : 'border-border bg-surface text-text'
+                  }`}
+                >
+                  {kind === 'all' ? 'الكل' : (KIND_LABELS[kind] ?? kind)} ({count})
+                </button>
+              )
+            })}
+          </fieldset>
+
+          <fieldset className="flex flex-wrap gap-2">
+            <legend className="sr-only">تصفية نمط الإجابة التفاعلية</legend>
+            <button
+              type="button"
+              onClick={() => {
+                setModeFilter('all')
+                setIndex(0)
+                setEditing(undefined)
+              }}
+              className={`min-h-10 rounded-control border-2 px-3 text-[13px] font-semibold ${
+                modeFilter === 'all'
+                  ? 'border-secondary bg-secondary text-on-primary'
+                  : 'border-border bg-surface text-text'
+              }`}
+            >
+              كل الأنماط
+            </button>
+            {ALL_SELECTION_MODES.map((mode) => {
+              const count = sorted.filter(
+                (q) => String(q.selection_mode ?? 'single') === mode,
+              ).length
+              if (count === 0) return null
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => {
+                    setModeFilter(mode)
+                    setIndex(0)
+                    setEditing(undefined)
+                  }}
+                  className={`min-h-10 rounded-control border-2 px-3 text-[13px] font-semibold ${
+                    modeFilter === mode
+                      ? 'border-secondary bg-secondary text-on-primary'
+                      : 'border-border bg-surface text-text'
+                  }`}
+                >
+                  {SELECTION_MODE_LABELS[mode]} ({count})
+                </button>
+              )
+            })}
+            {(() => {
+              const missingExpCount = sorted.filter((q) => {
+                const k = keyByPracticeId.get(String(q.id))
+                return typeof k?.explanation !== 'string' || !k.explanation.trim()
+              }).length
+              if (missingExpCount === 0) return null
+              return (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModeFilter('missing_explanation')
+                    setIndex(0)
+                    setEditing(undefined)
+                  }}
+                  className={`min-h-10 rounded-control border-2 px-3 text-[13px] font-semibold ${
+                    modeFilter === 'missing_explanation'
+                      ? 'border-warning bg-warning-soft text-text'
+                      : 'border-border bg-surface text-warning'
+                  }`}
+                >
+                  بدون تعليل ({missingExpCount})
+                </button>
+              )
+            })()}
+          </fieldset>
+        </div>
       ) : null}
 
       {filtered.length > 1 ? (
@@ -208,10 +290,19 @@ export function PracticeWysiwygTab({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="info">{KIND_LABELS[String(current.kind)] ?? String(current.kind)}</Badge>
+              <Badge tone="neutral">
+                {SELECTION_MODE_LABELS[
+                  String(current.selection_mode ?? 'single') as PracticeSelectionMode
+                ] ?? String(current.selection_mode)}
+              </Badge>
               {current.skill ? <Badge>{String(current.skill)}</Badge> : null}
               <Badge tone={STATUS_TONES[String(current.status)] ?? 'neutral'}>
                 {STATUS_LABELS[String(current.status)] ?? String(current.status)}
               </Badge>
+              {!rowKey?.explanation || !String(rowKey.explanation).trim() ? (
+                <Badge tone="warning">بدون تعليل فوري</Badge>
+              ) : null}
+              {!current.primary_node_id ? <Badge tone="warning">غير مربوط بمفهوم</Badge> : null}
             </div>
             <Button size="sm" tone="secondary" onClick={() => setEditing(String(current.id))}>
               تعديل السؤال مباشرة

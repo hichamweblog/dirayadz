@@ -101,7 +101,7 @@ export function ReviewWysiwygTab({
           [
             { id: 'summary', label: `1. الملخص المفاهيمي للحفظ (${sortedMem.length})` },
             { id: 'mindmap', label: `2. الخريطة الذهنية التفاعلية (${mindmapNodes.length})` },
-            { id: 'flashcards', label: `3. بطاقات الوحدة (${sortedCards.length})` },
+            { id: 'flashcards', label: `3. بطاقات المراجعة (${sortedCards.length})` },
           ] as const
         ).map((tab) => (
           <button
@@ -161,6 +161,7 @@ export function ReviewWysiwygTab({
                   ? item.hidden_phrases.map((x) => String(x)).filter(Boolean)
                   : []
                 const isOfficial = item.is_official_conceptual !== false
+                const hasTitle = typeof item.title === 'string' && item.title.trim().length > 0
                 if (editingMemId === id) {
                   return (
                     <li key={id}>
@@ -191,15 +192,19 @@ export function ReviewWysiwygTab({
                         <span className="tabular text-[15px] font-bold text-secondary">
                           {idx + 1}
                         </span>
-                        {typeof item.title === 'string' && item.title.trim() ? (
-                          <strong className="text-[17px] text-primary">{item.title}</strong>
-                        ) : null}
+                        {hasTitle ? (
+                          <strong className="text-[17px] text-primary">{String(item.title)}</strong>
+                        ) : (
+                          <Badge tone="warning">بدون عنوان</Badge>
+                        )}
                         <Badge tone={isOfficial ? 'info' : 'warning'}>
                           {isOfficial ? 'مفاهيمي مقرر' : 'إثرائي / غير مدمج في احفظ'}
                         </Badge>
                         {hidden.length > 0 ? (
                           <Badge tone="success">{hidden.length} عبارات مخفية للتسميع</Badge>
-                        ) : null}
+                        ) : (
+                          <Badge tone="warning">عبارات التسميع المخفية غير محددة</Badge>
+                        )}
                       </div>
                       <Button size="sm" tone="ghost" onClick={() => setEditingMemId(id)}>
                         تعديل
@@ -227,8 +232,8 @@ export function ReviewWysiwygTab({
       ) : (
         <section className="space-y-4">
           <SectionTitle
-            title="بطاقات الوحدة (تظهر كاملة في ركن احفظ)"
-            hint={`إجمالي البطاقات: ${sortedCards.length} — عاين البطاقة واقلبها أو عدّلها مباشرة.`}
+            title="بطاقات المراجعة للوحدة"
+            hint={`إجمالي البطاقات: ${sortedCards.length} — تُدرس بطاقةً ببطاقة في «احفظ» مع التكرار المتباعد (FSRS)، كما يمكن عرضها كاملةً.`}
             action={
               <Button size="sm" tone="secondary" onClick={() => setEditingCardId(null)}>
                 + بطاقة جديدة
@@ -265,7 +270,7 @@ export function ReviewWysiwygTab({
                 label: STATUS_LABELS[String(currentCard.status)] ?? String(currentCard.status),
                 tone: STATUS_TONES[String(currentCard.status)] ?? 'neutral',
               }}
-              secondaryBadge={currentCard.card_type ? String(currentCard.card_type) : null}
+              secondaryBadge={currentCard.card_type ? String(currentCard.card_type) : 'بدون تصنيف'}
               counterText={`${safeCardIdx + 1} / ${sortedCards.length}`}
               enableSpaceShortcut={false}
               footer={
