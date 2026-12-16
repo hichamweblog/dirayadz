@@ -69,15 +69,23 @@ function AdminUnitsPage() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="text-[26px]">المحتوى العلمي</h1>
+          <h1 className="text-[26px]">المحتوى العلمي والأركان الأربعة</h1>
           <p className="mt-1 text-[16px] text-muted">
-            تحرير الوحدات وأقسام الدرس والبطاقات والتدريبات وأسئلة الامتحان مع حفظ نسخ قابلة
+            تحرير الوحدات وفق قالب (افهم · احفظ · تدرب · أجب بمنهجية) مع فحص الجودة وحفظ نسخ قابلة
             للاسترجاع.
           </p>
         </div>
-        <Button tone="secondary" onClick={() => setShowCreate((v) => !v)}>
-          {showCreate ? 'إلغاء' : 'إنشاء وحدة جديدة'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/admin/coverage"
+            className="inline-flex min-h-12 items-center rounded-control border-2 border-text bg-surface px-4 text-[16px] font-semibold text-text shadow-hard-sm transition hover:bg-surface-soft"
+          >
+            لوحة تغطية المحتوى
+          </Link>
+          <Button tone="secondary" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? 'إلغاء' : 'إنشاء وحدة جديدة'}
+          </Button>
+        </div>
       </header>
 
       {showCreate ? (
@@ -153,38 +161,45 @@ function AdminUnitsPage() {
       <Card>
         <SectionTitle title="الوحدات" hint="كل حفظ يحرّر المحتوى فوراً ويكتب نسخة سابقة." />
         <ul className="divide-y divide-border-soft">
-          {result.data.units.map((unit) => (
-            <li key={unit.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div>
-                <p className="text-[17px] font-semibold">
-                  <span className="tabular text-muted">
-                    {String(unit.app_number).padStart(2, '0')}
-                  </span>{' '}
-                  {unit.title_ar}
-                </p>
-                <p className="text-[15px] text-muted">
-                  <bdi dir="ltr">{unit.id}</bdi>
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {unit.is_free ? <Badge tone="success">مجانية</Badge> : <Badge>مدفوعة</Badge>}
-                <Badge tone={unit.status === 'published' ? 'info' : 'warning'}>
-                  {unit.status === 'published'
-                    ? 'منشورة'
-                    : unit.status === 'draft'
-                      ? 'مسودة'
-                      : 'مؤرشفة'}
-                </Badge>
-                <Link
-                  to="/admin/units/$unitId"
-                  params={{ unitId: unit.id }}
-                  className="inline-flex min-h-12 items-center rounded-control border-2 border-text bg-surface px-3 text-[15px] font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
-                >
-                  تحرير المحتوى
-                </Link>
-              </div>
-            </li>
-          ))}
+          {result.data.units.map((unit) => {
+            const officialNums = unit.official_unit_numbers ?? []
+            return (
+              <li key={unit.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div>
+                  <p className="text-[17px] font-semibold">
+                    <span className="tabular text-muted">
+                      {String(unit.app_number).padStart(2, '0')}
+                    </span>{' '}
+                    {unit.title_ar}
+                  </p>
+                  <p className="text-[15px] text-muted">
+                    <bdi dir="ltr">{unit.id}</bdi>
+                    {officialNums.length > 0 ? (
+                      <span> · الوحدات الوزارية: {officialNums.join('، ')}</span>
+                    ) : null}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {unit.video_url ? <Badge tone="info">فيديو</Badge> : null}
+                  {unit.is_free ? <Badge tone="success">مجانية</Badge> : <Badge>مدفوعة</Badge>}
+                  <Badge tone={unit.status === 'published' ? 'info' : 'warning'}>
+                    {unit.status === 'published'
+                      ? 'منشورة'
+                      : unit.status === 'draft'
+                        ? 'مسودة'
+                        : 'مؤرشفة'}
+                  </Badge>
+                  <Link
+                    to="/admin/units/$unitId"
+                    params={{ unitId: unit.id }}
+                    className="inline-flex min-h-12 items-center rounded-control border-2 border-text bg-surface px-3 text-[15px] font-semibold text-text shadow-hard-sm transition hover:bg-accent-yellow"
+                  >
+                    تحرير المحتوى
+                  </Link>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       </Card>
     </div>

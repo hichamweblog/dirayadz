@@ -1,6 +1,7 @@
 import { getRouteApi, Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Badge, Button, Field, inputClass } from '#/components/ui/primitives'
+import { ALL_SELECTION_MODES } from '#/features/learning/logic/interactive-practice'
 import { formats } from '#/features/learning/logic/path'
 import { questionsFilter } from '../logic/queues'
 import { STATUS_LABELS, STATUS_TONES } from '../logic/wysiwyg'
@@ -17,7 +18,7 @@ export function EditorialBank() {
   if (!result.ok) return <Alert tone="danger">{result.message}</Alert>
   const { rows, units, sections, concepts, total } = result.data
   const exam = filters.bank === 'exam'
-  const types = exam ? ['bac', 'suggested', 'extraction'] : ['single', 'multiple', 'open']
+  const types = exam ? (['bac', 'suggested', 'extraction'] as const) : ALL_SELECTION_MODES
   const visibleSections = selectedUnit
     ? sections.filter((s) => s.unit_id === selectedUnit)
     : sections

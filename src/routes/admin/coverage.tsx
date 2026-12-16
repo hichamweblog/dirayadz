@@ -34,8 +34,8 @@ function AdminCoveragePage() {
       <header className="space-y-1">
         <h1 className="text-chapter">تغطية المحتوى</h1>
         <p className="text-[16px] text-muted">
-          الأرقام من قاعدة البيانات مباشرة، والحكم لكل مرحلة من منطق التغطية نفسه الذي يقرأه مسار
-          الطالب. لا تُعرض هنا نسبة إتقان — بل ما يمكن تقديمه فعلًا وما ينقص.
+          الأرقام من قاعدة البيانات مباشرة وفق جاهزية الأركان الأربعة (افهم، احفظ، تدرب، أجب
+          بمنهجية) وما ينقص في المرجع والتعليلات.
         </p>
       </header>
 
@@ -52,7 +52,7 @@ function AdminCoveragePage() {
             <Link to="/admin/units" className="font-semibold text-link underline">
               المنهج والوحدات
             </Link>{' '}
-            ثم تبويب «الطبقة المرجعية» في كل وحدة.
+            ثم تبويب «المرجع» أو الأركان الأربعة في محرر كل وحدة.
           </p>
         </Card>
       )}

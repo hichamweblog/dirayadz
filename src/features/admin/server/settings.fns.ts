@@ -68,7 +68,7 @@ export const getAdminDashboardFn = createServerFn({ method: 'GET' }).handler(asy
           .eq('status', 'reserved'),
         supabase
           .from('units')
-          .select('id, status, is_free, app_number, title_ar')
+          .select('id, status, is_free, app_number, title_ar, official_unit_numbers, video_url')
           .eq('is_deleted', false)
           .order('position'),
       ])

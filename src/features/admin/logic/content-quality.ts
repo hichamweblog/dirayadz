@@ -14,7 +14,11 @@ export type QualityInput = Record<
   | 'examSubQuestions'
   | 'modelAnswers',
   Row[]
->
+> & {
+  memorization?: Row[]
+  mindmapNodes?: Row[]
+}
+
 export const reasons = {
   key: 'مفتاح إجابة ناقص',
   model: 'جزء أو إجابة نموذجية ناقصة',
@@ -24,10 +28,15 @@ export const reasons = {
   explanation: 'التعليل غير مرفق',
   link: 'الربط بالمفاهيم غير مكتمل',
   criteria: 'معايير التحقق غير مكتملة',
+  methodologyTip: 'بطاقة «تنبيه منهجي» مفقودة',
+  commandVerb: 'فعل الأمر غير محدد في الفرع',
+  hiddenPhrases: 'عبارات التسميع المخفية غير محددة',
+  mindmapSummary: 'فرع نهائي في الخريطة بلا محتوى',
 }
 type Issue = { entity: CmsEntity; id: string; reason: keyof typeof reasons }
 const missing = (value: unknown): boolean =>
   Array.isArray(value) ? !value.length || value.some(missing) : !String(value ?? '').trim()
+
 export function qualityIssues(data: QualityInput) {
   const issues: Issue[] = []
   const nodes = new Set(data.nodes.map((n) => n.id))
@@ -61,6 +70,7 @@ export function qualityIssues(data: QualityInput) {
       flag(q, 'exam_question', 'model')
     if (parts.some((s) => missing(models.get(s.id)?.self_check_criteria)))
       flag(q, 'exam_question', 'criteria')
+    if (parts.some((s) => missing(s.command_verb))) flag(q, 'exam_question', 'commandVerb')
     if (
       parts.some(
         (s) =>
@@ -70,8 +80,35 @@ export function qualityIssues(data: QualityInput) {
       )
     )
       flag(q, 'exam_question', 'link')
+    if (missing(q.methodology_tip)) flag(q, 'exam_question', 'methodologyTip')
     if (missing(q.source)) flag(q, 'exam_question', 'source')
     if (q.kind === 'bac') flag(q, 'exam_question', 'verify')
+  }
+  for (const mem of data.memorization ?? []) {
+    if (mem.status === 'archived' || mem.is_official_conceptual === false) continue
+    if (!Array.isArray(mem.hidden_phrases) || mem.hidden_phrases.length === 0) {
+      flag(mem, 'memorization', 'hiddenPhrases')
+    }
+  }
+  const mmNodes = data.mindmapNodes ?? []
+  const parentSet = new Set(
+    mmNodes.map((n) => (typeof n.parent_id === 'string' ? n.parent_id : '')).filter(Boolean),
+  )
+  const memLinkedNodeIds = new Set<string>()
+  for (const mem of data.memorization ?? []) {
+    if (Array.isArray(mem.node_ids)) {
+      for (const nId of mem.node_ids) memLinkedNodeIds.add(String(nId))
+    }
+  }
+  for (const node of mmNodes) {
+    const id = String(node.id)
+    if (parentSet.has(id)) continue
+    const hasSummary =
+      !missing(node.summary_content) ||
+      !missing(node.memorization_id) ||
+      (Array.isArray(node.node_ids) &&
+        node.node_ids.some((refId) => memLinkedNodeIds.has(String(refId))))
+    if (!hasSummary) flag(node, 'mindmap', 'mindmapSummary')
   }
   return issues
 }

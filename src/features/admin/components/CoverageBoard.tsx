@@ -7,11 +7,11 @@ import {
 } from '#/features/learning/logic/coverage'
 
 const STAGE_LABELS_FULL: Record<LearningStage, string> = {
-  understand: 'أفهم',
-  memorize: 'أحفظ',
-  recall: 'أسترجع',
-  answer: 'أجيب بمنهجية',
-  master: 'أتقن',
+  understand: '1. افهم (الدرس)',
+  memorize: '2. احفظ (الملخص)',
+  recall: '2. احفظ (بطاقات FSRS)',
+  answer: '3. تدرب (التفاعلي)',
+  master: '4. أجب بمنهجية',
 }
 
 const LEVEL_TONES: Record<string, 'success' | 'warning' | 'danger'> = {
@@ -25,7 +25,7 @@ const LEVEL_LABELS: Record<string, string> = {
   missing: 'مستحيلة',
 }
 
-/** لوحة التغطية الإدارية: لا تعرض نسبة إتقان، بل حالة المواد وكل مرحلة متوقفة. */
+/** لوحة التغطية الإدارية: تعرض جاهزية مواد الأركان الأربعة وكل ركن متوقف. */
 export function CoverageBoardTable({
   rows,
 }: {
@@ -43,13 +43,13 @@ export function CoverageBoardTable({
         <thead>
           <tr className="border-b-2 border-text text-[15px]">
             <th className="py-3 ps-2 pe-3">الوحدة</th>
-            <th className="px-2 py-3 whitespace-nowrap">التقسيمات</th>
+            <th className="px-2 py-3 whitespace-nowrap">المحاور</th>
             {STAGE_ORDER.map((stage) => (
               <th key={stage} className="px-2 py-3 whitespace-nowrap">
                 {STAGE_LABELS_FULL[stage]}
               </th>
             ))}
-            <th className="py-3 ps-3 pe-2">فجوات الطبقة المرجعية</th>
+            <th className="py-3 ps-3 pe-2">فجوات المرجع والمنهجية</th>
           </tr>
         </thead>
         <tbody>
@@ -72,21 +72,21 @@ export function CoverageBoardTable({
                       </Badge>
                     </span>
                     <p className="mt-1 whitespace-nowrap text-[15px] text-muted tabular">
-                      {coverage.coveredSections}/{coverage.totalSections} تقسيم
+                      {coverage.coveredSections}/{coverage.totalSections} محور
                     </p>
                   </td>
                 )
               })}
               <td className="py-3 ps-3 pe-2 text-[15px]">
                 {row.sectionsWithoutObjective > 0 ? (
-                  <p className="text-warning">{row.sectionsWithoutObjective} تقسيم بلا هدف تعلّمي</p>
+                  <p className="text-warning">{row.sectionsWithoutObjective} محور بلا هدف تعلّمي</p>
                 ) : null}
                 {row.sectionsWithoutNodes > 0 ? (
-                  <p className="text-danger">{row.sectionsWithoutNodes} تقسيم بلا عُقد معرفية</p>
+                  <p className="text-danger">{row.sectionsWithoutNodes} محور بلا عُقد معرفية</p>
                 ) : null}
                 {row.blockedStages.length > 0 ? (
                   <p className="text-danger">
-                    مراحل متوقفة: {row.blockedStages.map((s) => STAGE_LABELS_FULL[s]).join('، ')}
+                    أركان متوقفة: {row.blockedStages.map((s) => STAGE_LABELS_FULL[s]).join('، ')}
                   </p>
                 ) : null}
                 {row.sectionsWithoutObjective === 0 &&

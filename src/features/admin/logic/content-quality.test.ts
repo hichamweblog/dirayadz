@@ -35,3 +35,60 @@ it('flags incomplete multipart answers on their own parent without treating a ye
     expect.arrayContaining(['model', 'verify']),
   )
 })
+
+it('flags missing 4-pillar methodology fields and empty leaf mindmap nodes accurately', () => {
+  const issues = qualityIssues({
+    nodes: [{ id: 'N1' }],
+    practice: [],
+    answerKeys: [],
+    texts: [],
+    examQuestions: [{ id: 'EX1', kind: 'suggested', source: 'editorial', methodology_tip: null }],
+    examSubQuestions: [{ id: 'SUB1', question_id: 'EX1', command_verb: null, node_ids: ['N1'] }],
+    modelAnswers: [
+      { sub_question_id: 'SUB1', model_answer: 'جواب', self_check_criteria: ['معيار'] },
+    ],
+    memorization: [
+      {
+        id: 'MEM1',
+        status: 'published',
+        is_official_conceptual: true,
+        hidden_phrases: [],
+        node_ids: ['N1'],
+      },
+    ],
+    mindmapNodes: [
+      {
+        id: 'MM_ROOT',
+        parent_id: null,
+        summary_content: null,
+        memorization_id: null,
+        node_ids: [],
+      },
+      {
+        id: 'MM_LINKED',
+        parent_id: 'MM_ROOT',
+        summary_content: null,
+        memorization_id: null,
+        node_ids: ['N1'],
+      },
+      {
+        id: 'MM_EMPTY',
+        parent_id: 'MM_ROOT',
+        summary_content: null,
+        memorization_id: null,
+        node_ids: [],
+      },
+    ],
+  })
+
+  expect(issues).toEqual(
+    expect.arrayContaining([
+      { entity: 'exam_question', id: 'EX1', reason: 'methodologyTip' },
+      { entity: 'exam_question', id: 'EX1', reason: 'commandVerb' },
+      { entity: 'memorization', id: 'MEM1', reason: 'hiddenPhrases' },
+      { entity: 'mindmap', id: 'MM_EMPTY', reason: 'mindmapSummary' },
+    ]),
+  )
+  expect(issues.some((i) => i.id === 'MM_ROOT' && i.reason === 'mindmapSummary')).toBe(false)
+  expect(issues.some((i) => i.id === 'MM_LINKED' && i.reason === 'mindmapSummary')).toBe(false)
+})
