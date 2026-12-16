@@ -8,7 +8,6 @@ import {
   toLessonBlocks,
   toLessonSections,
   toMemorizationItems,
-  toReligiousTexts,
 } from '#/features/admin/logic/wysiwyg'
 import { BookSegments } from '#/features/learning/components/lesson/BookSegments'
 import { LessonElementStepper } from '#/features/learning/components/lesson/LessonElementStepper'
@@ -30,6 +29,7 @@ import {
   InlineSimpleItemCard,
   InlineTextBlockEditor,
 } from './LessonWysiwygItem'
+import { ReligiousTextBankEditor } from './ReligiousTextBankEditor'
 
 type ActiveEdit = { entity: CmsEntity; id: string | null; anchorKey: string } | null
 
@@ -78,7 +78,7 @@ export function LessonWysiwygTab({
         memorization: memorizationItems,
         tables: toContentTables(tables),
         distinctionTables: toDistinctionTables(distinctionTables),
-        texts: toReligiousTexts(texts),
+        texts: [],
         rules: toEnrichmentItems(rules),
         benefits: toEnrichmentItems(benefits),
       }),
@@ -99,11 +99,10 @@ export function LessonWysiwygTab({
         memorization: memorizationItems,
         rules: [],
         benefits: [],
-        texts: [],
       })
     }
     return authoringElements
-  }, [sections, blocks, memorization, tables, distinctionTables, texts, rules, benefits])
+  }, [sections, blocks, memorization, tables, distinctionTables, rules, benefits])
 
   const [showAllElements, setShowAllElements] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
@@ -112,16 +111,7 @@ export function LessonWysiwygTab({
   const appliedFocusRef = useRef<string | null>(null)
 
   const rowMap = new Map<string, CmsRow>()
-  for (const list of [
-    sections,
-    blocks,
-    memorization,
-    tables,
-    distinctionTables,
-    texts,
-    rules,
-    benefits,
-  ]) {
+  for (const list of [sections, blocks, memorization, tables, distinctionTables, rules, benefits]) {
     for (const row of list) rowMap.set(String(row.id), row)
   }
 
@@ -141,15 +131,18 @@ export function LessonWysiwygTab({
         el.distinctionTables.some((dt) => dt.id === focusTarget.itemId) ||
         el.memorization.some((m) => m.id === focusTarget.itemId) ||
         el.rules.some((r) => r.id === focusTarget.itemId) ||
-        el.benefits.some((b) => b.id === focusTarget.itemId) ||
-        el.texts.some((tx) => tx.id === focusTarget.itemId),
+        el.benefits.some((b) => b.id === focusTarget.itemId),
     )
     if (idx >= 0) setActiveIndex(idx)
-    setActiveEdit({
-      entity: focusTarget.entity,
-      id: focusTarget.itemId,
-      anchorKey: token,
-    })
+    if (focusTarget.entity === 'religious_text') {
+      setActiveEdit(null)
+    } else {
+      setActiveEdit({
+        entity: focusTarget.entity,
+        id: focusTarget.itemId,
+        anchorKey: token,
+      })
+    }
   }, [focusTarget, elements])
 
   const safeIndex = Math.min(activeIndex, Math.max(elements.length - 1, 0))
@@ -718,68 +711,6 @@ export function LessonWysiwygTab({
                   )
                 })}
               </div>
-
-              <div className="space-y-3 rounded-card border-2 border-border bg-surface-soft p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <h4 className="text-[18px] font-bold text-primary">
-                    النصوص والشواهد الشرعية المعتمدة ({element.texts.length})
-                  </h4>
-                  <Button
-                    size="sm"
-                    tone="secondary"
-                    onClick={() =>
-                      setActiveEdit({
-                        entity: 'religious_text',
-                        id: null,
-                        anchorKey: 'new-text',
-                      })
-                    }
-                  >
-                    + نص شرعي
-                  </Button>
-                </div>
-                {activeEdit?.anchorKey === 'new-text' ? (
-                  <InlineSimpleItemCard
-                    entity="religious_text"
-                    item={{ id: 'new-text', body: '' }}
-                    rawRow={null}
-                    isEditing
-                    busy={busy}
-                    onStartEdit={() => {}}
-                    onSave={(vals) => saveAndClose('religious_text', null, vals)}
-                    onCancel={() => setActiveEdit(null)}
-                  />
-                ) : null}
-                {element.texts.map((item) => {
-                  const raw = rowMap.get(item.id)
-                  const isHidden = raw?.status === 'archived'
-                  return (
-                    <InlineSimpleItemCard
-                      key={item.id}
-                      entity="religious_text"
-                      item={{ id: item.id, body: item.body, textObj: item }}
-                      rawRow={raw ?? null}
-                      isEditing={
-                        activeEdit?.entity === 'religious_text' && activeEdit.id === item.id
-                      }
-                      busy={busy}
-                      onStartEdit={() =>
-                        setActiveEdit({ entity: 'religious_text', id: item.id, anchorKey: item.id })
-                      }
-                      onSave={(vals) => saveAndClose('religious_text', item.id, vals)}
-                      onToggleVisibility={
-                        onToggleVisibility
-                          ? () => void onToggleVisibility('religious_text', item.id, isHidden)
-                          : undefined
-                      }
-                      onDelete={async () => {
-                        if (await onDelete('religious_text', item.id)) setActiveEdit(null)
-                      }}
-                      onCancel={() => setActiveEdit(null)}
-                    />
-                  )
-                })}
-              </div>
             </>
           ) : null}
         </div>
@@ -906,11 +837,21 @@ export function LessonWysiwygTab({
           objective={unit.learning_objective ?? null}
           officialUnitNumbers={unit.official_unit_numbers ?? []}
           steps={elements.map((el) => ({ id: el.id, title: el.title, isDone: false }))}
+          editableStepIds={new Set(sections.map((section) => String(section.id)))}
           activeIndex={safeIndex}
           onSelectStep={(nextIdx) => {
             setShowAllElements(false)
             setActiveEdit(null)
             setActiveIndex(nextIdx)
+          }}
+          onManageStep={(step, index) => {
+            setShowAllElements(false)
+            setActiveIndex(index)
+            setActiveEdit({
+              entity: 'section',
+              id: step.id,
+              anchorKey: `sec:${step.id}`,
+            })
           }}
         />
 
@@ -920,6 +861,14 @@ export function LessonWysiwygTab({
           )}
         </div>
       </div>
+      <ReligiousTextBankEditor
+        texts={texts}
+        busy={busy}
+        focusItemId={focusTarget?.entity === 'religious_text' ? focusTarget.itemId : null}
+        onSave={onSave}
+        onDelete={onDelete}
+        onToggleVisibility={onToggleVisibility}
+      />
     </div>
   )
 }

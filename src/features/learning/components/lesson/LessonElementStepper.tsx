@@ -10,6 +10,8 @@ type Props = {
   steps: StepSummary[]
   activeIndex: number
   onSelectStep: (index: number) => void
+  editableStepIds?: ReadonlySet<string>
+  onManageStep?: (step: StepSummary, index: number) => void
   disabled?: boolean
 }
 
@@ -17,6 +19,8 @@ export function LessonElementStepper({
   steps,
   activeIndex,
   onSelectStep,
+  editableStepIds,
+  onManageStep,
   disabled,
   objective,
 }: Props) {
@@ -34,30 +38,47 @@ export function LessonElementStepper({
           const isActive = i === activeIndex
           return (
             <li key={step.id}>
-              <button
-                type="button"
-                disabled={disabled}
-                aria-current={isActive ? 'step' : undefined}
-                className={`flex min-h-12 w-full items-center gap-3 px-2 py-3 text-start transition ${
-                  isActive
-                    ? 'bg-primary text-on-primary hover:bg-primary-hover'
-                    : 'text-text hover:bg-surface-soft hover:text-link'
-                }`}
-                onClick={() => {
-                  setOpen(false)
-                  onSelectStep(i)
-                }}
-              >
-                <span className="grid size-8 shrink-0 place-items-center rounded-control border-2 border-current text-[15px] font-bold tabular">
-                  {String(i + 1).padStart(2, '0')}
-                </span>
-                <span className="flex-1">{step.title}</span>
-                {step.isDone && (
-                  <span className="text-current">
-                    ✓<span className="sr-only">تمت القراءة</span>
+              <div className="flex items-stretch">
+                <button
+                  type="button"
+                  disabled={disabled}
+                  aria-current={isActive ? 'step' : undefined}
+                  className={`flex min-h-12 min-w-0 flex-1 items-center gap-3 px-2 py-3 text-start transition ${
+                    isActive
+                      ? 'bg-primary text-on-primary hover:bg-primary-hover'
+                      : 'text-text hover:bg-surface-soft hover:text-link'
+                  }`}
+                  onClick={() => {
+                    setOpen(false)
+                    onSelectStep(i)
+                  }}
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-control border-2 border-current text-[15px] font-bold tabular">
+                    {String(i + 1).padStart(2, '0')}
                   </span>
-                )}
-              </button>
+                  <span className="flex-1">{step.title}</span>
+                  {step.isDone && (
+                    <span className="text-current">
+                      ✓<span className="sr-only">تمت القراءة</span>
+                    </span>
+                  )}
+                </button>
+                {editableStepIds?.has(step.id) && onManageStep ? (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    aria-label={`إدارة القسم: ${step.title}`}
+                    title="إدارة القسم"
+                    className="min-h-12 shrink-0 border-s-2 border-border px-2 text-[13px] font-bold text-link hover:bg-surface-soft disabled:opacity-50"
+                    onClick={() => {
+                      setOpen(false)
+                      onManageStep(step, i)
+                    }}
+                  >
+                    إدارة
+                  </button>
+                ) : null}
+              </div>
             </li>
           )
         })}
