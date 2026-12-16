@@ -7,6 +7,7 @@ import { resolveMindmapNodeSummary } from '#/features/learning/logic/mindmap'
 import type { MindmapNodeView } from '#/features/learning/server/review.fns'
 import { DraftContext, useEditorialForm } from '../../hooks/use-editor-drafts'
 import { blank, type CmsRow, type FormState, fromRow, text } from './form-state'
+import { ItemVisibilityActions, type VisibilityToggleFn } from './ItemVisibilityActions'
 
 function MindmapNodeInlineEditor({
   editingId,
@@ -15,6 +16,7 @@ function MindmapNodeInlineEditor({
   memorization,
   busy,
   onSave,
+  onToggleVisibility,
   onDelete,
   onCancel,
 }: {
@@ -24,6 +26,7 @@ function MindmapNodeInlineEditor({
   memorization: CmsRow[]
   busy: boolean
   onSave: (values: FormState) => Promise<void>
+  onToggleVisibility?: () => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
@@ -33,6 +36,7 @@ function MindmapNodeInlineEditor({
     initialValues,
     onCancel,
   )
+  const isHidden = text(values, 'status') === 'archived'
 
   return (
     <div className="my-2 space-y-3 rounded-control border-2 border-text bg-surface p-3.5 shadow-hard-sm">
@@ -101,7 +105,7 @@ function MindmapNodeInlineEditor({
         />
       </Field>
 
-      <div className="flex flex-wrap justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
             حفظ الفرع
@@ -110,10 +114,16 @@ function MindmapNodeInlineEditor({
             إلغاء
           </Button>
         </div>
-        {editingId && onDelete ? (
-          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
-            حذف الفرع
-          </Button>
+        {editingId ? (
+          <ItemVisibilityActions
+            hidden={isHidden}
+            busy={busy}
+            hideLabel="إخفاء الفرع"
+            showLabel="إظهار الفرع"
+            deleteLabel="حذف الفرع"
+            onToggleVisibility={onToggleVisibility ? () => void onToggleVisibility() : undefined}
+            onDelete={onDelete ? () => void onDelete() : undefined}
+          />
         ) : null}
       </div>
     </div>
@@ -129,6 +139,7 @@ export function ReviewMindmapEditor({
   focusNodeId,
   onSaveMeta,
   onSaveNode,
+  onToggleVisibilityNode,
   onDeleteNode,
 }: {
   unitTitle: string
@@ -143,6 +154,7 @@ export function ReviewMindmapEditor({
     mapType: string | null
   }) => Promise<boolean>
   onSaveNode: (entity: CmsEntity, id: string | null, values: FormState) => Promise<string | null>
+  onToggleVisibilityNode?: VisibilityToggleFn
   onDeleteNode: (entity: CmsEntity, id: string) => Promise<boolean>
 }) {
   const store = useContext(DraftContext)
@@ -230,6 +242,14 @@ export function ReviewMindmapEditor({
             setAddingParentId(undefined)
           }
         }}
+        onToggleVisibility={
+          id && onToggleVisibilityNode
+            ? async () => {
+                const rawNode = nodes.find((item) => String(item.id) === id)
+                await onToggleVisibilityNode('mindmap', id, rawNode?.status === 'archived')
+              }
+            : undefined
+        }
         onDelete={
           id
             ? async () => {
@@ -257,6 +277,7 @@ export function ReviewMindmapEditor({
     const children = childrenOf(id)
     const isEditing = editingNodeId === id
     const isAddingHere = addingParentId === id
+    const isHidden = node.status === 'archived'
     const nodeRefs = Array.isArray(node.node_ids) ? node.node_ids.map((x) => String(x)) : []
     const hasLinkedSummary = Boolean(
       (typeof node.summary_content === 'string' && node.summary_content.trim()) ||
@@ -270,31 +291,46 @@ export function ReviewMindmapEditor({
         {isEditing ? (
           renderNodeForm(id)
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border-2 border-border bg-surface px-3 py-2">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-control border-2 px-3 py-2 ${
+              isHidden
+                ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+                : 'border-border bg-surface'
+            }`}
+          >
             <span className="flex flex-wrap items-center gap-2 text-[17px] font-medium text-text">
               <span className="text-secondary">{children.length > 0 ? '+' : '•'}</span>
               <span>{String(node.title ?? '')}</span>
+              {isHidden ? <Badge tone="neutral">فرع مخفي عن الطالب</Badge> : null}
               {hasLinkedSummary ? (
                 <Badge tone="success">محتوى تفاعلي جاهز</Badge>
               ) : isMissingLeafContent ? (
                 <Badge tone="warning">فرع نهائي بلا ملخص</Badge>
               ) : null}
             </span>
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => startAddChild(id)}
-                className="min-h-9 rounded-control border-2 border-border px-2.5 text-[14px] font-semibold text-secondary hover:bg-surface-soft"
+                className="min-h-12 rounded-control border-2 border-border px-3 text-[14px] font-semibold text-secondary hover:bg-surface-soft"
               >
                 + فرعي
               </button>
-              <button
-                type="button"
-                onClick={() => startEditNode(node)}
-                className="min-h-9 rounded-control border-2 border-border px-2.5 text-[14px] font-semibold text-primary hover:bg-surface-soft"
-              >
-                تعديل
-              </button>
+              <ItemVisibilityActions
+                hidden={isHidden}
+                busy={busy}
+                hideLabel="إخفاء"
+                showLabel="إظهار"
+                editLabel="تعديل"
+                deleteLabel="حذف"
+                onToggleVisibility={
+                  onToggleVisibilityNode
+                    ? () => void onToggleVisibilityNode('mindmap', id, isHidden)
+                    : undefined
+                }
+                onEdit={() => startEditNode(node)}
+                onDelete={() => void onDeleteNode('mindmap', id)}
+              />
             </div>
           </div>
         )}
@@ -309,16 +345,19 @@ export function ReviewMindmapEditor({
   }
 
   const memorizationById = new Map(
-    memorization.map((m) => [
-      String(m.id),
-      {
-        title: typeof m.title === 'string' ? m.title : null,
-        body: String(m.body ?? ''),
-      },
-    ]),
+    memorization
+      .filter((m) => m.status !== 'archived' && m.show_in_memorize !== false)
+      .map((m) => [
+        String(m.id),
+        {
+          title: typeof m.title === 'string' ? m.title : null,
+          body: String(m.body ?? ''),
+        },
+      ]),
   )
   const memorizationByNodeId = new Map<string, string[]>()
   for (const m of memorization) {
+    if (m.status === 'archived' || m.show_in_memorize === false) continue
     const nIds = Array.isArray(m.node_ids) ? m.node_ids.map((x) => String(x)) : []
     const textBody =
       typeof m.title === 'string' && m.title.trim() ? `${m.title}\n${m.body}` : String(m.body ?? '')
@@ -329,22 +368,24 @@ export function ReviewMindmapEditor({
     }
   }
 
-  const previewNodes: MindmapNodeView[] = nodes.map((n) => {
-    const rawSummary = typeof n.summary_content === 'string' ? n.summary_content : null
-    const memId = typeof n.memorization_id === 'string' ? n.memorization_id : null
-    const nodeIds = Array.isArray(n.node_ids) ? n.node_ids.map((x) => String(x)) : []
-    return {
-      id: String(n.id),
-      parentId: typeof n.parent_id === 'string' ? n.parent_id : null,
-      title: String(n.title ?? ''),
-      memorizationId: memId,
-      nodeIds,
-      summaryContent: resolveMindmapNodeSummary(
-        { summaryContent: rawSummary, memorizationId: memId, nodeIds },
-        { memorizationById, memorizationByNodeId },
-      ),
-    }
-  })
+  const previewNodes: MindmapNodeView[] = nodes
+    .filter((n) => n.status !== 'archived')
+    .map((n) => {
+      const rawSummary = typeof n.summary_content === 'string' ? n.summary_content : null
+      const memId = typeof n.memorization_id === 'string' ? n.memorization_id : null
+      const nodeIds = Array.isArray(n.node_ids) ? n.node_ids.map((x) => String(x)) : []
+      return {
+        id: String(n.id),
+        parentId: typeof n.parent_id === 'string' ? n.parent_id : null,
+        title: String(n.title ?? ''),
+        memorizationId: memId,
+        nodeIds,
+        summaryContent: resolveMindmapNodeSummary(
+          { summaryContent: rawSummary, memorizationId: memId, nodeIds },
+          { memorizationById, memorizationByNodeId },
+        ),
+      }
+    })
 
   return (
     <section className="space-y-3">

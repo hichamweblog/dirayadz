@@ -16,6 +16,7 @@ import type { ReligiousText } from '#/features/learning/server/lesson.fns'
 import { DuplicateQuestion } from './DuplicateQuestion'
 import { ExamInlineEditor } from './ExamInlineEditor'
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
+import { ItemVisibilityActions, type VisibilityToggleFn } from './ItemVisibilityActions'
 
 const KIND_LABELS: Record<string, string> = {
   bac: 'منسوب إلى البكالوريا',
@@ -33,7 +34,10 @@ function ExamQuestionCard({
   hasMultiple,
   isFirst,
   isLast,
+  busy,
   onEdit,
+  onToggleVisibility,
+  onDelete,
   onPrev,
   onNext,
 }: {
@@ -44,12 +48,16 @@ function ExamQuestionCard({
   hasMultiple: boolean
   isFirst: boolean
   isLast: boolean
+  busy?: boolean
   onEdit: () => void
+  onToggleVisibility?: () => void
+  onDelete?: () => void
   onPrev: () => void
   onNext: () => void
 }) {
   const kind = String(question.kind ?? 'bac')
   const status = String(question.status ?? 'draft')
+  const isHidden = status === 'archived'
   const passage = typeof question.passage === 'string' ? question.passage : null
   const prompt = String(question.prompt ?? '')
   const methodologyTip =
@@ -61,7 +69,11 @@ function ExamQuestionCard({
     (subQuestions.length !== 1 || String(subQuestions[0]?.prompt ?? '') !== prompt)
 
   return (
-    <Card className="space-y-4 border-2 border-primary/15">
+    <Card
+      className={`space-y-4 border-2 ${
+        isHidden ? 'border-dashed border-muted bg-surface-tint/70 opacity-85' : 'border-primary/15'
+      }`}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="info">{KIND_LABELS[kind] ?? kind}</Badge>
@@ -72,12 +84,22 @@ function ExamQuestionCard({
               <bdi>{String(question.source)}</bdi>
             </Badge>
           ) : null}
-          <Badge tone={STATUS_TONES[status] ?? 'neutral'}>{STATUS_LABELS[status] ?? status}</Badge>
+          <Badge tone={STATUS_TONES[status] ?? 'neutral'}>
+            {isHidden ? 'مخفي عن الطالب' : (STATUS_LABELS[status] ?? status)}
+          </Badge>
           {!methodologyTip?.trim() ? <Badge tone="warning">ناقص تنبيه منهجي</Badge> : null}
         </div>
-        <Button size="sm" tone="secondary" onClick={onEdit}>
-          تعديل السؤال مباشرة
-        </Button>
+        <ItemVisibilityActions
+          hidden={isHidden}
+          busy={busy}
+          hideLabel="إخفاء السؤال"
+          showLabel="إظهار السؤال"
+          editLabel="تعديل السؤال مباشرة"
+          deleteLabel="حذف السؤال"
+          onToggleVisibility={onToggleVisibility}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       </div>
 
       {sourceText ? <ScripturalSourceCard source={sourceText} /> : null}
@@ -183,6 +205,7 @@ export function ExamWysiwygTab({
   busy,
   focusItemId,
   onSave,
+  onToggleVisibility,
   onDelete,
 }: {
   examQuestions: CmsRow[]
@@ -192,6 +215,7 @@ export function ExamWysiwygTab({
   busy: boolean
   focusItemId: string | null
   onSave: (entity: CmsEntity, id: string | null, values: FormState) => Promise<string | null>
+  onToggleVisibility?: VisibilityToggleFn
   onDelete: (entity: CmsEntity, id: string) => Promise<boolean>
 }) {
   const sorted = sortCmsRows(examQuestions)
@@ -330,7 +354,9 @@ export function ExamWysiwygTab({
               className={`inline-flex h-10 min-w-10 items-center justify-center rounded-control border-2 px-2.5 text-[14px] font-bold tabular ${
                 idx === safeIndex
                   ? 'border-primary bg-primary text-on-primary'
-                  : 'border-border bg-surface text-text hover:bg-surface-soft'
+                  : item.status === 'archived'
+                    ? 'border-dashed border-muted bg-surface-tint text-muted hover:bg-surface-soft'
+                    : 'border-border bg-surface text-text hover:bg-surface-soft'
               }`}
             >
               {idx + 1}
@@ -355,6 +381,14 @@ export function ExamWysiwygTab({
               const savedId = await onSave('exam_question', editing, vals)
               if (savedId) setEditing(undefined)
             }}
+            onToggleVisibility={
+              editing && onToggleVisibility
+                ? async () => {
+                    const rawQ = sorted.find((q) => String(q.id) === editing)
+                    await onToggleVisibility('exam_question', editing, rawQ?.status === 'archived')
+                  }
+                : undefined
+            }
             onDelete={
               editing
                 ? async () => {
@@ -374,7 +408,19 @@ export function ExamWysiwygTab({
           hasMultiple={filtered.length > 1}
           isFirst={safeIndex === 0}
           isLast={safeIndex >= filtered.length - 1}
+          busy={busy}
           onEdit={() => setEditing(String(current.id))}
+          onToggleVisibility={
+            onToggleVisibility
+              ? () =>
+                  void onToggleVisibility(
+                    'exam_question',
+                    String(current.id),
+                    current.status === 'archived',
+                  )
+              : undefined
+          }
+          onDelete={() => void onDelete('exam_question', String(current.id))}
           onPrev={() => setIndex(safeIndex - 1)}
           onNext={() => setIndex(safeIndex + 1)}
         />

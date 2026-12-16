@@ -26,6 +26,7 @@ const sectionValues = z.object({
   title: z.string().trim().min(2).max(200),
   intro: z.string().trim().max(4000).nullable().default(null),
   position: z.number().int().min(0).max(1000).default(0),
+  status: statusSchema.default('published'),
 })
 
 const lessonStageValues = z.object({
@@ -84,6 +85,7 @@ const mindmapNodeValues = z.object({
   summaryContent: z.string().trim().max(4000).nullable().default(null),
   memorizationId: z.string().trim().max(64).nullable().default(null),
   position: z.number().int().min(0).max(10000).default(0),
+  status: statusSchema.default('published'),
 })
 
 const blockValues = z
@@ -163,6 +165,8 @@ const memorizationValues = z.object({
   body: z.string().trim().min(3).max(20000),
   sectionId: z.string().max(64).nullable().default(null),
   isOfficialConceptual: z.boolean().default(true),
+  showInLesson: z.boolean().default(true),
+  showInMemorize: z.boolean().default(true),
   hiddenPhrases: z.array(z.string().trim().min(1).max(200)).max(30).default([]),
   position: z.number().int().min(0).max(100000).default(0),
   status: statusSchema.default('published'),
@@ -330,6 +334,7 @@ const textValues = z.object({
   ayah: z.string().max(20).nullable().default(null),
   sourceKind: z.string().trim().max(60).default(''),
   position: z.number().int().min(0).max(100000).default(0),
+  status: statusSchema.default('published'),
 })
 
 const stringMatrix = z.array(z.array(z.string().max(3000))).max(60)
@@ -367,6 +372,7 @@ const enrichmentValues = z.object({
   title: z.string().trim().min(2).max(300),
   body: z.string().trim().min(3).max(8000),
   position: z.number().int().min(0).max(100000).default(0),
+  status: statusSchema.default('published'),
 })
 
 export const CONTENT_ENTITIES = CMS_ENTITIES
@@ -578,6 +584,40 @@ export const deleteContentFn = createServerFn({ method: 'POST' })
       })
       if (error) throw toAppError(error)
       return actionSuccess({ ok: true })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
+const visibilitySchema = z.object({
+  entity: entitySchema,
+  id: idSchema,
+  scope: z.enum(['default', 'lesson', 'memorize']).default('default'),
+  visible: z.boolean(),
+})
+
+const visibilityResultSchema = z.object({
+  ok: z.literal(true),
+  id: z.string(),
+  updated_at: z.string().nullable().optional(),
+  status: z.string(),
+  show_in_lesson: z.boolean().nullable().optional(),
+  show_in_memorize: z.boolean().nullable().optional(),
+})
+
+export const setEntityVisibilityFn = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => visibilitySchema.parse(input))
+  .handler(async ({ data }) => {
+    try {
+      const admin = await requireAdmin({ mfa: true })
+      const { data: result, error } = await admin.supabase.rpc('cms_set_item_visibility', {
+        p_entity: data.entity,
+        p_id: data.id,
+        p_scope: data.scope,
+        p_visible: data.visible,
+      })
+      if (error) throw toAppError(error)
+      return actionSuccess(visibilityResultSchema.parse(result))
     } catch (error) {
       return actionFailure(error)
     }

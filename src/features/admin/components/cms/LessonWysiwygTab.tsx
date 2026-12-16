@@ -20,6 +20,11 @@ import { type BookElement, buildBookElements } from '#/features/learning/logic/l
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
 import { InlineTableGridEditor } from './InlineTableGridEditor'
 import {
+  type DeleteEntityFn,
+  ItemVisibilityActions,
+  type VisibilityToggleFn,
+} from './ItemVisibilityActions'
+import {
   EditableStatusRibbon,
   InlineSectionHeaderEditor,
   InlineSimpleItemCard,
@@ -42,6 +47,7 @@ export function LessonWysiwygTab({
   focusTarget,
   onSave,
   onDelete,
+  onToggleVisibility,
 }: {
   unit: {
     id: string
@@ -60,7 +66,8 @@ export function LessonWysiwygTab({
   busy: boolean
   focusTarget: { entity: CmsEntity; itemId: string } | null
   onSave: (entity: CmsEntity, id: string | null, values: FormState) => Promise<string | null>
-  onDelete: (entity: CmsEntity, id: string) => Promise<boolean>
+  onDelete: DeleteEntityFn
+  onToggleVisibility?: VisibilityToggleFn
 }) {
   const elements = buildBookElements({
     sections: toLessonSections(sections),
@@ -135,9 +142,18 @@ export function LessonWysiwygTab({
   function renderElementCard(element: BookElement, idx: number) {
     const isEditingSection =
       element.sectionId && activeEdit?.entity === 'section' && activeEdit.id === element.sectionId
+    const rawSection = element.sectionId ? rowMap.get(element.sectionId) : undefined
+    const isSectionHidden = rawSection?.status === 'archived'
 
     return (
-      <Card key={element.id} className="space-y-5 border-2 border-primary/20 p-5 sm:p-6">
+      <Card
+        key={element.id}
+        className={`space-y-5 border-2 p-5 sm:p-6 ${
+          isSectionHidden
+            ? 'border-dashed border-muted bg-surface-tint/60 opacity-90'
+            : 'border-primary/20'
+        }`}
+      >
         {isEditingSection && element.sectionId ? (
           <InlineSectionHeaderEditor
             editingId={element.sectionId}
@@ -151,6 +167,15 @@ export function LessonWysiwygTab({
             )}
             busy={busy}
             onSave={(vals) => saveAndClose('section', element.sectionId, vals)}
+            onToggleVisibility={
+              onToggleVisibility
+                ? async () => {
+                    if (element.sectionId) {
+                      await onToggleVisibility('section', element.sectionId, isSectionHidden)
+                    }
+                  }
+                : undefined
+            }
             onDelete={async () => {
               if (element.sectionId && (await onDelete('section', element.sectionId))) {
                 setActiveEdit(null)
@@ -161,28 +186,44 @@ export function LessonWysiwygTab({
         ) : (
           <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
             <div className="space-y-1">
-              <Badge tone={element.kind === 'synthesis' ? 'success' : 'info'}>
-                العنصر {idx + 1} من {elements.length}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={element.kind === 'synthesis' ? 'success' : 'info'}>
+                  العنصر {idx + 1} من {elements.length}
+                </Badge>
+                {isSectionHidden ? <Badge tone="neutral">قسم مخفي عن الطالب</Badge> : null}
+              </div>
               <h3 className="text-[22px] leading-9 text-primary">{element.title}</h3>
               {element.subtitle ? (
                 <p className="text-[16px] leading-7 text-muted">{element.subtitle}</p>
               ) : null}
             </div>
             {element.sectionId ? (
-              <Button
-                size="sm"
-                tone="secondary"
-                onClick={() =>
+              <ItemVisibilityActions
+                hidden={isSectionHidden}
+                busy={busy}
+                hideLabel="إخفاء القسم"
+                showLabel="إظهار القسم"
+                editLabel="تعديل القسم"
+                deleteLabel="حذف القسم"
+                onToggleVisibility={
+                  onToggleVisibility
+                    ? () =>
+                        void onToggleVisibility(
+                          'section',
+                          element.sectionId as string,
+                          isSectionHidden,
+                        )
+                    : undefined
+                }
+                onEdit={() =>
                   setActiveEdit({
                     entity: 'section',
                     id: element.sectionId,
                     anchorKey: `sec:${element.sectionId}`,
                   })
                 }
-              >
-                تعديل القسم
-              </Button>
+                onDelete={() => void onDelete('section', element.sectionId as string)}
+              />
             ) : null}
           </div>
         )}
@@ -191,6 +232,7 @@ export function LessonWysiwygTab({
           {element.blocks.map((block, blockIndex) => {
             const raw = rowMap.get(block.id)
             const isEditing = activeEdit?.entity === 'lesson_block' && activeEdit.id === block.id
+            const isHidden = raw?.status === 'archived'
             if (isEditing && raw) {
               return (
                 <InlineTextBlockEditor
@@ -201,6 +243,13 @@ export function LessonWysiwygTab({
                   sections={sections}
                   busy={busy}
                   onSave={(vals) => saveAndClose('lesson_block', block.id, vals)}
+                  onToggleVisibility={
+                    onToggleVisibility
+                      ? async () => {
+                          await onToggleVisibility('lesson_block', block.id, isHidden)
+                        }
+                      : undefined
+                  }
                   onDelete={async () => {
                     if (await onDelete('lesson_block', block.id)) setActiveEdit(null)
                   }}
@@ -211,9 +260,13 @@ export function LessonWysiwygTab({
             return (
               <div
                 key={block.id}
-                className="rounded-card border-2 border-transparent p-2.5 transition hover:border-border hover:bg-surface-soft"
+                className={`rounded-card border-2 p-2.5 transition ${
+                  isHidden
+                    ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+                    : 'border-transparent hover:border-border hover:bg-surface-soft'
+                }`}
               >
-                <div className="mb-1.5 flex items-center justify-between">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[13px] text-muted">
                     {block.kind === 'introduction'
                       ? 'مدخل ومقدمة'
@@ -223,6 +276,13 @@ export function LessonWysiwygTab({
                   </span>
                   <EditableStatusRibbon
                     status={typeof raw?.status === 'string' ? raw.status : undefined}
+                    hidden={isHidden}
+                    busy={busy}
+                    onToggleVisibility={
+                      onToggleVisibility
+                        ? () => void onToggleVisibility('lesson_block', block.id, isHidden)
+                        : undefined
+                    }
                     onEdit={() =>
                       setActiveEdit({
                         entity: 'lesson_block',
@@ -230,6 +290,7 @@ export function LessonWysiwygTab({
                         anchorKey: block.id,
                       })
                     }
+                    onDelete={() => void onDelete('lesson_block', block.id)}
                   />
                 </div>
                 <BookSegments
@@ -265,6 +326,12 @@ export function LessonWysiwygTab({
           {element.memorization.map((item) => {
             const raw = rowMap.get(item.id)
             const isEditing = activeEdit?.entity === 'memorization' && activeEdit.id === item.id
+            const hiddenInLessonOnly = raw?.show_in_lesson === false
+            const archivedGlobally = raw?.status === 'archived'
+            const isHiddenInLesson = hiddenInLessonOnly || archivedGlobally
+            const deleteMemConfirm =
+              'تنبيه: الحذف يزيل هذا العنصر المفاهيمي من «الشرح» و«الملخص» معاً (ويمكن استعادته من سجل النسخ). لإخفائه من الشرح فقط دون الملخص استخدم زر «إخفاء من الشرح». متابعة الحذف؟'
+
             if (isEditing && raw) {
               return (
                 <InlineTextBlockEditor
@@ -274,9 +341,26 @@ export function LessonWysiwygTab({
                   initialValues={fromRow('memorization', raw, [], undefined, [], [])}
                   sections={sections}
                   busy={busy}
+                  hidden={hiddenInLessonOnly}
+                  hideLabel="إخفاء من الشرح"
+                  showLabel="إظهار في الشرح"
                   onSave={(vals) => saveAndClose('memorization', item.id, vals)}
+                  onToggleVisibility={
+                    onToggleVisibility
+                      ? async () => {
+                          await onToggleVisibility(
+                            'memorization',
+                            item.id,
+                            hiddenInLessonOnly,
+                            'lesson',
+                          )
+                        }
+                      : undefined
+                  }
                   onDelete={async () => {
-                    if (await onDelete('memorization', item.id)) setActiveEdit(null)
+                    if (await onDelete('memorization', item.id, deleteMemConfirm)) {
+                      setActiveEdit(null)
+                    }
                   }}
                   onCancel={() => setActiveEdit(null)}
                 />
@@ -285,14 +369,40 @@ export function LessonWysiwygTab({
             return (
               <div
                 key={item.id}
-                className="rounded-card border-2 border-border bg-surface-soft p-4"
+                className={`rounded-card border-2 p-4 ${
+                  isHiddenInLesson
+                    ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+                    : 'border-border bg-surface-soft'
+                }`}
               >
-                <div className="mb-1.5 flex items-center justify-between">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[13px] font-bold text-primary">
                     عنصر مفاهيمي (يُعرض في «2. احفظ»)
                   </span>
                   <EditableStatusRibbon
                     status={typeof raw?.status === 'string' ? raw.status : undefined}
+                    hidden={isHiddenInLesson}
+                    hiddenLabel={
+                      archivedGlobally
+                        ? 'مؤرشف (مخفي كلياً)'
+                        : hiddenInLessonOnly
+                          ? 'مخفي في الشرح · ظاهر في الملخص'
+                          : undefined
+                    }
+                    hideLabel="إخفاء من الشرح"
+                    showLabel="إظهار في الشرح"
+                    busy={busy}
+                    onToggleVisibility={
+                      onToggleVisibility
+                        ? () =>
+                            void onToggleVisibility(
+                              'memorization',
+                              item.id,
+                              hiddenInLessonOnly,
+                              'lesson',
+                            )
+                        : undefined
+                    }
                     onEdit={() =>
                       setActiveEdit({
                         entity: 'memorization',
@@ -300,6 +410,7 @@ export function LessonWysiwygTab({
                         anchorKey: item.id,
                       })
                     }
+                    onDelete={() => void onDelete('memorization', item.id, deleteMemConfirm)}
                   />
                 </div>
                 <BookSegments body={item.body} emphasis={item.emphasis} />
@@ -321,6 +432,7 @@ export function LessonWysiwygTab({
 
           {element.tables.map((table) => {
             const raw = rowMap.get(table.id)
+            const isHidden = raw?.status === 'archived'
             if (activeEdit?.entity === 'content_table' && activeEdit.id === table.id && raw) {
               return (
                 <InlineTableGridEditor
@@ -331,6 +443,13 @@ export function LessonWysiwygTab({
                   sections={sections}
                   busy={busy}
                   onSave={(vals) => saveAndClose('content_table', table.id, vals)}
+                  onToggleVisibility={
+                    onToggleVisibility
+                      ? async () => {
+                          await onToggleVisibility('content_table', table.id, isHidden)
+                        }
+                      : undefined
+                  }
                   onDelete={async () => {
                     if (await onDelete('content_table', table.id)) setActiveEdit(null)
                   }}
@@ -339,12 +458,27 @@ export function LessonWysiwygTab({
               )
             }
             return (
-              <div key={table.id} className="space-y-1.5">
+              <div
+                key={table.id}
+                className={`space-y-1.5 rounded-card border-2 p-2 ${
+                  isHidden
+                    ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+                    : 'border-transparent'
+                }`}
+              >
                 <EditableStatusRibbon
                   status={typeof raw?.status === 'string' ? raw.status : undefined}
+                  hidden={isHidden}
+                  busy={busy}
+                  onToggleVisibility={
+                    onToggleVisibility
+                      ? () => void onToggleVisibility('content_table', table.id, isHidden)
+                      : undefined
+                  }
                   onEdit={() =>
                     setActiveEdit({ entity: 'content_table', id: table.id, anchorKey: table.id })
                   }
+                  onDelete={() => void onDelete('content_table', table.id)}
                 />
                 <LessonContentTableCard table={table} />
               </div>
@@ -369,6 +503,7 @@ export function LessonWysiwygTab({
 
           {element.distinctionTables.map((table) => {
             const raw = rowMap.get(table.id)
+            const isHidden = raw?.status === 'archived'
             if (activeEdit?.entity === 'distinction_table' && activeEdit.id === table.id && raw) {
               return (
                 <InlineTableGridEditor
@@ -379,6 +514,13 @@ export function LessonWysiwygTab({
                   sections={sections}
                   busy={busy}
                   onSave={(vals) => saveAndClose('distinction_table', table.id, vals)}
+                  onToggleVisibility={
+                    onToggleVisibility
+                      ? async () => {
+                          await onToggleVisibility('distinction_table', table.id, isHidden)
+                        }
+                      : undefined
+                  }
                   onDelete={async () => {
                     if (await onDelete('distinction_table', table.id)) setActiveEdit(null)
                   }}
@@ -387,9 +529,23 @@ export function LessonWysiwygTab({
               )
             }
             return (
-              <div key={table.id} className="space-y-1.5">
+              <div
+                key={table.id}
+                className={`space-y-1.5 rounded-card border-2 p-2 ${
+                  isHidden
+                    ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+                    : 'border-transparent'
+                }`}
+              >
                 <EditableStatusRibbon
                   status={typeof raw?.status === 'string' ? raw.status : undefined}
+                  hidden={isHidden}
+                  busy={busy}
+                  onToggleVisibility={
+                    onToggleVisibility
+                      ? () => void onToggleVisibility('distinction_table', table.id, isHidden)
+                      : undefined
+                  }
                   onEdit={() =>
                     setActiveEdit({
                       entity: 'distinction_table',
@@ -397,6 +553,7 @@ export function LessonWysiwygTab({
                       anchorKey: table.id,
                     })
                   }
+                  onDelete={() => void onDelete('distinction_table', table.id)}
                 />
                 <LessonDistinctionTableCard table={table} />
               </div>
@@ -450,24 +607,33 @@ export function LessonWysiwygTab({
                     onCancel={() => setActiveEdit(null)}
                   />
                 ) : null}
-                {element.rules.map((item) => (
-                  <InlineSimpleItemCard
-                    key={item.id}
-                    entity="rule"
-                    item={item}
-                    rawRow={rowMap.get(item.id) ?? null}
-                    isEditing={activeEdit?.entity === 'rule' && activeEdit.id === item.id}
-                    busy={busy}
-                    onStartEdit={() =>
-                      setActiveEdit({ entity: 'rule', id: item.id, anchorKey: item.id })
-                    }
-                    onSave={(vals) => saveAndClose('rule', item.id, vals)}
-                    onDelete={async () => {
-                      if (await onDelete('rule', item.id)) setActiveEdit(null)
-                    }}
-                    onCancel={() => setActiveEdit(null)}
-                  />
-                ))}
+                {element.rules.map((item) => {
+                  const raw = rowMap.get(item.id)
+                  const isHidden = raw?.status === 'archived'
+                  return (
+                    <InlineSimpleItemCard
+                      key={item.id}
+                      entity="rule"
+                      item={item}
+                      rawRow={raw ?? null}
+                      isEditing={activeEdit?.entity === 'rule' && activeEdit.id === item.id}
+                      busy={busy}
+                      onStartEdit={() =>
+                        setActiveEdit({ entity: 'rule', id: item.id, anchorKey: item.id })
+                      }
+                      onSave={(vals) => saveAndClose('rule', item.id, vals)}
+                      onToggleVisibility={
+                        onToggleVisibility
+                          ? () => void onToggleVisibility('rule', item.id, isHidden)
+                          : undefined
+                      }
+                      onDelete={async () => {
+                        if (await onDelete('rule', item.id)) setActiveEdit(null)
+                      }}
+                      onCancel={() => setActiveEdit(null)}
+                    />
+                  )
+                })}
               </div>
 
               <div className="space-y-2.5 rounded-card border-2 border-border bg-success-soft p-4">
@@ -499,24 +665,33 @@ export function LessonWysiwygTab({
                     onCancel={() => setActiveEdit(null)}
                   />
                 ) : null}
-                {element.benefits.map((item) => (
-                  <InlineSimpleItemCard
-                    key={item.id}
-                    entity="benefit"
-                    item={item}
-                    rawRow={rowMap.get(item.id) ?? null}
-                    isEditing={activeEdit?.entity === 'benefit' && activeEdit.id === item.id}
-                    busy={busy}
-                    onStartEdit={() =>
-                      setActiveEdit({ entity: 'benefit', id: item.id, anchorKey: item.id })
-                    }
-                    onSave={(vals) => saveAndClose('benefit', item.id, vals)}
-                    onDelete={async () => {
-                      if (await onDelete('benefit', item.id)) setActiveEdit(null)
-                    }}
-                    onCancel={() => setActiveEdit(null)}
-                  />
-                ))}
+                {element.benefits.map((item) => {
+                  const raw = rowMap.get(item.id)
+                  const isHidden = raw?.status === 'archived'
+                  return (
+                    <InlineSimpleItemCard
+                      key={item.id}
+                      entity="benefit"
+                      item={item}
+                      rawRow={raw ?? null}
+                      isEditing={activeEdit?.entity === 'benefit' && activeEdit.id === item.id}
+                      busy={busy}
+                      onStartEdit={() =>
+                        setActiveEdit({ entity: 'benefit', id: item.id, anchorKey: item.id })
+                      }
+                      onSave={(vals) => saveAndClose('benefit', item.id, vals)}
+                      onToggleVisibility={
+                        onToggleVisibility
+                          ? () => void onToggleVisibility('benefit', item.id, isHidden)
+                          : undefined
+                      }
+                      onDelete={async () => {
+                        if (await onDelete('benefit', item.id)) setActiveEdit(null)
+                      }}
+                      onCancel={() => setActiveEdit(null)}
+                    />
+                  )
+                })}
               </div>
 
               <div className="space-y-3 rounded-card border-2 border-border bg-surface-soft p-4">
@@ -550,24 +725,35 @@ export function LessonWysiwygTab({
                     onCancel={() => setActiveEdit(null)}
                   />
                 ) : null}
-                {element.texts.map((item) => (
-                  <InlineSimpleItemCard
-                    key={item.id}
-                    entity="religious_text"
-                    item={{ id: item.id, body: item.body, textObj: item }}
-                    rawRow={rowMap.get(item.id) ?? null}
-                    isEditing={activeEdit?.entity === 'religious_text' && activeEdit.id === item.id}
-                    busy={busy}
-                    onStartEdit={() =>
-                      setActiveEdit({ entity: 'religious_text', id: item.id, anchorKey: item.id })
-                    }
-                    onSave={(vals) => saveAndClose('religious_text', item.id, vals)}
-                    onDelete={async () => {
-                      if (await onDelete('religious_text', item.id)) setActiveEdit(null)
-                    }}
-                    onCancel={() => setActiveEdit(null)}
-                  />
-                ))}
+                {element.texts.map((item) => {
+                  const raw = rowMap.get(item.id)
+                  const isHidden = raw?.status === 'archived'
+                  return (
+                    <InlineSimpleItemCard
+                      key={item.id}
+                      entity="religious_text"
+                      item={{ id: item.id, body: item.body, textObj: item }}
+                      rawRow={raw ?? null}
+                      isEditing={
+                        activeEdit?.entity === 'religious_text' && activeEdit.id === item.id
+                      }
+                      busy={busy}
+                      onStartEdit={() =>
+                        setActiveEdit({ entity: 'religious_text', id: item.id, anchorKey: item.id })
+                      }
+                      onSave={(vals) => saveAndClose('religious_text', item.id, vals)}
+                      onToggleVisibility={
+                        onToggleVisibility
+                          ? () => void onToggleVisibility('religious_text', item.id, isHidden)
+                          : undefined
+                      }
+                      onDelete={async () => {
+                        if (await onDelete('religious_text', item.id)) setActiveEdit(null)
+                      }}
+                      onCancel={() => setActiveEdit(null)}
+                    />
+                  )
+                })}
               </div>
             </>
           ) : null}

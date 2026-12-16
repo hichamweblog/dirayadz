@@ -3,6 +3,7 @@ import { gridToRowLines, normalizeEditableGrid } from '#/features/admin/logic/wy
 import { withUniqueKeys } from '#/features/learning/logic/book-parser'
 import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { type CmsRow, type FormState, field, text } from './form-state'
+import { ItemVisibilityActions } from './ItemVisibilityActions'
 
 export function InlineTableGridEditor({
   entity,
@@ -11,6 +12,7 @@ export function InlineTableGridEditor({
   sections,
   busy,
   onSave,
+  onToggleVisibility,
   onDelete,
   onCancel,
 }: {
@@ -20,6 +22,7 @@ export function InlineTableGridEditor({
   sections: CmsRow[]
   busy: boolean
   onSave: (values: FormState) => Promise<void>
+  onToggleVisibility?: () => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
@@ -28,6 +31,7 @@ export function InlineTableGridEditor({
   const rawCols = (field(values, colKey) as string[]) ?? []
   const rawRows = (field(values, 'rows') as string[]) ?? []
   const { columns, grid } = normalizeEditableGrid(rawCols, rawRows)
+  const isHidden = text(values, 'status') === 'archived'
 
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
 
@@ -251,10 +255,16 @@ export function InlineTableGridEditor({
             إلغاء
           </Button>
         </div>
-        {editingId && onDelete ? (
-          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
-            حذف الجدول
-          </Button>
+        {editingId ? (
+          <ItemVisibilityActions
+            hidden={isHidden}
+            busy={busy}
+            hideLabel="إخفاء الجدول"
+            showLabel="إظهار الجدول"
+            deleteLabel="حذف الجدول"
+            onToggleVisibility={onToggleVisibility ? () => void onToggleVisibility() : undefined}
+            onDelete={onDelete ? () => void onDelete() : undefined}
+          />
         ) : null}
       </div>
     </div>

@@ -11,11 +11,16 @@ vi.mock('@tanstack/react-router', () => ({
   }),
 }))
 
+import { DraftContext } from '../../hooks/use-editor-drafts'
+import { buildPreviewLesson, buildPreviewReview } from '../../hooks/useAuthoringStudio'
 import { buildUnitRows, parseCoverageBoard, SUMMARY_LABELS } from '../../logic/coverage-board'
 import { CoverageBoardTable } from '../CoverageBoard'
 import { ExamWysiwygTab } from '../cms/ExamWysiwygTab'
+import { LessonWysiwygTab } from '../cms/LessonWysiwygTab'
 import { PracticeForm } from '../cms/PracticeAndExamForms'
+import { PracticeWysiwygTab } from '../cms/PracticeWysiwygTab'
 import { ReviewMindmapEditor } from '../cms/ReviewMindmapEditor'
+import { ReviewWysiwygTab } from '../cms/ReviewWysiwygTab'
 import { UnitVideoBar } from '../cms/UnitVideoBar'
 import { AuthoringHeader } from './AuthoringHeader'
 import { AuthoringMethodologyBar } from './AuthoringMethodologyBar'
@@ -419,5 +424,224 @@ describe('4-pillar authoring studio UI rendering', () => {
     expect(SUMMARY_LABELS.nodesWithoutSection).toBe('عُقد معرفية بلا محور')
     expect(SUMMARY_LABELS.examSubsUnlinked).toBe('فروع امتحان غير مربوطة بالمرجع العلمي')
     expect(SUMMARY_LABELS.practiceUnlinked).not.toContain('تقسيم')
+  })
+
+  it('renders hide/show buttons alongside delete icon buttons and keeps summary visible when hidden in lesson', () => {
+    const sections = [
+      { id: 'S1', title: 'أولاً: تعريف العقيدة', intro: null, status: 'archived', position: 0 },
+    ]
+    const blocks = [
+      {
+        id: 'B1',
+        section_id: 'S1',
+        kind: 'narrative',
+        body: 'فقرة شرح في قسم مخفي.',
+        status: 'published',
+        position: 0,
+      },
+      {
+        id: 'B2',
+        section_id: null,
+        kind: 'methodology',
+        body: 'تنبيه منهجي في الشرح.',
+        status: 'archived',
+        position: 1,
+      },
+    ]
+    const memorization = [
+      {
+        id: 'M1',
+        title: 'تعريف العقيدة',
+        body: 'التصديق الجازم بوجود الله.',
+        is_official_conceptual: true,
+        show_in_lesson: false,
+        show_in_memorize: true,
+        hidden_phrases: ['التصديق الجازم'],
+        status: 'published',
+        position: 0,
+      },
+    ]
+
+    const lessonHtml = renderToStaticMarkup(
+      <DraftContext.Provider
+        value={{ drafts: new Map(), write: () => undefined, expectedUpdatedAt: () => null }}
+      >
+        <LessonWysiwygTab
+          unit={{ id: 'U01', title_ar: 'العقيدة الإسلامية' }}
+          sections={sections}
+          blocks={blocks}
+          memorization={memorization}
+          tables={[]}
+          distinctionTables={[]}
+          texts={[]}
+          rules={[
+            { id: 'R1', title: 'حكم', body: 'وجوب الإخلاص.', status: 'published', position: 0 },
+          ]}
+          benefits={[]}
+          busy={false}
+          focusTarget={null}
+          onSave={async () => 'B1'}
+          onDelete={async () => true}
+          onToggleVisibility={async () => true}
+        />
+      </DraftContext.Provider>,
+    )
+    expect(lessonHtml).toContain('إظهار القسم')
+    expect(lessonHtml).toContain('حذف القسم')
+    expect(lessonHtml).toContain('قسم مخفي عن الطالب')
+    expect(lessonHtml).toContain('إخفاء عن الطالب')
+    expect(lessonHtml).toContain('حذف')
+
+    const synthesisHtml = renderToStaticMarkup(
+      <DraftContext.Provider
+        value={{ drafts: new Map(), write: () => undefined, expectedUpdatedAt: () => null }}
+      >
+        <LessonWysiwygTab
+          unit={{ id: 'U01', title_ar: 'العقيدة الإسلامية' }}
+          sections={[]}
+          blocks={[]}
+          memorization={memorization}
+          tables={[]}
+          distinctionTables={[]}
+          texts={[]}
+          rules={[
+            { id: 'R1', title: 'حكم', body: 'وجوب الإخلاص.', status: 'published', position: 0 },
+          ]}
+          benefits={[]}
+          busy={false}
+          focusTarget={null}
+          onSave={async () => 'M1'}
+          onDelete={async () => true}
+          onToggleVisibility={async () => true}
+        />
+      </DraftContext.Provider>,
+    )
+    expect(synthesisHtml).toContain('مخفي في الشرح · ظاهر في الملخص')
+    expect(synthesisHtml).toContain('إظهار في الشرح')
+    expect(synthesisHtml).toContain('إخفاء عن الطالب')
+    expect(synthesisHtml).toContain('حذف')
+
+    const reviewHtml = renderToStaticMarkup(
+      <ReviewWysiwygTab
+        unitTitle="العقيدة الإسلامية"
+        sections={sections}
+        mindmap={{ id: 'MM1', title: 'خريطة', root_title: 'العقيدة' }}
+        mindmapNodes={[]}
+        memorization={memorization}
+        flashcards={[]}
+        busy={false}
+        focusTarget={null}
+        onSaveMeta={async () => true}
+        onSave={async () => 'M1'}
+        onDelete={async () => true}
+        onToggleVisibility={async () => true}
+      />,
+    )
+    expect(reviewHtml).toContain('إخفاء من الملخص')
+    expect(reviewHtml).not.toContain('إظهار في الملخص')
+    expect(reviewHtml).not.toContain('مخفي في الملخص')
+
+    const practiceTabHtml = renderToStaticMarkup(
+      <PracticeWysiwygTab
+        practice={[
+          {
+            id: 'P1',
+            kind: 'practice',
+            selection_mode: 'single',
+            prompt: 'سؤال تجريبي؟',
+            status: 'published',
+            position: 0,
+          },
+        ]}
+        choices={[
+          { practice_id: 'P1', choice_id: 'a', body: 'خيار 1', position: 0 },
+          { practice_id: 'P1', choice_id: 'b', body: 'خيار 2', position: 1 },
+        ]}
+        answerKeys={[{ practice_id: 'P1', correct_choice_ids: ['a'], explanation: 'توضيح' }]}
+        texts={[]}
+        busy={false}
+        focusItemId={null}
+        onSave={async () => 'P1'}
+        onToggleVisibility={async () => true}
+        onDelete={async () => true}
+      />,
+    )
+    expect(practiceTabHtml).toContain('إخفاء السؤال')
+    expect(practiceTabHtml).toContain('حذف السؤال')
+
+    const examTabHtml = renderToStaticMarkup(
+      <ExamWysiwygTab
+        examQuestions={[
+          {
+            id: 'EX1',
+            kind: 'bac',
+            year: 2024,
+            prompt: 'سؤال امتحان؟',
+            methodology_tip: 'تنبيه',
+            status: 'archived',
+            position: 0,
+          },
+        ]}
+        examSubQuestions={[]}
+        modelAnswers={[]}
+        texts={[]}
+        busy={false}
+        focusItemId={null}
+        onSave={async () => 'EX1'}
+        onToggleVisibility={async () => true}
+        onDelete={async () => true}
+      />,
+    )
+    expect(examTabHtml).toContain('مخفي عن الطالب')
+    expect(examTabHtml).toContain('إظهار السؤال')
+    expect(examTabHtml).toContain('حذف السؤال')
+
+    const unitHeader = {
+      id: 'U01',
+      title_ar: 'العقيدة الإسلامية',
+      subtitle_ar: null,
+      is_free: true,
+      status: 'published',
+      position: 1,
+    }
+    const lessonPreview = buildPreviewLesson(unitHeader, sections, {
+      blocks,
+      memorization,
+      tables: [],
+      distinctionTables: [],
+      texts: [],
+      rules: [],
+      benefits: [],
+    })
+    const reviewPreview = buildPreviewReview(unitHeader, {
+      memorization,
+      mindmap: { id: 'MM1', title: 'خريطة', root_title: 'العقيدة' },
+      mindmapNodes: [
+        {
+          id: 'N1',
+          parent_id: null,
+          title: 'ظاهر',
+          summary_content: 'ملخص',
+          status: 'published',
+          position: 0,
+        },
+        {
+          id: 'N2',
+          parent_id: null,
+          title: 'مخفي',
+          summary_content: 'ملخص',
+          status: 'archived',
+          position: 1,
+        },
+      ],
+      flashcards: [{ id: 'F1', front: 'س', back: 'ج', status: 'published', position: 0 }],
+    })
+
+    expect(lessonPreview.sections).toHaveLength(0)
+    expect(lessonPreview.blocks).toHaveLength(0)
+    expect(lessonPreview.memorization).toHaveLength(0)
+    expect(reviewPreview.memorization).toHaveLength(1)
+    expect(reviewPreview.mindmap?.nodes.map((n) => n.id)).toEqual(['N1'])
+    expect(reviewPreview.unitFlashcards).toHaveLength(1)
   })
 })

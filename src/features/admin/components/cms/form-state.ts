@@ -22,7 +22,7 @@ export function num(values: FormState, key: string): number {
 export function blank(entity: CmsEntity, sectionId: string | null, position: number): FormState {
   switch (entity) {
     case 'section':
-      return { title: '', intro: null, position }
+      return { title: '', intro: null, position, status: 'published' }
     case 'lesson_stage':
       return {
         sectionId,
@@ -51,6 +51,7 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
         summaryContent: null,
         memorizationId: null,
         position,
+        status: 'published',
       }
     case 'lesson_block':
       return {
@@ -75,6 +76,8 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
         body: '',
         sectionId,
         isOfficialConceptual: true,
+        showInLesson: true,
+        showInMemorize: true,
         hiddenPhrases: [],
         position,
         status: 'published',
@@ -141,6 +144,7 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
         surah: null,
         ayah: null,
         position,
+        status: 'published',
       }
     case 'content_table':
       return {
@@ -165,7 +169,7 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
       }
     case 'rule':
     case 'benefit':
-      return { title: '', body: '', position }
+      return { title: '', body: '', position, status: 'published' }
   }
 }
 
@@ -183,6 +187,7 @@ export function fromRow(
         title: row.title ?? '',
         intro: row.intro ?? null,
         position: row.position ?? 0,
+        status: row.status ?? 'published',
       }
     case 'lesson_stage':
       return {
@@ -212,6 +217,7 @@ export function fromRow(
         summaryContent: row.summary_content ?? null,
         memorizationId: row.memorization_id ?? null,
         position: row.position ?? 0,
+        status: row.status ?? 'published',
       }
     case 'lesson_block':
       return {
@@ -236,6 +242,8 @@ export function fromRow(
         body: row.body,
         sectionId: row.section_id ?? null,
         isOfficialConceptual: row.is_official_conceptual !== false,
+        showInLesson: row.show_in_lesson !== false,
+        showInMemorize: row.show_in_memorize !== false,
         hiddenPhrases: Array.isArray(row.hidden_phrases)
           ? row.hidden_phrases.map((phrase) => String(phrase ?? '')).filter(Boolean)
           : [],
@@ -309,6 +317,7 @@ export function fromRow(
         ayah: row.ayah ?? null,
         sourceKind: row.source_kind ?? row.kind,
         position: row.position,
+        status: row.status ?? 'published',
       }
     case 'content_table':
       return {
@@ -335,7 +344,12 @@ export function fromRow(
     }
     case 'rule':
     case 'benefit':
-      return { title: row.title, body: row.body, position: row.position }
+      return {
+        title: row.title,
+        body: row.body,
+        position: row.position,
+        status: row.status ?? 'published',
+      }
   }
 }
 

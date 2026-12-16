@@ -9,6 +9,7 @@ import {
   saveContentFn,
   saveMindmapMetaFn,
   saveUnitPedagogyFn,
+  setEntityVisibilityFn,
 } from '#/features/admin/server/content.fns'
 import { saveUnitVideoFn } from '#/features/admin/server/settings.fns'
 import type { UnitArchetype } from '#/features/learning/logic/curriculum-model'
@@ -88,8 +89,16 @@ export function useUnitCmsMutations(
     }
   }
 
-  async function deleteEntity(entity: CmsEntity, id: string): Promise<boolean> {
-    if (!window.confirm('سيتم الحذف الناعم للعنصر (يمكن استعادته من سجل النسخ). متابعة؟')) {
+  async function deleteEntity(
+    entity: CmsEntity,
+    id: string,
+    confirmMessage?: string,
+  ): Promise<boolean> {
+    if (
+      !window.confirm(
+        confirmMessage ?? 'سيتم الحذف الناعم للعنصر (يمكن استعادته من سجل النسخ). متابعة؟',
+      )
+    ) {
       return false
     }
     setBusy(true)
@@ -101,6 +110,45 @@ export function useUnitCmsMutations(
     } catch {
       setBusy(false)
       setError('تعذّر حذف العنصر الآن.')
+      return false
+    }
+  }
+
+  async function toggleEntityVisibility(
+    entity: CmsEntity,
+    id: string,
+    visible: boolean,
+    scope: 'default' | 'lesson' | 'memorize' = 'default',
+  ): Promise<boolean> {
+    setBusy(true)
+    clearMessages()
+    try {
+      const result = await setEntityVisibilityFn({ data: { entity, id, scope, visible } })
+      if (!result.ok) {
+        setBusy(false)
+        setError(
+          result.message === 'بيانات الإدخال غير مكتملة أو غير صالحة.' && visible
+            ? 'تعذّر إظهار السؤال للطلاب قبل إكمال مفتاح الإجابة أو الإجابة النموذجية.'
+            : result.message,
+        )
+        return false
+      }
+      const successMsg =
+        entity === 'memorization' && scope === 'lesson'
+          ? visible
+            ? 'تم إظهار العنصر في «الشرح» (1. افهم).'
+            : 'تم إخفاء العنصر من «الشرح» (1. افهم) وبقي محفوظاً وظاهراً في «الملخص» (2. احفظ).'
+          : entity === 'memorization' && scope === 'memorize'
+            ? visible
+              ? 'تم إظهار العنصر في «الملخص» (2. احفظ).'
+              : 'تم إخفاء العنصر من «الملخص» (2. احفظ).'
+            : visible
+              ? 'تم إظهار العنصر للطلاب.'
+              : 'تم إخفاء العنصر عن الطلاب (يمكنك إظهاره مجدداً في أي وقت).'
+      return await reportActionResult({ ok: true }, successMsg)
+    } catch {
+      setBusy(false)
+      setError('تعذّر تحديث حالة الظهور الآن.')
       return false
     }
   }
@@ -214,6 +262,7 @@ export function useUnitCmsMutations(
     reportActionResult,
     saveEntity,
     deleteEntity,
+    toggleEntityVisibility,
     restoreRevision,
     saveMindmapMeta,
     reorderEntities,

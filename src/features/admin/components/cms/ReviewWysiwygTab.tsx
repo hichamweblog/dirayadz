@@ -6,6 +6,7 @@ import { FlashcardStage } from '#/features/learning/components/FlashcardStage'
 import { BookSegments } from '#/features/learning/components/lesson/BookSegments'
 import { FlashcardInlineEditor } from './FlashcardInlineEditor'
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
+import { ItemVisibilityActions, type VisibilityToggleFn } from './ItemVisibilityActions'
 import { InlineTextBlockEditor } from './LessonWysiwygItem'
 import { ReviewMindmapEditor } from './ReviewMindmapEditor'
 
@@ -22,6 +23,7 @@ export function ReviewWysiwygTab({
   focusTarget,
   onSaveMeta,
   onSave,
+  onToggleVisibility,
   onDelete,
 }: {
   unitTitle: string
@@ -38,6 +40,7 @@ export function ReviewWysiwygTab({
     mapType: string | null
   }) => Promise<boolean>
   onSave: (entity: CmsEntity, id: string | null, values: FormState) => Promise<string | null>
+  onToggleVisibility?: VisibilityToggleFn
   onDelete: (entity: CmsEntity, id: string) => Promise<boolean>
 }) {
   const sortedCards = sortCmsRows(flashcards)
@@ -162,6 +165,10 @@ export function ReviewWysiwygTab({
                   : []
                 const isOfficial = item.is_official_conceptual !== false
                 const hasTitle = typeof item.title === 'string' && item.title.trim().length > 0
+                const hiddenInMemorizeOnly = item.show_in_memorize === false
+                const archivedGlobally = item.status === 'archived'
+                const isHiddenInMemorize = hiddenInMemorizeOnly || archivedGlobally
+
                 if (editingMemId === id) {
                   return (
                     <li key={id}>
@@ -171,9 +178,24 @@ export function ReviewWysiwygTab({
                         initialValues={fromRow('memorization', item, [], undefined, [], [])}
                         sections={sections}
                         busy={busy}
+                        hidden={hiddenInMemorizeOnly}
+                        hideLabel="إخفاء من الملخص"
+                        showLabel="إظهار في الملخص"
                         onSave={async (vals) => {
                           if (await onSave('memorization', id, vals)) setEditingMemId(undefined)
                         }}
+                        onToggleVisibility={
+                          onToggleVisibility
+                            ? async () => {
+                                await onToggleVisibility(
+                                  'memorization',
+                                  id,
+                                  hiddenInMemorizeOnly,
+                                  'memorize',
+                                )
+                              }
+                            : undefined
+                        }
                         onDelete={async () => {
                           if (await onDelete('memorization', id)) setEditingMemId(undefined)
                         }}
@@ -185,7 +207,11 @@ export function ReviewWysiwygTab({
                 return (
                   <li
                     key={id}
-                    className="rounded-card border-2 border-border bg-surface p-4 space-y-2"
+                    className={`rounded-card border-2 p-4 space-y-2 ${
+                      isHiddenInMemorize
+                        ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+                        : 'border-border bg-surface'
+                    }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -200,15 +226,42 @@ export function ReviewWysiwygTab({
                         <Badge tone={isOfficial ? 'info' : 'warning'}>
                           {isOfficial ? 'مفاهيمي مقرر' : 'إثرائي / غير مدمج في احفظ'}
                         </Badge>
+                        {isHiddenInMemorize ? (
+                          <Badge tone="neutral">
+                            {archivedGlobally
+                              ? 'مؤرشف (مخفي كلياً)'
+                              : item.show_in_lesson !== false
+                                ? 'مخفي في الملخص · ظاهر في الشرح'
+                                : 'مخفي في الملخص'}
+                          </Badge>
+                        ) : null}
                         {hidden.length > 0 ? (
                           <Badge tone="success">{hidden.length} عبارات مخفية للتسميع</Badge>
                         ) : (
                           <Badge tone="warning">عبارات التسميع المخفية غير محددة</Badge>
                         )}
                       </div>
-                      <Button size="sm" tone="ghost" onClick={() => setEditingMemId(id)}>
-                        تعديل
-                      </Button>
+                      <ItemVisibilityActions
+                        hidden={isHiddenInMemorize}
+                        busy={busy}
+                        hideLabel="إخفاء من الملخص"
+                        showLabel="إظهار في الملخص"
+                        editLabel="تعديل"
+                        deleteLabel="حذف"
+                        onToggleVisibility={
+                          onToggleVisibility
+                            ? () =>
+                                void onToggleVisibility(
+                                  'memorization',
+                                  id,
+                                  hiddenInMemorizeOnly,
+                                  'memorize',
+                                )
+                            : undefined
+                        }
+                        onEdit={() => setEditingMemId(id)}
+                        onDelete={() => void onDelete('memorization', id)}
+                      />
                     </div>
                     <BookSegments body={String(item.body ?? '')} />
                   </li>
@@ -227,6 +280,7 @@ export function ReviewWysiwygTab({
           focusNodeId={focusTarget?.entity === 'mindmap' ? focusTarget.itemId : null}
           onSaveMeta={onSaveMeta}
           onSaveNode={onSave}
+          onToggleVisibilityNode={onToggleVisibility}
           onDeleteNode={onDelete}
         />
       ) : (
@@ -251,6 +305,18 @@ export function ReviewWysiwygTab({
                 const savedId = await onSave('flashcard', editingCardId ?? null, vals)
                 if (savedId) setEditingCardId(undefined)
               }}
+              onToggleVisibility={
+                editingCardId && onToggleVisibility
+                  ? async () => {
+                      const rawCard = sortedCards.find((c) => String(c.id) === editingCardId)
+                      await onToggleVisibility(
+                        'flashcard',
+                        editingCardId,
+                        rawCard?.status === 'archived',
+                      )
+                    }
+                  : undefined
+              }
               onDelete={
                 editingCardId
                   ? async () => {
@@ -267,7 +333,10 @@ export function ReviewWysiwygTab({
               flipped={flipped}
               onToggleFlip={() => setFlipped((prev) => !prev)}
               badge={{
-                label: STATUS_LABELS[String(currentCard.status)] ?? String(currentCard.status),
+                label:
+                  currentCard.status === 'archived'
+                    ? 'مخفية عن الطالب'
+                    : (STATUS_LABELS[String(currentCard.status)] ?? String(currentCard.status)),
                 tone: STATUS_TONES[String(currentCard.status)] ?? 'neutral',
               }}
               secondaryBadge={currentCard.card_type ? String(currentCard.card_type) : 'بدون تصنيف'}
@@ -275,13 +344,26 @@ export function ReviewWysiwygTab({
               enableSpaceShortcut={false}
               footer={
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                  <Button
-                    size="sm"
-                    tone="secondary"
-                    onClick={() => setEditingCardId(String(currentCard.id))}
-                  >
-                    تعديل البطاقة مباشرة
-                  </Button>
+                  <ItemVisibilityActions
+                    hidden={currentCard.status === 'archived'}
+                    busy={busy}
+                    hideLabel="إخفاء البطاقة"
+                    showLabel="إظهار البطاقة"
+                    editLabel="تعديل البطاقة مباشرة"
+                    deleteLabel="حذف البطاقة"
+                    onToggleVisibility={
+                      onToggleVisibility
+                        ? () =>
+                            void onToggleVisibility(
+                              'flashcard',
+                              String(currentCard.id),
+                              currentCard.status === 'archived',
+                            )
+                        : undefined
+                    }
+                    onEdit={() => setEditingCardId(String(currentCard.id))}
+                    onDelete={() => void onDelete('flashcard', String(currentCard.id))}
+                  />
                   <div className="flex gap-2">
                     <Button
                       size="sm"

@@ -67,7 +67,8 @@ export async function loadUnitHeaderSummary(args: {
       .from('unit_sections')
       .select('id', { count: 'exact', head: true })
       .eq('unit_id', unitId)
-      .eq('is_deleted', false),
+      .eq('is_deleted', false)
+      .in('status', statuses),
     supabase
       .from('user_section_progress')
       .select('section_id', { count: 'exact', head: true })

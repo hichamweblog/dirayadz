@@ -979,6 +979,8 @@ export type Database = {
           node_ids: string[]
           position: number
           status: 'draft' | 'in_review' | 'published' | 'archived'
+          show_in_lesson: boolean
+          show_in_memorize: boolean
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -995,6 +997,8 @@ export type Database = {
           node_ids: string[]
           position: number
           status: 'draft' | 'in_review' | 'published' | 'archived'
+          show_in_lesson: boolean
+          show_in_memorize: boolean
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1011,6 +1015,8 @@ export type Database = {
           node_ids: string[]
           position: number
           status: 'draft' | 'in_review' | 'published' | 'archived'
+          show_in_lesson: boolean
+          show_in_memorize: boolean
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1027,6 +1033,7 @@ export type Database = {
           memorization_id: string | null
           node_ids: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1040,6 +1047,7 @@ export type Database = {
           memorization_id: string | null
           node_ids: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1053,6 +1061,7 @@ export type Database = {
           memorization_id: string | null
           node_ids: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1480,6 +1489,7 @@ export type Database = {
           usage: string[]
           primary_node_id: string | null
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1496,6 +1506,7 @@ export type Database = {
           usage: string[]
           primary_node_id: string | null
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1512,6 +1523,7 @@ export type Database = {
           usage: string[]
           primary_node_id: string | null
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1613,6 +1625,7 @@ export type Database = {
           body: string
           keywords: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1624,6 +1637,7 @@ export type Database = {
           body: string
           keywords: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1635,6 +1649,7 @@ export type Database = {
           body: string
           keywords: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1649,6 +1664,7 @@ export type Database = {
           body: string
           keywords: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1660,6 +1676,7 @@ export type Database = {
           body: string
           keywords: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1671,6 +1688,7 @@ export type Database = {
           body: string
           keywords: string[]
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1685,6 +1703,7 @@ export type Database = {
           intro: string | null
           learning_objective: string | null
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1696,6 +1715,7 @@ export type Database = {
           intro: string | null
           learning_objective: string | null
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -1707,6 +1727,7 @@ export type Database = {
           intro: string | null
           learning_objective: string | null
           position: number
+          status: 'draft' | 'in_review' | 'published' | 'archived'
           is_deleted: boolean
           created_at: string
           updated_at: string
@@ -2269,6 +2290,15 @@ p_id: string
 p_is_new: boolean
 p_values: Json
 p_expected_updated_at?: string | null
+        }
+        Returns: Json
+      }
+      cms_set_item_visibility: {
+        Args: {
+p_entity: string
+p_id: string
+p_scope?: string
+p_visible?: boolean
         }
         Returns: Json
       }

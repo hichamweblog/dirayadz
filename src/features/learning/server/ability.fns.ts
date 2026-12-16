@@ -70,7 +70,8 @@ export const getUnitAbilityFn = createServerFn({ method: 'GET' })
           .from('unit_sections')
           .select('id')
           .eq('unit_id', data.unitId)
-          .eq('is_deleted', false),
+          .eq('is_deleted', false)
+          .in('status', statuses),
         context.supabase
           .from('user_section_progress')
           .select('section_id')

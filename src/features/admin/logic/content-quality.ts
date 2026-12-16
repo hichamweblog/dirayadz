@@ -45,8 +45,10 @@ export function qualityIssues(data: QualityInput) {
   }
   const keys = new Map(data.answerKeys.map((k) => [k.practice_id, k]))
   const models = new Map(data.modelAnswers.map((a) => [a.sub_question_id, a]))
-  for (const row of data.texts)
+  for (const row of data.texts) {
+    if (row.status === 'archived') continue
     if (missing(row.reference) && !(row.surah && row.ayah)) flag(row, 'religious_text', 'reference')
+  }
   for (const p of data.practice) {
     if (p.status === 'archived') continue
     const key = keys.get(p.id)
@@ -90,7 +92,7 @@ export function qualityIssues(data: QualityInput) {
       flag(mem, 'memorization', 'hiddenPhrases')
     }
   }
-  const mmNodes = data.mindmapNodes ?? []
+  const mmNodes = (data.mindmapNodes ?? []).filter((n) => n.status !== 'archived')
   const parentSet = new Set(
     mmNodes.map((n) => (typeof n.parent_id === 'string' ? n.parent_id : '')).filter(Boolean),
   )

@@ -134,6 +134,7 @@ export function AuthoringStudio({
               focusTarget={focusTarget}
               onSave={mutations.saveEntity}
               onDelete={mutations.deleteEntity}
+              onToggleVisibility={mutations.toggleEntityVisibility}
             />
           </div>
         ) : studio.mode === 'memorize' ? (
@@ -149,6 +150,7 @@ export function AuthoringStudio({
             onSaveMeta={mutations.saveMindmapMeta}
             onSave={mutations.saveEntity}
             onDelete={mutations.deleteEntity}
+            onToggleVisibility={mutations.toggleEntityVisibility}
           />
         ) : studio.mode === 'practice' ? (
           <PracticeWysiwygTab
@@ -160,6 +162,7 @@ export function AuthoringStudio({
             busy={mutations.busy}
             onSave={mutations.saveEntity}
             onDelete={mutations.deleteEntity}
+            onToggleVisibility={mutations.toggleEntityVisibility}
           />
         ) : studio.mode === 'exam' ? (
           <ExamWysiwygTab
@@ -171,6 +174,7 @@ export function AuthoringStudio({
             busy={mutations.busy}
             onSave={mutations.saveEntity}
             onDelete={mutations.deleteEntity}
+            onToggleVisibility={mutations.toggleEntityVisibility}
           />
         ) : studio.mode === 'reference' ? (
           <ReferenceLayerTab unitId={unit.id} />

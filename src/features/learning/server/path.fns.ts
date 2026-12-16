@@ -14,15 +14,15 @@ export const getPathFn = createServerFn({ method: 'GET' })
       const { unit, accessible, season, isOwner } = await loadUnitAccess(db, userId, unitId)
       const base = { unitId, unitTitle: unit.title_ar }
       if (!accessible || !season) return actionSuccess({ ...base, accessible: false as const })
+      const statuses = visibleStatuses(isOwner)
       const sections = await db
         .from('unit_sections')
         .select('id,title,unit_id')
         .eq('unit_id', unitId)
         .eq('is_deleted', false)
+        .in('status', statuses)
         .order('position')
       if (sections.error) throw toAppError(sections.error)
-
-      const statuses = visibleStatuses(isOwner)
       const [
         done,
         progress,

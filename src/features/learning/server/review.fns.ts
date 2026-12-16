@@ -161,6 +161,7 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
           .select('id, parent_id, title, summary_content, memorization_id, node_ids, position')
           .eq('mindmap_id', mindmapId)
           .eq('is_deleted', false)
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('memorization_summaries')
@@ -169,6 +170,7 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
           )
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
+          .eq('show_in_memorize', true)
           .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase

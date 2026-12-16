@@ -10,6 +10,7 @@ import type { ReligiousText } from '#/features/learning/server/lesson.fns'
 import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { BookFormatToolbar } from './BookFormatToolbar'
 import { type CmsRow, type FormState, text } from './form-state'
+import { ItemVisibilityActions } from './ItemVisibilityActions'
 
 export function InlineTextBlockEditor({
   entity,
@@ -17,7 +18,11 @@ export function InlineTextBlockEditor({
   initialValues,
   sections,
   busy,
+  hidden,
+  hideLabel,
+  showLabel,
   onSave,
+  onToggleVisibility,
   onDelete,
   onCancel,
 }: {
@@ -26,7 +31,11 @@ export function InlineTextBlockEditor({
   initialValues: FormState
   sections: CmsRow[]
   busy: boolean
+  hidden?: boolean
+  hideLabel?: string
+  showLabel?: string
   onSave: (values: FormState) => Promise<void>
+  onToggleVisibility?: () => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
@@ -34,6 +43,7 @@ export function InlineTextBlockEditor({
   const [livePreview, setLivePreview] = useState(true)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const body = text(values, 'body')
+  const isHidden = hidden ?? text(values, 'status') === 'archived'
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
 
   return (
@@ -98,6 +108,26 @@ export function InlineTextBlockEditor({
                 />
                 عنصر مفاهيمي رسمي مقرر (يظهر في تبويب «احفظ»)
               </label>
+              <div className="flex flex-wrap gap-4 pt-1">
+                <label className="flex min-h-12 items-center gap-2.5 text-[15px] font-semibold text-text">
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5"
+                    checked={values.showInLesson !== false}
+                    onChange={(event) => update('showInLesson', event.target.checked)}
+                  />
+                  يظهر في الشرح (1. افهم)
+                </label>
+                <label className="flex min-h-12 items-center gap-2.5 text-[15px] font-semibold text-text">
+                  <input
+                    type="checkbox"
+                    className="h-5 w-5"
+                    checked={values.showInMemorize !== false}
+                    onChange={(event) => update('showInMemorize', event.target.checked)}
+                  />
+                  يظهر في الملخص (2. احفظ)
+                </label>
+              </div>
             </div>
           ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
@@ -174,10 +204,15 @@ export function InlineTextBlockEditor({
             إلغاء
           </Button>
         </div>
-        {editingId && onDelete ? (
-          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
-            حذف
-          </Button>
+        {editingId ? (
+          <ItemVisibilityActions
+            hidden={isHidden}
+            busy={busy}
+            hideLabel={hideLabel}
+            showLabel={showLabel}
+            onToggleVisibility={onToggleVisibility ? () => void onToggleVisibility() : undefined}
+            onDelete={onDelete ? () => void onDelete() : undefined}
+          />
         ) : null}
       </div>
     </div>
@@ -189,6 +224,7 @@ export function InlineSectionHeaderEditor({
   initialValues,
   busy,
   onSave,
+  onToggleVisibility,
   onDelete,
   onCancel,
 }: {
@@ -196,6 +232,7 @@ export function InlineSectionHeaderEditor({
   initialValues: FormState
   busy: boolean
   onSave: (values: FormState) => Promise<void>
+  onToggleVisibility?: () => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
@@ -206,10 +243,11 @@ export function InlineSectionHeaderEditor({
     onCancel,
   )
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
+  const isHidden = text(values, 'status') === 'archived'
 
   return (
     <div className="space-y-3 rounded-card border-2 border-text bg-surface-soft p-4">
-      <div className="grid gap-3 md:grid-cols-[1fr_110px]">
+      <div className="grid gap-3 md:grid-cols-[1fr_140px_110px]">
         <Field label="عنوان العنصر / القسم">
           <input
             className={inputClass}
@@ -217,6 +255,16 @@ export function InlineSectionHeaderEditor({
             onChange={(event) => update('title', event.target.value)}
             placeholder="مثال: أولاً: مفهوم العقيدة الإسلامية"
           />
+        </Field>
+        <Field label="الحالة في الشرح">
+          <select
+            className={inputClass}
+            value={text(values, 'status') || 'published'}
+            onChange={(event) => update('status', event.target.value)}
+          >
+            <option value="published">ظاهر للطالب</option>
+            <option value="archived">مخفي عن الطالب</option>
+          </select>
         </Field>
         <Field label="الترتيب">
           <input
@@ -244,10 +292,16 @@ export function InlineSectionHeaderEditor({
             إلغاء
           </Button>
         </div>
-        {editingId && onDelete ? (
-          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
-            حذف القسم
-          </Button>
+        {editingId ? (
+          <ItemVisibilityActions
+            hidden={isHidden}
+            busy={busy}
+            hideLabel="إخفاء القسم"
+            showLabel="إظهار القسم"
+            deleteLabel="حذف القسم"
+            onToggleVisibility={onToggleVisibility ? () => void onToggleVisibility() : undefined}
+            onDelete={onDelete ? () => void onDelete() : undefined}
+          />
         ) : null}
       </div>
     </div>
@@ -262,6 +316,7 @@ export function InlineSimpleItemCard({
   busy,
   onStartEdit,
   onSave,
+  onToggleVisibility,
   onDelete,
   onCancel,
 }: {
@@ -272,6 +327,7 @@ export function InlineSimpleItemCard({
   busy: boolean
   onStartEdit: () => void
   onSave: (values: FormState) => Promise<void>
+  onToggleVisibility?: () => void
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
@@ -287,11 +343,13 @@ export function InlineSimpleItemCard({
       ayah: rawRow?.ayah ?? null,
       sourceKind: rawRow?.source_kind ?? rawRow?.kind ?? 'quran',
       position: Number(rawRow?.position ?? 0),
+      status: rawRow?.status ?? 'published',
     },
     onCancel,
   )
 
   const update = (key: string, nextVal: unknown) => setValues({ ...values, [key]: nextVal })
+  const isRowHidden = rawRow?.status === 'archived'
 
   if (isEditing) {
     return (
@@ -350,7 +408,7 @@ export function InlineSimpleItemCard({
             onChange={(event) => update('body', event.target.value)}
           />
         </Field>
-        <div className="flex flex-wrap justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-2">
             <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
               حفظ
@@ -359,10 +417,13 @@ export function InlineSimpleItemCard({
               إلغاء
             </Button>
           </div>
-          {rawRow && onDelete ? (
-            <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
-              حذف
-            </Button>
+          {rawRow ? (
+            <ItemVisibilityActions
+              hidden={text(values, 'status') === 'archived'}
+              busy={busy}
+              onToggleVisibility={onToggleVisibility}
+              onDelete={onDelete ? () => void onDelete() : undefined}
+            />
           ) : null}
         </div>
       </div>
@@ -370,15 +431,23 @@ export function InlineSimpleItemCard({
   }
 
   return (
-    <div className="group relative rounded-control border-2 border-transparent p-2 transition hover:border-border hover:bg-surface">
-      <div className="mb-1 flex justify-end">
-        <button
-          type="button"
-          onClick={onStartEdit}
-          className="min-h-8 rounded-control border-2 border-border bg-surface px-2.5 text-[13px] font-semibold text-primary hover:bg-surface-soft"
-        >
-          تعديل
-        </button>
+    <div
+      className={`group relative rounded-control border-2 p-2.5 transition ${
+        isRowHidden
+          ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+          : 'border-transparent hover:border-border hover:bg-surface'
+      }`}
+    >
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div>{isRowHidden ? <Badge tone="neutral">مخفي عن الطالب</Badge> : null}</div>
+        <ItemVisibilityActions
+          hidden={isRowHidden}
+          busy={busy}
+          onToggleVisibility={rawRow ? onToggleVisibility : undefined}
+          editLabel="تعديل"
+          onEdit={onStartEdit}
+          onDelete={rawRow && onDelete ? () => void onDelete() : undefined}
+        />
       </div>
       {entity === 'religious_text' && item.textObj ? (
         <ScripturalSourceCard source={item.textObj} />
@@ -392,19 +461,45 @@ export function InlineSimpleItemCard({
   )
 }
 
-export function EditableStatusRibbon({ status, onEdit }: { status?: string; onEdit: () => void }) {
+export function EditableStatusRibbon({
+  status,
+  hidden,
+  hiddenLabel,
+  hideLabel,
+  showLabel,
+  busy,
+  onToggleVisibility,
+  onEdit,
+  onDelete,
+}: {
+  status?: string
+  hidden?: boolean
+  hiddenLabel?: string
+  hideLabel?: string
+  showLabel?: string
+  busy?: boolean
+  onToggleVisibility?: () => void
+  onEdit: () => void
+  onDelete?: () => void
+}) {
+  const isHidden = hidden ?? status === 'archived'
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      {status ? (
+      {isHidden ? (
+        <Badge tone="neutral">{hiddenLabel ?? 'مخفي عن الطالب'}</Badge>
+      ) : status ? (
         <Badge tone={STATUS_TONES[status] ?? 'neutral'}>{STATUS_LABELS[status] ?? status}</Badge>
       ) : null}
-      <button
-        type="button"
-        onClick={onEdit}
-        className="min-h-8 rounded-control border-2 border-border bg-surface px-2.5 text-[13px] font-bold text-primary hover:bg-surface-soft"
-      >
-        تعديل مباشر
-      </button>
+      <ItemVisibilityActions
+        hidden={isHidden}
+        busy={busy}
+        hideLabel={hideLabel}
+        showLabel={showLabel}
+        editLabel="تعديل مباشر"
+        onToggleVisibility={onToggleVisibility}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
     </div>
   )
 }

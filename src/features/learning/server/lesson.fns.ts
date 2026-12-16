@@ -152,7 +152,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
       ] = await Promise.all([
         context.supabase
           .from('unit_sections')
-          .select('id, title, intro, position')
+          .select('id, title, intro, position, status')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .order('position', { ascending: true }),
@@ -167,7 +167,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .order('position', { ascending: true }),
         context.supabase
           .from('memorization_summaries')
-          .select('id, section_id, body, emphasis, node_ids, position, status')
+          .select('id, section_id, body, emphasis, node_ids, position, status, show_in_lesson')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
           .in('status', statuses)
@@ -190,21 +190,24 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           .order('position', { ascending: true }),
         context.supabase
           .from('religious_texts')
-          .select('id, kind, body, reference, surah, ayah, primary_node_id, position')
+          .select('id, kind, body, reference, surah, ayah, primary_node_id, position, status')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('unit_rules')
-          .select('id, title, body, keywords, position')
+          .select('id, title, body, keywords, position, status')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('unit_benefits')
-          .select('id, title, body, keywords, position')
+          .select('id, title, body, keywords, position, status')
           .eq('unit_id', data.unitId)
           .eq('is_deleted', false)
+          .in('status', statuses)
           .order('position', { ascending: true }),
         context.supabase
           .from('user_unit_progress')
@@ -297,37 +300,60 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         rawBlocksData = (blocksExtended.data ?? []) as Array<Record<string, unknown>>
       }
 
+      const hiddenSectionIds = new Set(
+        (sections.data ?? [])
+          .filter((row) => !statuses.includes(row.status as (typeof statuses)[number]))
+          .map((row) => row.id),
+      )
+      const visibleSectionRows = (sections.data ?? []).filter(
+        (row) => !hiddenSectionIds.has(row.id),
+      )
+      const isVisibleInSection = (sectionId: string | null) =>
+        !sectionId || !hiddenSectionIds.has(sectionId)
+
+      rawBlocksData = rawBlocksData.filter(
+        (row) => typeof row.section_id !== 'string' || !hiddenSectionIds.has(row.section_id),
+      )
+
       const linked = sectionLinks(
         data.unitId,
         nodes.data ?? [],
-        sections.data?.map((s) => s.id) ?? [],
+        visibleSectionRows.map((s) => s.id),
       )
 
-      const mappedSections: LessonSection[] = (sections.data ?? []).map((row) => ({
+      const mappedSections: LessonSection[] = visibleSectionRows.map((row) => ({
         practiceId: checks.data?.find((p) => linked([p.primary_node_id]).includes(row.id))?.id,
         id: row.id,
         title: row.title,
         intro: row.intro,
       }))
 
-      const mappedTables: ContentTable[] = (tables.data ?? []).map((row) => ({
-        id: row.id,
-        sectionId: row.section_id,
-        tableType: row.table_type,
-        title: row.title,
-        header: asStringArray(row.header),
-        rows: asRows(row.rows),
-        isComparison: row.is_comparison_matrix,
-      }))
+      const visibleMemorizationRows = (memorization.data ?? []).filter(
+        (row) => row.show_in_lesson !== false,
+      )
 
-      const mappedDistinctions: DistinctionTable[] = (distinctionTables.data ?? []).map((row) => ({
-        id: row.id,
-        sectionId: row.section_id,
-        title: row.title,
-        columns: asStringArray(row.columns),
-        rows: asRecordRows(row.rows),
-        goldenRule: row.golden_rule,
-      }))
+      const mappedTables: ContentTable[] = (tables.data ?? [])
+        .filter((row) => isVisibleInSection(row.section_id))
+        .map((row) => ({
+          id: row.id,
+          sectionId: row.section_id,
+          tableType: row.table_type,
+          title: row.title,
+          header: asStringArray(row.header),
+          rows: asRows(row.rows),
+          isComparison: row.is_comparison_matrix,
+        }))
+
+      const mappedDistinctions: DistinctionTable[] = (distinctionTables.data ?? [])
+        .filter((row) => isVisibleInSection(row.section_id))
+        .map((row) => ({
+          id: row.id,
+          sectionId: row.section_id,
+          title: row.title,
+          columns: asStringArray(row.columns),
+          rows: asRecordRows(row.rows),
+          goldenRule: row.golden_rule,
+        }))
 
       const mappedTexts: ReligiousText[] = (texts.data ?? []).map((row) => ({
         id: row.id,
@@ -412,7 +438,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
         stages: rawStages,
         blocks: rawElements,
         relations: rawRelations,
-        memorization: (memorization.data ?? []).map((m) => ({
+        memorization: visibleMemorizationRows.map((m) => ({
           id: m.id,
           sectionId: m.section_id,
           body: m.body,
@@ -420,27 +446,31 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
           position: m.position,
           status: m.status,
         })),
-        tables: (tables.data ?? []).map((t) => ({
-          id: t.id,
-          sectionId: t.section_id,
-          title: t.title,
-          header: asStringArray(t.header),
-          rows: asRows(t.rows),
-          nodeIds: asStringArray(t.node_ids),
-          position: t.position,
-          status: t.status,
-        })),
-        distinctionTables: (distinctionTables.data ?? []).map((d) => ({
-          id: d.id,
-          sectionId: d.section_id,
-          title: d.title,
-          columns: asStringArray(d.columns),
-          rows: asRows(d.rows),
-          goldenRule: d.golden_rule,
-          nodeIds: asStringArray(d.node_ids),
-          position: d.position,
-          status: d.status,
-        })),
+        tables: (tables.data ?? [])
+          .filter((t) => isVisibleInSection(t.section_id))
+          .map((t) => ({
+            id: t.id,
+            sectionId: t.section_id,
+            title: t.title,
+            header: asStringArray(t.header),
+            rows: asRows(t.rows),
+            nodeIds: asStringArray(t.node_ids),
+            position: t.position,
+            status: t.status,
+          })),
+        distinctionTables: (distinctionTables.data ?? [])
+          .filter((d) => isVisibleInSection(d.section_id))
+          .map((d) => ({
+            id: d.id,
+            sectionId: d.section_id,
+            title: d.title,
+            columns: asStringArray(d.columns),
+            rows: asRows(d.rows),
+            goldenRule: d.golden_rule,
+            nodeIds: asStringArray(d.node_ids),
+            position: d.position,
+            status: d.status,
+          })),
         texts: (texts.data ?? []).map((t) => ({
           id: t.id,
           kind: t.kind,
@@ -514,7 +544,7 @@ export const getUnitLessonFn = createServerFn({ method: 'GET' })
             body: String(row.body ?? ''),
             emphasis: asEmphasis(row.emphasis),
           })),
-        memorization: (memorization.data ?? []).map((row) => ({
+        memorization: visibleMemorizationRows.map((row) => ({
           id: row.id,
           body: row.body,
           emphasis: asEmphasis(row.emphasis),

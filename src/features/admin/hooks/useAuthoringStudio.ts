@@ -80,6 +80,150 @@ function initialStudioMode(initialEntity?: CmsEntity | null): StudioMode {
   return 'understand'
 }
 
+const PREVIEW_VISIBLE_STATUSES = new Set(['published', 'draft', 'in_review'])
+
+function isPreviewVisibleRow(row: CmsRow): boolean {
+  return typeof row.status !== 'string' || PREVIEW_VISIBLE_STATUSES.has(row.status)
+}
+
+export function buildPreviewLesson(
+  unit: StudioUnitHeader,
+  sections: CmsRow[],
+  payload: Pick<
+    StudioPayload,
+    'blocks' | 'memorization' | 'tables' | 'distinctionTables' | 'texts' | 'rules' | 'benefits'
+  >,
+): LessonData {
+  const hiddenSectionIds = new Set(
+    sections.filter((row) => !isPreviewVisibleRow(row)).map((row) => String(row.id)),
+  )
+  const visibleSections = sections.filter((row) => !hiddenSectionIds.has(String(row.id)))
+  const belongsToVisibleSection = (row: CmsRow) =>
+    typeof row.section_id !== 'string' || !hiddenSectionIds.has(row.section_id)
+
+  return {
+    unitId: unit.id,
+    unitTitle: unit.title_ar,
+    scope: `preview:${unit.id}`,
+    officialUnitNumbers: unit.official_unit_numbers ?? [],
+    objective: unit.learning_objective ?? null,
+    videoUrl: unit.video_url ?? null,
+    sections: toLessonSections(visibleSections),
+    blocks: toLessonBlocks(
+      payload.blocks.filter((row) => isPreviewVisibleRow(row) && belongsToVisibleSection(row)),
+    ),
+    memorization: sortCmsRows(
+      payload.memorization.filter(
+        (row) => isPreviewVisibleRow(row) && row.show_in_lesson !== false,
+      ),
+    ).map((row) => ({
+      id: String(row.id),
+      body: String(row.body ?? ''),
+      emphasis: [],
+    })),
+    tables: toContentTables(
+      payload.tables.filter((row) => isPreviewVisibleRow(row) && belongsToVisibleSection(row)),
+    ),
+    distinctionTables: toDistinctionTables(
+      payload.distinctionTables.filter(
+        (row) => isPreviewVisibleRow(row) && belongsToVisibleSection(row),
+      ),
+    ),
+    texts: toReligiousTexts(payload.texts.filter(isPreviewVisibleRow)),
+    rules: toEnrichmentItems(payload.rules.filter(isPreviewVisibleRow)),
+    benefits: toEnrichmentItems(payload.benefits.filter(isPreviewVisibleRow)),
+    readingCompletedAt: null,
+    completedSectionIds: [],
+    lastItemId: null,
+  }
+}
+
+export function buildPreviewReview(
+  unit: Pick<StudioUnitHeader, 'title_ar'>,
+  payload: Pick<StudioPayload, 'memorization' | 'mindmap' | 'mindmapNodes' | 'flashcards'>,
+) {
+  const mappedMem: Array<MemorizationView & { nodeIds: string[] }> = sortCmsRows(
+    payload.memorization.filter(
+      (row) => isPreviewVisibleRow(row) && row.show_in_memorize !== false,
+    ),
+  ).map((row) => ({
+    id: String(row.id),
+    title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : null,
+    body: String(row.body ?? ''),
+    isOfficialConceptual: row.is_official_conceptual !== false,
+    hiddenPhrases: Array.isArray(row.hidden_phrases)
+      ? row.hidden_phrases.map((p) => String(p ?? '')).filter(Boolean)
+      : [],
+    nodeIds: Array.isArray(row.node_ids) ? row.node_ids.map((x) => String(x)) : [],
+  }))
+
+  const officialMem: MemorizationView[] = mappedMem
+    .filter((row) => row.isOfficialConceptual)
+    .map(({ id, title, body, isOfficialConceptual, hiddenPhrases }) => ({
+      id,
+      title,
+      body,
+      isOfficialConceptual,
+      hiddenPhrases,
+    }))
+
+  const memById = new Map(mappedMem.map((m) => [m.id, { title: m.title, body: m.body }]))
+  const memByNodeId = new Map<string, string[]>()
+  for (const m of mappedMem) {
+    const txt = m.title ? `${m.title}\n${m.body}` : m.body
+    for (const nId of m.nodeIds) {
+      const list = memByNodeId.get(nId)
+      if (list) list.push(txt)
+      else memByNodeId.set(nId, [txt])
+    }
+  }
+
+  const mindmapNodes: MindmapNodeView[] = sortCmsRows(
+    payload.mindmapNodes.filter(isPreviewVisibleRow),
+  ).map((node) => {
+    const nodeIds = Array.isArray(node.node_ids) ? node.node_ids.map((x) => String(x)) : []
+    const rawSummary =
+      typeof node.summary_content === 'string' && node.summary_content.trim()
+        ? node.summary_content.trim()
+        : null
+    const memorizationId =
+      typeof node.memorization_id === 'string' && node.memorization_id.trim()
+        ? node.memorization_id.trim()
+        : null
+    return {
+      id: String(node.id),
+      parentId: typeof node.parent_id === 'string' ? node.parent_id : null,
+      title: String(node.title ?? ''),
+      memorizationId,
+      nodeIds,
+      summaryContent: resolveMindmapNodeSummary(
+        { summaryContent: rawSummary, memorizationId, nodeIds },
+        { memorizationById: memById, memorizationByNodeId: memByNodeId },
+      ),
+    }
+  })
+
+  const unitFlashcards: UnitFlashcardView[] = sortCmsRows(
+    payload.flashcards.filter(isPreviewVisibleRow),
+  ).map((card) => ({
+    id: String(card.id),
+    front: String(card.front ?? ''),
+    back: String(card.back ?? ''),
+  }))
+
+  return {
+    mindmap: payload.mindmap
+      ? {
+          title: String(payload.mindmap.title ?? `خريطة ${unit.title_ar}`),
+          rootTitle: String(payload.mindmap.root_title ?? unit.title_ar),
+          nodes: mindmapNodes,
+        }
+      : null,
+    memorization: officialMem,
+    unitFlashcards,
+  }
+}
+
 export function useAuthoringStudio({
   unit,
   sections,
@@ -95,121 +239,39 @@ export function useAuthoringStudio({
   const [previewViewport, setPreviewViewport] = useState<'mobile' | 'desktop'>('desktop')
   const [previewPillar, setPreviewPillar] = useState<PreviewPillar>('understand')
 
-  const previewLesson: LessonData = useMemo(() => {
-    return {
-      unitId: unit.id,
-      unitTitle: unit.title_ar,
-      scope: `preview:${unit.id}`,
-      officialUnitNumbers: unit.official_unit_numbers ?? [],
-      objective: unit.learning_objective ?? null,
-      videoUrl: unit.video_url ?? null,
-      sections: toLessonSections(sections),
-      blocks: toLessonBlocks(payload.blocks),
-      memorization: payload.memorization.map((row) => ({
-        id: String(row.id),
-        body: String(row.body ?? ''),
-        emphasis: [],
-      })),
-      tables: toContentTables(payload.tables),
-      distinctionTables: toDistinctionTables(payload.distinctionTables),
-      texts: toReligiousTexts(payload.texts),
-      rules: toEnrichmentItems(payload.rules),
-      benefits: toEnrichmentItems(payload.benefits),
-      readingCompletedAt: null,
-      completedSectionIds: [],
-      lastItemId: null,
-    }
-  }, [payload, sections, unit])
+  const previewLesson = useMemo(
+    () => buildPreviewLesson(unit, sections, payload),
+    [payload, sections, unit],
+  )
 
-  const previewReview = useMemo(() => {
-    const mappedMem: Array<MemorizationView & { nodeIds: string[] }> = payload.memorization.map(
-      (row) => ({
-        id: String(row.id),
-        title: typeof row.title === 'string' && row.title.trim() ? row.title.trim() : null,
-        body: String(row.body ?? ''),
-        isOfficialConceptual: row.is_official_conceptual !== false,
-        hiddenPhrases: Array.isArray(row.hidden_phrases)
-          ? row.hidden_phrases.map((p) => String(p ?? '')).filter(Boolean)
-          : [],
-        nodeIds: Array.isArray(row.node_ids) ? row.node_ids.map((x) => String(x)) : [],
-      }),
-    )
-
-    const officialMem: MemorizationView[] = mappedMem
-      .filter((row) => row.isOfficialConceptual)
-      .map(({ id, title, body, isOfficialConceptual, hiddenPhrases }) => ({
-        id,
-        title,
-        body,
-        isOfficialConceptual,
-        hiddenPhrases,
-      }))
-
-    const memById = new Map(mappedMem.map((m) => [m.id, { title: m.title, body: m.body }]))
-    const memByNodeId = new Map<string, string[]>()
-    for (const m of mappedMem) {
-      const txt = m.title ? `${m.title}\n${m.body}` : m.body
-      for (const nId of m.nodeIds) {
-        const list = memByNodeId.get(nId)
-        if (list) list.push(txt)
-        else memByNodeId.set(nId, [txt])
-      }
-    }
-
-    const mindmapNodes: MindmapNodeView[] = payload.mindmapNodes.map((node) => {
-      const nodeIds = Array.isArray(node.node_ids) ? node.node_ids.map((x) => String(x)) : []
-      const rawSummary =
-        typeof node.summary_content === 'string' && node.summary_content.trim()
-          ? node.summary_content.trim()
-          : null
-      const memorizationId =
-        typeof node.memorization_id === 'string' && node.memorization_id.trim()
-          ? node.memorization_id.trim()
-          : null
-      return {
-        id: String(node.id),
-        parentId: typeof node.parent_id === 'string' ? node.parent_id : null,
-        title: String(node.title ?? ''),
-        memorizationId,
-        nodeIds,
-        summaryContent: resolveMindmapNodeSummary(
-          { summaryContent: rawSummary, memorizationId, nodeIds },
-          { memorizationById: memById, memorizationByNodeId: memByNodeId },
-        ),
-      }
-    })
-
-    const unitFlashcards: UnitFlashcardView[] = payload.flashcards.map((card) => ({
-      id: String(card.id),
-      front: String(card.front ?? ''),
-      back: String(card.back ?? ''),
-    }))
-
-    return {
-      mindmap: payload.mindmap
-        ? {
-            title: String(payload.mindmap.title ?? `خريطة ${unit.title_ar}`),
-            rootTitle: String(payload.mindmap.root_title ?? unit.title_ar),
-            nodes: mindmapNodes,
-          }
-        : null,
-      memorization: officialMem,
-      unitFlashcards,
-    }
-  }, [
-    payload.flashcards,
-    payload.memorization,
-    payload.mindmap,
-    payload.mindmapNodes,
-    unit.title_ar,
-  ])
+  const previewReview = useMemo(
+    () =>
+      buildPreviewReview(
+        { title_ar: unit.title_ar },
+        {
+          memorization: payload.memorization,
+          mindmap: payload.mindmap,
+          mindmapNodes: payload.mindmapNodes,
+          flashcards: payload.flashcards,
+        },
+      ),
+    [
+      payload.flashcards,
+      payload.memorization,
+      payload.mindmap,
+      payload.mindmapNodes,
+      unit.title_ar,
+    ],
+  )
 
   const previewPractice: AdminPracticePreviewItem[] = useMemo(() => {
     const textById = new Map(toReligiousTexts(payload.texts).map((t) => [t.id, t]))
     const keyById = new Map(payload.answerKeys.map((k) => [String(k.practice_id), k]))
     const validModes = new Set<string>(ALL_SELECTION_MODES)
 
-    return sortCmsRows(payload.practice).map((row) => {
+    return sortCmsRows(
+      payload.practice.filter((row) => typeof row.status !== 'string' || row.status !== 'archived'),
+    ).map((row) => {
       const id = String(row.id)
       const rawMode = String(row.selection_mode ?? 'single')
       const selectionMode: PracticeSelectionMode = validModes.has(rawMode)
@@ -244,7 +306,9 @@ export function useAuthoringStudio({
     const textById = new Map(toReligiousTexts(payload.texts).map((t) => [t.id, t]))
     const modelBySub = new Map(payload.modelAnswers.map((m) => [String(m.sub_question_id), m]))
 
-    return sortCmsRows(payload.examQuestions).map((q) => {
+    return sortCmsRows(
+      payload.examQuestions.filter((q) => typeof q.status !== 'string' || q.status !== 'archived'),
+    ).map((q) => {
       const qId = String(q.id)
       const subs = sortCmsRows(
         payload.examSubQuestions.filter((s) => String(s.question_id) === qId),

@@ -1,12 +1,14 @@
 import { Button, Card, Field, inputClass } from '#/components/ui/primitives'
 import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { type FormState, text } from './form-state'
+import { ItemVisibilityActions } from './ItemVisibilityActions'
 
 export function FlashcardInlineEditor({
   editingId,
   initialValues,
   busy,
   onSave,
+  onToggleVisibility,
   onDelete,
   onCancel,
 }: {
@@ -14,6 +16,7 @@ export function FlashcardInlineEditor({
   initialValues: FormState
   busy: boolean
   onSave: (values: FormState) => Promise<void>
+  onToggleVisibility?: () => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
@@ -23,6 +26,7 @@ export function FlashcardInlineEditor({
     initialValues,
     onCancel,
   )
+  const isHidden = text(values, 'status') === 'archived'
 
   return (
     <Card className="space-y-3 border-2 border-primary bg-surface">
@@ -73,8 +77,8 @@ export function FlashcardInlineEditor({
           </select>
         </Field>
       </div>
-      <div className="flex flex-wrap justify-between gap-2 pt-1">
-        <div className="flex gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
             {busy ? 'جارٍ الحفظ…' : 'حفظ البطاقة'}
           </Button>
@@ -82,10 +86,16 @@ export function FlashcardInlineEditor({
             إلغاء
           </Button>
         </div>
-        {editingId && onDelete ? (
-          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
-            حذف البطاقة
-          </Button>
+        {editingId ? (
+          <ItemVisibilityActions
+            hidden={isHidden}
+            busy={busy}
+            hideLabel="إخفاء البطاقة"
+            showLabel="إظهار البطاقة"
+            deleteLabel="حذف البطاقة"
+            onToggleVisibility={onToggleVisibility ? () => void onToggleVisibility() : undefined}
+            onDelete={onDelete ? () => void onDelete() : undefined}
+          />
         ) : null}
       </div>
     </Card>

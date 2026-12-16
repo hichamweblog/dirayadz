@@ -9,6 +9,7 @@ import type { ReligiousText } from '#/features/learning/server/lesson.fns'
 import { useEditorialForm } from '../../hooks/use-editor-drafts'
 import { BookFormatToolbar } from './BookFormatToolbar'
 import { type FormState, text } from './form-state'
+import { ItemVisibilityActions } from './ItemVisibilityActions'
 import { ExamForm } from './PracticeAndExamForms'
 
 export function ExamInlineEditor({
@@ -17,6 +18,7 @@ export function ExamInlineEditor({
   texts,
   busy,
   onSave,
+  onToggleVisibility,
   onDelete,
   onCancel,
 }: {
@@ -25,6 +27,7 @@ export function ExamInlineEditor({
   texts: ReligiousText[]
   busy: boolean
   onSave: (values: FormState) => Promise<void>
+  onToggleVisibility?: () => Promise<void>
   onDelete?: () => Promise<void>
   onCancel: () => void
 }) {
@@ -41,6 +44,7 @@ export function ExamInlineEditor({
   const matchedText = selectedTextId ? texts.find((item) => item.id === selectedTextId) : null
   const passageText = text(values, 'passage')
   const promptText = text(values, 'prompt')
+  const isHidden = text(values, 'status') === 'archived'
 
   return (
     <div className="space-y-4">
@@ -105,10 +109,16 @@ export function ExamInlineEditor({
             إلغاء
           </Button>
         </div>
-        {editingId && onDelete ? (
-          <Button size="sm" tone="danger" disabled={busy} onClick={() => void onDelete()}>
-            حذف السؤال
-          </Button>
+        {editingId ? (
+          <ItemVisibilityActions
+            hidden={isHidden}
+            busy={busy}
+            hideLabel="إخفاء السؤال"
+            showLabel="إظهار السؤال"
+            deleteLabel="حذف السؤال"
+            onToggleVisibility={onToggleVisibility ? () => void onToggleVisibility() : undefined}
+            onDelete={onDelete ? () => void onDelete() : undefined}
+          />
         ) : null}
       </div>
     </div>

@@ -23,6 +23,7 @@ import {
 } from '#/features/learning/logic/interactive-practice'
 import { DuplicateQuestion } from './DuplicateQuestion'
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
+import { ItemVisibilityActions, type VisibilityToggleFn } from './ItemVisibilityActions'
 import { PracticeInlineEditor } from './PracticeInlineEditor'
 
 const KIND_LABELS: Record<string, string> = {
@@ -39,6 +40,7 @@ export function PracticeWysiwygTab({
   busy,
   focusItemId,
   onSave,
+  onToggleVisibility,
   onDelete,
 }: {
   practice: CmsRow[]
@@ -48,6 +50,7 @@ export function PracticeWysiwygTab({
   busy: boolean
   focusItemId: string | null
   onSave: (entity: CmsEntity, id: string | null, values: FormState) => Promise<string | null>
+  onToggleVisibility?: VisibilityToggleFn
   onDelete: (entity: CmsEntity, id: string) => Promise<boolean>
 }) {
   const sorted = sortCmsRows(practice)
@@ -250,7 +253,9 @@ export function PracticeWysiwygTab({
               className={`inline-flex h-10 min-w-10 items-center justify-center rounded-control border-2 px-2.5 text-[14px] font-bold tabular ${
                 idx === safeIndex
                   ? 'border-primary bg-primary text-on-primary'
-                  : 'border-border bg-surface text-text hover:bg-surface-soft'
+                  : item.status === 'archived'
+                    ? 'border-dashed border-muted bg-surface-tint text-muted hover:bg-surface-soft'
+                    : 'border-border bg-surface text-text hover:bg-surface-soft'
               }`}
             >
               {idx + 1}
@@ -275,6 +280,14 @@ export function PracticeWysiwygTab({
               const savedId = await onSave('practice', editing, vals)
               if (savedId) setEditing(undefined)
             }}
+            onToggleVisibility={
+              editing && onToggleVisibility
+                ? async () => {
+                    const rawItem = sorted.find((p) => String(p.id) === editing)
+                    await onToggleVisibility('practice', editing, rawItem?.status === 'archived')
+                  }
+                : undefined
+            }
             onDelete={
               editing
                 ? async () => {
@@ -286,7 +299,13 @@ export function PracticeWysiwygTab({
           />
         </Card>
       ) : current ? (
-        <Card className="space-y-4 border-2 border-primary/15">
+        <Card
+          className={`space-y-4 border-2 ${
+            current.status === 'archived'
+              ? 'border-dashed border-muted bg-surface-tint/70 opacity-85'
+              : 'border-primary/15'
+          }`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone="info">{KIND_LABELS[String(current.kind)] ?? String(current.kind)}</Badge>
@@ -297,16 +316,35 @@ export function PracticeWysiwygTab({
               </Badge>
               {current.skill ? <Badge>{String(current.skill)}</Badge> : null}
               <Badge tone={STATUS_TONES[String(current.status)] ?? 'neutral'}>
-                {STATUS_LABELS[String(current.status)] ?? String(current.status)}
+                {current.status === 'archived'
+                  ? 'مخفي عن الطالب'
+                  : (STATUS_LABELS[String(current.status)] ?? String(current.status))}
               </Badge>
               {!rowKey?.explanation || !String(rowKey.explanation).trim() ? (
                 <Badge tone="warning">بدون تعليل فوري</Badge>
               ) : null}
               {!current.primary_node_id ? <Badge tone="warning">غير مربوط بمفهوم</Badge> : null}
             </div>
-            <Button size="sm" tone="secondary" onClick={() => setEditing(String(current.id))}>
-              تعديل السؤال مباشرة
-            </Button>
+            <ItemVisibilityActions
+              hidden={current.status === 'archived'}
+              busy={busy}
+              hideLabel="إخفاء السؤال"
+              showLabel="إظهار السؤال"
+              editLabel="تعديل السؤال مباشرة"
+              deleteLabel="حذف السؤال"
+              onToggleVisibility={
+                onToggleVisibility
+                  ? () =>
+                      void onToggleVisibility(
+                        'practice',
+                        String(current.id),
+                        current.status === 'archived',
+                      )
+                  : undefined
+              }
+              onEdit={() => setEditing(String(current.id))}
+              onDelete={() => void onDelete('practice', String(current.id))}
+            />
           </div>
 
           {sourceText && !String(current.prompt ?? '').includes(sourceText.body.slice(0, 24)) ? (
