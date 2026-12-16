@@ -5,8 +5,10 @@ import { previewRevisionFn } from '../../server/content.fns'
 import type { CmsRow } from './form-state'
 
 const TABLE_ARABIC: Record<string, string> = {
-  unit_sections: 'أقسام الدرس',
-  lesson_blocks: 'فقرات الدرس',
+  unit_sections: 'محاور الدرس',
+  lesson_stages: 'مراحل التعلم',
+  lesson_blocks: 'عناصر الدرس',
+  content_relations: 'الروابط العلمية',
   memorization_summaries: 'ملخصات الحفظ',
   content_tables: 'الجداول',
   distinction_tables: 'جداول الفروق',

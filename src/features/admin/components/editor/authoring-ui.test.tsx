@@ -1,0 +1,222 @@
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vite-plus/test'
+
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ children, to }: { children: ReactNode; to?: string }) => (
+    <a href={to ?? '#'}>{children}</a>
+  ),
+  useRouter: () => ({
+    invalidate: async () => undefined,
+  }),
+}))
+
+import { PracticeForm } from '../cms/PracticeAndExamForms'
+import { ReviewMindmapEditor } from '../cms/ReviewMindmapEditor'
+import { UnitVideoBar } from '../cms/UnitVideoBar'
+import { AuthoringHeader } from './AuthoringHeader'
+import { StudentPreviewPane } from './StudentPreviewPane'
+
+const VERIFIED_QURAN = '﴿وَمَا خَلَقْتُ الْجِنَّ وَالإِنسَ إِلَّا لِيَعْبُدُونِ﴾'
+
+describe('4-pillar authoring studio UI rendering', () => {
+  it('renders AuthoringHeader with all 4 curriculum pillars, reference tab, and live student preview tab', () => {
+    const html = renderToStaticMarkup(
+      <AuthoringHeader
+        unitTitle="العقيدة الإسلامية وأثرها على الفرد والمجتمع"
+        status="published"
+        mode="understand"
+        counts={{ sections: 4, memorize: 12, practice: 8, exam: 3, nodes: 5 }}
+        onModeChange={() => undefined}
+        draftsCount={2}
+        revisionsCount={6}
+        showRevisions={false}
+        showMeta={false}
+        onToggleRevisions={() => undefined}
+        onToggleMeta={() => undefined}
+      />,
+    )
+
+    expect(html).toContain('1. افهم (4)')
+    expect(html).toContain('2. احفظ (12)')
+    expect(html).toContain('3. تدرب (8)')
+    expect(html).toContain('4. أجب بمنهجية (3)')
+    expect(html).toContain('المرجع (5)')
+    expect(html).toContain('معاينة الطالب الحية')
+    expect(html).toContain('2 تعديلات قيد التحرير')
+  })
+
+  it('renders UnitVideoBar inside Pillar 1 authoring', () => {
+    const html = renderToStaticMarkup(
+      <UnitVideoBar
+        initialVideoUrl="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        busy={false}
+        onSaveVideo={async () => true}
+      />,
+    )
+    expect(html).toContain('فيديو شرح الدرس')
+    expect(html).toContain('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+  })
+
+  it('renders StudentPreviewPane switching cleanly between Pillar 1 (افهم) and Pillar 2 (احفظ) with mobile viewport', () => {
+    const lessonData = {
+      unitId: 'U01',
+      unitTitle: 'العقيدة الإسلامية',
+      scope: 'preview:U01',
+      officialUnitNumbers: [1],
+      objective: 'فهم أثر العقيدة',
+      videoUrl: null,
+      sections: [{ id: 'S1', title: 'أولاً: المفهوم', intro: null }],
+      blocks: [
+        {
+          id: 'B0',
+          sectionId: 'S1',
+          kind: 'narrative' as const,
+          body: `الشاهد الشرعي: ${VERIFIED_QURAN}`,
+          emphasis: [],
+        },
+        {
+          id: 'B1',
+          sectionId: 'S1',
+          kind: 'methodology' as const,
+          body: 'ركّز على الدليل مع وجه الاستدلال.',
+          emphasis: [],
+        },
+      ],
+      memorization: [],
+      tables: [],
+      distinctionTables: [],
+      texts: [
+        {
+          id: 'T1',
+          kind: 'quran' as const,
+          body: VERIFIED_QURAN,
+          reference: '[الذاريات: 56]',
+          surah: 'الذاريات',
+          ayah: '56',
+        },
+      ],
+      rules: [],
+      benefits: [],
+      readingCompletedAt: null,
+      completedSectionIds: [],
+      lastItemId: null,
+    }
+
+    const reviewPreview = {
+      mindmap: {
+        title: 'خريطة الوحدة',
+        rootTitle: 'العقيدة',
+        nodes: [
+          {
+            id: 'N1',
+            parentId: null,
+            title: 'التعريف',
+            summaryContent: 'الإيمان الجازم.',
+            memorizationId: null,
+            nodeIds: [],
+          },
+        ],
+      },
+      memorization: [
+        {
+          id: 'M1',
+          title: 'التعريف',
+          body: 'التصديق الجازم.',
+          isOfficialConceptual: true,
+          hiddenPhrases: ['التصديق'],
+        },
+      ],
+      unitFlashcards: [{ id: 'F1', front: 'سؤال', back: 'جواب' }],
+    }
+
+    const understandHtml = renderToStaticMarkup(
+      <StudentPreviewPane
+        unitId="U01"
+        lesson={lessonData}
+        review={reviewPreview}
+        pillar="understand"
+        onPillarChange={() => undefined}
+        viewport="mobile"
+        onViewportChange={() => undefined}
+      />,
+    )
+    expect(understandHtml).toContain('معاينة حية لتجربة الطالب')
+    expect(understandHtml).toContain('هاتف (375px)')
+    expect(understandHtml).toContain(VERIFIED_QURAN)
+    expect(understandHtml).toContain('منهجية الفهم وقواعد الإجابة')
+
+    const memorizeHtml = renderToStaticMarkup(
+      <StudentPreviewPane
+        unitId="U01"
+        lesson={lessonData}
+        review={reviewPreview}
+        pillar="memorize"
+        onPillarChange={() => undefined}
+        viewport="desktop"
+        onViewportChange={() => undefined}
+      />,
+    )
+    expect(memorizeHtml).toContain('2. احفظ — التثبيت والاسترجاع')
+    expect(memorizeHtml).toContain('ملخص الحفظ')
+    expect(memorizeHtml).toContain('الخريطة الذهنية')
+    expect(memorizeHtml).toContain('بطاقات المراجعة')
+  })
+
+  it('renders ReviewMindmapEditor with interactive content badge and PracticeForm fill_blank + interactive controls', () => {
+    const mindmapHtml = renderToStaticMarkup(
+      <ReviewMindmapEditor
+        unitTitle="العقيدة"
+        mindmap={{ id: 'MM1', title: 'خريطة', root_title: 'العقيدة' }}
+        mindmapNodes={[
+          {
+            id: 'N1',
+            parent_id: null,
+            title: 'تعريف العقيدة',
+            summary_content: 'شرح تفاعلي من الملخص',
+            position: 0,
+          },
+        ]}
+        memorization={[]}
+        busy={false}
+        focusNodeId={null}
+        onSaveMeta={async () => true}
+        onSaveNode={async () => 'N1'}
+        onDeleteNode={async () => true}
+      />,
+    )
+    expect(mindmapHtml).toContain('تعريف العقيدة')
+    expect(mindmapHtml).toContain('محتوى تفاعلي جاهز')
+    expect(mindmapHtml).toContain('معاينة تجربة الطالب للخريطة')
+
+    const practiceHtml = renderToStaticMarkup(
+      <PracticeForm
+        values={{
+          kind: 'practice',
+          selectionMode: 'fill_blank',
+          prompt: 'من أركان الإيمان الإيمان بـ ____.',
+          modelAnswer: 'القدر خيره وشره | القدر',
+          difficulty: 2,
+          position: 0,
+          status: 'draft',
+          choices: [],
+          correctChoiceIds: [],
+          selfCheckCriteria: [],
+          explanation: 'التوضيح',
+          primaryNodeId: null,
+          skill: null,
+          source: null,
+          countsForMastery: true,
+        }}
+        setValues={() => undefined}
+      />,
+    )
+    expect(practiceHtml).toContain('أكمل الفراغ (كتابة)')
+    expect(practiceHtml).toContain('القدر خيره وشره | القدر')
+    expect(practiceHtml).toContain('اختيار كل ما هو صحيح')
+    expect(practiceHtml).toContain('صواب أم خطأ')
+    expect(practiceHtml).toContain('أكمل الفراغات (بنك الكلمات)')
+    expect(practiceHtml).toContain('التصنيف والفرز')
+    expect(practiceHtml).toContain('الربط والمطابقة')
+  })
+})

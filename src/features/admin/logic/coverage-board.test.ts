@@ -106,4 +106,51 @@ describe('buildUnitRows', () => {
     expect(row?.blockedStages).toEqual([])
     expect(row?.coverage.servableStages.length).toBeGreaterThan(0)
   })
+
+  it('recognizes true_false and interactive practice answer specs in coverage calculation', () => {
+    const baseSection = boardFixture.units[0]?.sections[0]
+    if (!baseSection) throw new Error('missing fixture section')
+    const interactiveSection = {
+      ...baseSection,
+      practice: [
+        {
+          status: 'published',
+          selectionMode: 'true_false',
+          correctChoiceIds: ['true'],
+          modelAnswer: null,
+        },
+        {
+          status: 'published',
+          selectionMode: 'word_bank',
+          correctChoiceIds: [],
+          modelAnswer: null,
+          hasInteractiveKey: true,
+        },
+        {
+          status: 'published',
+          selectionMode: 'categorization',
+          correctChoiceIds: [],
+          modelAnswer: null,
+          hasInteractiveKey: false,
+        },
+      ],
+    }
+    const board = parseCoverageBoard({
+      units: [
+        {
+          id: 'U05',
+          title: 'تفاعلي',
+          status: 'published',
+          isFree: false,
+          sections: [interactiveSection],
+        },
+      ],
+      summaryCounts: {},
+      methodologyFrameworks: [],
+    })
+    const items = board.units[0]?.sections[0]?.practice ?? []
+    expect(items.map((i) => i.hasInteractiveKey)).toEqual([false, true, false])
+    const [row] = buildUnitRows(board)
+    expect(row?.coverage.stages.answer.level).not.toBe('missing')
+  })
 })

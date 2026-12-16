@@ -58,9 +58,12 @@ function AdminUnitEditorPage() {
         initialEntity={(search.entity as CmsEntity | undefined) ?? 'lesson_block'}
         initialItemId={search.itemId ?? null}
         payload={{
+          schemaExtended: payload.schemaExtended,
           nodes: payload.nodes,
           sections: payload.sections,
+          lessonStages: payload.lessonStages,
           blocks: payload.blocks,
+          contentRelations: payload.contentRelations,
           memorization: payload.memorization,
           flashcards: payload.flashcards,
           practice: payload.practice,

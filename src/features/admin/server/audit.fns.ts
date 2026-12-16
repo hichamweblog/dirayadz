@@ -234,7 +234,7 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
         status,
         count: orderCounts[index]?.count ?? 0,
       }))
-      const unitStatusCounts = { draft: 0, published: 0, archived: 0 }
+      const unitStatusCounts = { draft: 0, in_review: 0, published: 0, archived: 0 }
       for (const row of unitRows.data ?? []) unitStatusCounts[row.status] += 1
 
       const totalStudents = students.count ?? 0

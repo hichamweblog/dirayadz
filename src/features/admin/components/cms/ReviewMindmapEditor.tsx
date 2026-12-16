@@ -1,7 +1,10 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
+import { Badge, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import { sortCmsRows } from '#/features/admin/logic/wysiwyg'
+import { InteractiveMindmap } from '#/features/learning/components/InteractiveMindmap'
+import { resolveMindmapNodeSummary } from '#/features/learning/logic/mindmap'
+import type { MindmapNodeView } from '#/features/learning/server/review.fns'
 import { DraftContext, useEditorialForm } from '../../hooks/use-editor-drafts'
 import { blank, type CmsRow, type FormState, fromRow, text } from './form-state'
 
@@ -9,6 +12,7 @@ function MindmapNodeInlineEditor({
   editingId,
   initialValues,
   nodes,
+  memorization,
   busy,
   onSave,
   onDelete,
@@ -17,6 +21,7 @@ function MindmapNodeInlineEditor({
   editingId: string | null
   initialValues: FormState
   nodes: CmsRow[]
+  memorization: CmsRow[]
   busy: boolean
   onSave: (values: FormState) => Promise<void>
   onDelete?: () => Promise<void>
@@ -30,7 +35,7 @@ function MindmapNodeInlineEditor({
   )
 
   return (
-    <div className="my-2 space-y-2 rounded-control border-2 border-text bg-surface p-3 shadow-hard-sm">
+    <div className="my-2 space-y-3 rounded-control border-2 border-text bg-surface p-3.5 shadow-hard-sm">
       <div className="grid gap-2 md:grid-cols-[1fr_220px_90px]">
         <Field label="عنوان الفرع">
           <input
@@ -64,6 +69,38 @@ function MindmapNodeInlineEditor({
           />
         </Field>
       </div>
+
+      <Field label="ربط بعنصر من ملخص الحفظ (يُعرض عند عدم كتابة ملخص خاص للفرع)">
+        <select
+          className={inputClass}
+          value={text(values, 'memorizationId')}
+          onChange={(event) => setValues({ ...values, memorizationId: event.target.value || null })}
+        >
+          <option value="">بدون ربط مباشر ببطاقة ملخص</option>
+          {memorization.map((item) => {
+            const label =
+              typeof item.title === 'string' && item.title.trim()
+                ? item.title.trim()
+                : String(item.body ?? '').slice(0, 70)
+            return (
+              <option key={String(item.id)} value={String(item.id)}>
+                {label}
+              </option>
+            )
+          })}
+        </select>
+      </Field>
+
+      <Field label="المحتوى التفاعلي للفرع (يظهر للطالب فور الضغط عليه في الخريطة)">
+        <textarea
+          rows={4}
+          className={`${inputClass} min-h-24 leading-7`}
+          value={text(values, 'summaryContent')}
+          onChange={(event) => setValues({ ...values, summaryContent: event.target.value || null })}
+          placeholder="اكتب هنا خلاصة هذا العنصر كما ستظهر للطالب عند النقر عليه..."
+        />
+      </Field>
+
       <div className="flex flex-wrap justify-between gap-2">
         <div className="flex gap-2">
           <Button size="sm" disabled={busy} onClick={() => void onSave(values)}>
@@ -87,6 +124,7 @@ export function ReviewMindmapEditor({
   unitTitle,
   mindmap,
   mindmapNodes,
+  memorization = [],
   busy,
   focusNodeId,
   onSaveMeta,
@@ -96,6 +134,7 @@ export function ReviewMindmapEditor({
   unitTitle: string
   mindmap: CmsRow | null
   mindmapNodes: CmsRow[]
+  memorization?: CmsRow[]
   busy: boolean
   focusNodeId: string | null
   onSaveMeta: (data: {
@@ -124,6 +163,7 @@ export function ReviewMindmapEditor({
   const setMeta = (next: { title: string; rootTitle: string }) => store?.write('mindmap_meta', next)
 
   const [editingMeta, setEditingMeta] = useState(false)
+  const [previewStudentMap, setPreviewStudentMap] = useState(false)
   const [editingNodeId, setEditingNodeId] = useState<string | null>(focusNodeId)
   const [addingParentId, setAddingParentId] = useState<string | null | undefined>(undefined)
   const appliedFocusRef = useRef<string | null>(focusNodeId)
@@ -181,6 +221,7 @@ export function ReviewMindmapEditor({
         editingId={id}
         initialValues={initialValues}
         nodes={nodes}
+        memorization={memorization}
         busy={busy}
         onSave={async (values) => {
           const savedId = await onSaveNode('mindmap', id, values)
@@ -209,6 +250,10 @@ export function ReviewMindmapEditor({
     const children = childrenOf(id)
     const isEditing = editingNodeId === id
     const isAddingHere = addingParentId === id
+    const hasLinkedSummary = Boolean(
+      (typeof node.summary_content === 'string' && node.summary_content.trim()) ||
+        (typeof node.memorization_id === 'string' && node.memorization_id.trim()),
+    )
 
     return (
       <li key={id} style={{ marginInlineStart: depth === 0 ? 0 : 14 }}>
@@ -216,22 +261,23 @@ export function ReviewMindmapEditor({
           renderNodeForm(id)
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border-2 border-border bg-surface px-3 py-2">
-            <span className="text-[17px] font-medium text-text">
-              <span className="me-1.5 text-secondary">{children.length > 0 ? '+' : '•'}</span>
-              {String(node.title ?? '')}
+            <span className="flex flex-wrap items-center gap-2 text-[17px] font-medium text-text">
+              <span className="text-secondary">{children.length > 0 ? '+' : '•'}</span>
+              <span>{String(node.title ?? '')}</span>
+              {hasLinkedSummary ? <Badge tone="success">محتوى تفاعلي جاهز</Badge> : null}
             </span>
             <div className="flex gap-1.5">
               <button
                 type="button"
                 onClick={() => startAddChild(id)}
-                className="min-h-8 rounded-control border-2 border-border px-2 text-[13px] font-semibold text-secondary hover:bg-surface-soft"
+                className="min-h-9 rounded-control border-2 border-border px-2.5 text-[14px] font-semibold text-secondary hover:bg-surface-soft"
               >
                 + فرعي
               </button>
               <button
                 type="button"
                 onClick={() => startEditNode(node)}
-                className="min-h-8 rounded-control border-2 border-border px-2 text-[13px] font-semibold text-primary hover:bg-surface-soft"
+                className="min-h-9 rounded-control border-2 border-border px-2.5 text-[14px] font-semibold text-primary hover:bg-surface-soft"
               >
                 تعديل
               </button>
@@ -248,13 +294,58 @@ export function ReviewMindmapEditor({
     )
   }
 
+  const memorizationById = new Map(
+    memorization.map((m) => [
+      String(m.id),
+      {
+        title: typeof m.title === 'string' ? m.title : null,
+        body: String(m.body ?? ''),
+      },
+    ]),
+  )
+  const memorizationByNodeId = new Map<string, string[]>()
+  for (const m of memorization) {
+    const nIds = Array.isArray(m.node_ids) ? m.node_ids.map((x) => String(x)) : []
+    const textBody =
+      typeof m.title === 'string' && m.title.trim() ? `${m.title}\n${m.body}` : String(m.body ?? '')
+    for (const nId of nIds) {
+      const list = memorizationByNodeId.get(nId)
+      if (list) list.push(textBody)
+      else memorizationByNodeId.set(nId, [textBody])
+    }
+  }
+
+  const previewNodes: MindmapNodeView[] = nodes.map((n) => {
+    const rawSummary = typeof n.summary_content === 'string' ? n.summary_content : null
+    const memId = typeof n.memorization_id === 'string' ? n.memorization_id : null
+    const nodeIds = Array.isArray(n.node_ids) ? n.node_ids.map((x) => String(x)) : []
+    return {
+      id: String(n.id),
+      parentId: typeof n.parent_id === 'string' ? n.parent_id : null,
+      title: String(n.title ?? ''),
+      memorizationId: memId,
+      nodeIds,
+      summaryContent: resolveMindmapNodeSummary(
+        { summaryContent: rawSummary, memorizationId: memId, nodeIds },
+        { memorizationById, memorizationByNodeId },
+      ),
+    }
+  })
+
   return (
     <section className="space-y-3">
       <SectionTitle
         title={String(mindmap?.title ?? 'الخريطة الذهنية')}
-        hint="عدّل فروع الخريطة أو أضف فروعاً جديدة مباشرة على الشجرة."
+        hint="عدّل فروع الخريطة واربط كل فرع بملخصه ليظهر للطالب عند الضغط عليه."
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              tone={previewStudentMap ? 'primary' : 'ghost'}
+              onClick={() => setPreviewStudentMap((v) => !v)}
+            >
+              {previewStudentMap ? 'العودة لتحرير الفروع' : 'معاينة تجربة الطالب للخريطة'}
+            </Button>
             <Button size="sm" tone="ghost" onClick={() => setEditingMeta((v) => !v)}>
               تعديل الجذر والعنوان
             </Button>
@@ -294,18 +385,22 @@ export function ReviewMindmapEditor({
         </Card>
       ) : null}
 
-      <Card className="bg-surface-soft">
-        <p className="text-center font-heading text-[20px] font-extrabold text-primary">
-          {String(mindmap?.root_title ?? unitTitle)}
-        </p>
-        {addingParentId === null ? renderNodeForm(null, null) : null}
-        <ul className="mt-4 space-y-2">{roots.map((node) => renderBranch(node, 0))}</ul>
-        {roots.length === 0 && addingParentId !== null ? (
-          <p className="mt-3 text-center text-[16px] text-muted">
-            لم تُضف فروع لهذه الخريطة بعد. اضغط «+ فرع رئيسي» لإضافة أول فرع.
+      {previewStudentMap ? (
+        <InteractiveMindmap title={meta.title} rootTitle={meta.rootTitle} nodes={previewNodes} />
+      ) : (
+        <Card className="bg-surface-soft">
+          <p className="text-center font-heading text-[20px] font-extrabold text-primary">
+            {String(mindmap?.root_title ?? unitTitle)}
           </p>
-        ) : null}
-      </Card>
+          {addingParentId === null ? renderNodeForm(null, null) : null}
+          <ul className="mt-4 space-y-2">{roots.map((node) => renderBranch(node, 0))}</ul>
+          {roots.length === 0 && addingParentId !== null ? (
+            <p className="mt-3 text-center text-[16px] text-muted">
+              لم تُضف فروع لهذه الخريطة بعد. اضغط «+ فرع رئيسي» لإضافة أول فرع.
+            </p>
+          ) : null}
+        </Card>
+      )}
     </section>
   )
 }

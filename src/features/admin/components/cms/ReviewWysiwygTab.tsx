@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, SectionTitle } from '#/components/ui/primitives'
+import { Badge, Button, Card, SectionTitle } from '#/components/ui/primitives'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import { STATUS_LABELS, STATUS_TONES, sortCmsRows } from '#/features/admin/logic/wysiwyg'
 import { FlashcardStage } from '#/features/learning/components/FlashcardStage'
@@ -8,6 +8,8 @@ import { FlashcardInlineEditor } from './FlashcardInlineEditor'
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
 import { InlineTextBlockEditor } from './LessonWysiwygItem'
 import { ReviewMindmapEditor } from './ReviewMindmapEditor'
+
+type EditorReviewTab = 'summary' | 'mindmap' | 'flashcards'
 
 export function ReviewWysiwygTab({
   unitTitle,
@@ -41,10 +43,15 @@ export function ReviewWysiwygTab({
   const sortedCards = sortCmsRows(flashcards)
   const sortedMem = sortCmsRows(memorization)
 
+  const [subTab, setSubTab] = useState<EditorReviewTab>(() => {
+    if (focusTarget?.entity === 'mindmap') return 'mindmap'
+    if (focusTarget?.entity === 'flashcard') return 'flashcards'
+    return 'summary'
+  })
   const [cardIndex, setCardIndex] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [editingCardId, setEditingCardId] = useState<string | null | undefined>(undefined)
-  const [editingMemId, setEditingMemId] = useState<string | null>(null)
+  const [editingMemId, setEditingMemId] = useState<string | null | undefined>(undefined)
   const appliedFocusRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -54,15 +61,21 @@ export function ReviewWysiwygTab({
     }
     const token = `${focusTarget.entity}:${focusTarget.itemId}`
     if (appliedFocusRef.current === token) return
-    if (focusTarget.entity === 'flashcard') {
+    if (focusTarget.entity === 'memorization') {
+      appliedFocusRef.current = token
+      setSubTab('summary')
+      setEditingMemId(focusTarget.itemId)
+    } else if (focusTarget.entity === 'mindmap') {
+      appliedFocusRef.current = token
+      setSubTab('mindmap')
+    } else if (focusTarget.entity === 'flashcard') {
       const idx = sortedCards.findIndex((c) => String(c.id) === focusTarget.itemId)
       if (idx >= 0) {
         appliedFocusRef.current = token
+        setSubTab('flashcards')
         setCardIndex(idx)
         const row = sortedCards[idx]
-        if (row) {
-          setEditingCardId(String(row.id))
-        }
+        if (row) setEditingCardId(String(row.id))
       }
     }
   }, [focusTarget, sortedCards])
@@ -78,174 +91,249 @@ export function ReviewWysiwygTab({
     : blank('flashcard', null, sortedCards.length)
 
   return (
-    <div className="mx-auto max-w-[780px] space-y-8">
-      <ReviewMindmapEditor
-        unitTitle={unitTitle}
-        mindmap={mindmap}
-        mindmapNodes={mindmapNodes}
-        busy={busy}
-        focusNodeId={focusTarget?.entity === 'mindmap' ? focusTarget.itemId : null}
-        onSaveMeta={onSaveMeta}
-        onSaveNode={onSave}
-        onDeleteNode={onDelete}
-      />
+    <div className="mx-auto max-w-[920px] space-y-5">
+      <div
+        role="tablist"
+        aria-label="أقسام تحرير ركن احفظ"
+        className="flex flex-wrap gap-2 rounded-card border-2 border-border bg-surface-soft p-3"
+      >
+        {(
+          [
+            { id: 'summary', label: `1. الملخص المفاهيمي للحفظ (${sortedMem.length})` },
+            { id: 'mindmap', label: `2. الخريطة الذهنية التفاعلية (${mindmapNodes.length})` },
+            { id: 'flashcards', label: `3. بطاقات الوحدة (${sortedCards.length})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={subTab === tab.id}
+            onClick={() => setSubTab(tab.id)}
+            className={`min-h-12 rounded-control border-2 px-4 py-2 text-[16px] font-bold transition ${
+              subTab === tab.id
+                ? 'border-text bg-primary text-on-primary shadow-hard-sm'
+                : 'border-border bg-surface text-text hover:bg-surface-tint'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
-      {sortedMem.length > 0 ? (
-        <section className="space-y-3">
-          <SectionTitle title="ملخص الحفظ" hint="نقاط موجزة تُستحضر قبل البطاقات." />
-          <ol className="space-y-2.5">
-            {sortedMem.map((item, idx) => {
-              const id = String(item.id)
-              if (editingMemId === id) {
+      {subTab === 'summary' ? (
+        <section className="space-y-4">
+          <SectionTitle
+            title="الملخص المفاهيمي للحفظ"
+            hint="اكتب فقط العناصر المفاهيمية المقررة وحدد العبارات التي يخفيها الطالب للاستذكار."
+            action={
+              <Button size="sm" tone="secondary" onClick={() => setEditingMemId(null)}>
+                + إضافة عنصر مفاهيمي
+              </Button>
+            }
+          />
+
+          {editingMemId === null ? (
+            <InlineTextBlockEditor
+              entity="memorization"
+              editingId={null}
+              initialValues={blank('memorization', null, sortedMem.length)}
+              sections={sections}
+              busy={busy}
+              onSave={async (vals) => {
+                if (await onSave('memorization', null, vals)) setEditingMemId(undefined)
+              }}
+              onCancel={() => setEditingMemId(undefined)}
+            />
+          ) : null}
+
+          {sortedMem.length === 0 && editingMemId === undefined ? (
+            <Card>
+              <p className="text-[16px] text-muted">
+                لا توجد عناصر مفاهيمية للحفظ في هذه الوحدة بعد. اضغط «+ إضافة عنصر مفاهيمي».
+              </p>
+            </Card>
+          ) : (
+            <ol className="space-y-3">
+              {sortedMem.map((item, idx) => {
+                const id = String(item.id)
+                const hidden = Array.isArray(item.hidden_phrases)
+                  ? item.hidden_phrases.map((x) => String(x)).filter(Boolean)
+                  : []
+                const isOfficial = item.is_official_conceptual !== false
+                if (editingMemId === id) {
+                  return (
+                    <li key={id}>
+                      <InlineTextBlockEditor
+                        entity="memorization"
+                        editingId={id}
+                        initialValues={fromRow('memorization', item, [], undefined, [], [])}
+                        sections={sections}
+                        busy={busy}
+                        onSave={async (vals) => {
+                          if (await onSave('memorization', id, vals)) setEditingMemId(undefined)
+                        }}
+                        onDelete={async () => {
+                          if (await onDelete('memorization', id)) setEditingMemId(undefined)
+                        }}
+                        onCancel={() => setEditingMemId(undefined)}
+                      />
+                    </li>
+                  )
+                }
                 return (
-                  <li key={id}>
-                    <InlineTextBlockEditor
-                      entity="memorization"
-                      editingId={id}
-                      initialValues={fromRow('memorization', item, [], undefined, [], [])}
-                      sections={sections}
-                      busy={busy}
-                      onSave={async (vals) => {
-                        if (await onSave('memorization', id, vals)) setEditingMemId(null)
-                      }}
-                      onDelete={async () => {
-                        if (await onDelete('memorization', id)) setEditingMemId(null)
-                      }}
-                      onCancel={() => setEditingMemId(null)}
-                    />
+                  <li
+                    key={id}
+                    className="rounded-card border-2 border-border bg-surface p-4 space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="tabular text-[15px] font-bold text-secondary">
+                          {idx + 1}
+                        </span>
+                        {typeof item.title === 'string' && item.title.trim() ? (
+                          <strong className="text-[17px] text-primary">{item.title}</strong>
+                        ) : null}
+                        <Badge tone={isOfficial ? 'info' : 'warning'}>
+                          {isOfficial ? 'مفاهيمي مقرر' : 'إثرائي / غير مدمج في احفظ'}
+                        </Badge>
+                        {hidden.length > 0 ? (
+                          <Badge tone="success">{hidden.length} عبارات مخفية للتسميع</Badge>
+                        ) : null}
+                      </div>
+                      <Button size="sm" tone="ghost" onClick={() => setEditingMemId(id)}>
+                        تعديل
+                      </Button>
+                    </div>
+                    <BookSegments body={String(item.body ?? '')} />
                   </li>
                 )
-              }
-              return (
-                <li key={id} className="rounded-card border-2 border-border bg-surface p-4">
-                  <div className="mb-1 flex items-center justify-between">
-                    <span className="tabular text-[15px] font-semibold text-secondary">
-                      {idx + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setEditingMemId(id)}
-                      className="min-h-8 rounded-control border-2 border-border px-2.5 text-[13px] font-semibold text-primary hover:bg-surface-soft"
-                    >
-                      تعديل
-                    </button>
-                  </div>
-                  <BookSegments body={String(item.body ?? '')} />
-                </li>
-              )
-            })}
-          </ol>
+              })}
+            </ol>
+          )}
         </section>
-      ) : null}
-
-      <section className="space-y-4">
-        <SectionTitle
-          title="بطاقات المراجعة"
-          hint={`إجمالي البطاقات: ${sortedCards.length} — عاين البطاقة واقلبها أو عدّلها مباشرة.`}
-          action={
-            <Button size="sm" tone="secondary" onClick={() => setEditingCardId(null)}>
-              + بطاقة جديدة
-            </Button>
-          }
+      ) : subTab === 'mindmap' ? (
+        <ReviewMindmapEditor
+          unitTitle={unitTitle}
+          mindmap={mindmap}
+          mindmapNodes={mindmapNodes}
+          memorization={sortedMem}
+          busy={busy}
+          focusNodeId={focusTarget?.entity === 'mindmap' ? focusTarget.itemId : null}
+          onSaveMeta={onSaveMeta}
+          onSaveNode={onSave}
+          onDeleteNode={onDelete}
         />
-
-        {editingCardId !== undefined ? (
-          <FlashcardInlineEditor
-            key={editingCardId ?? 'new'}
-            editingId={editingCardId}
-            initialValues={initialCardValues}
-            busy={busy}
-            onSave={async (vals) => {
-              const savedId = await onSave('flashcard', editingCardId ?? null, vals)
-              if (savedId) setEditingCardId(undefined)
-            }}
-            onDelete={
-              editingCardId
-                ? async () => {
-                    if (await onDelete('flashcard', editingCardId)) setEditingCardId(undefined)
-                  }
-                : undefined
+      ) : (
+        <section className="space-y-4">
+          <SectionTitle
+            title="بطاقات الوحدة (تظهر كاملة في ركن احفظ)"
+            hint={`إجمالي البطاقات: ${sortedCards.length} — عاين البطاقة واقلبها أو عدّلها مباشرة.`}
+            action={
+              <Button size="sm" tone="secondary" onClick={() => setEditingCardId(null)}>
+                + بطاقة جديدة
+              </Button>
             }
-            onCancel={() => setEditingCardId(undefined)}
           />
-        ) : currentCard ? (
-          <FlashcardStage
-            front={String(currentCard.front ?? '')}
-            back={String(currentCard.back ?? '')}
-            flipped={flipped}
-            onToggleFlip={() => setFlipped((prev) => !prev)}
-            badge={{
-              label: STATUS_LABELS[String(currentCard.status)] ?? String(currentCard.status),
-              tone: STATUS_TONES[String(currentCard.status)] ?? 'neutral',
-            }}
-            secondaryBadge={currentCard.card_type ? String(currentCard.card_type) : null}
-            counterText={`${safeCardIdx + 1} / ${sortedCards.length}`}
-            enableSpaceShortcut={false}
-            footer={
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  onClick={() => setEditingCardId(String(currentCard.id))}
-                >
-                  تعديل البطاقة مباشرة
-                </Button>
-                <div className="flex gap-2">
+
+          {editingCardId !== undefined ? (
+            <FlashcardInlineEditor
+              key={editingCardId ?? 'new'}
+              editingId={editingCardId}
+              initialValues={initialCardValues}
+              busy={busy}
+              onSave={async (vals) => {
+                const savedId = await onSave('flashcard', editingCardId ?? null, vals)
+                if (savedId) setEditingCardId(undefined)
+              }}
+              onDelete={
+                editingCardId
+                  ? async () => {
+                      if (await onDelete('flashcard', editingCardId)) setEditingCardId(undefined)
+                    }
+                  : undefined
+              }
+              onCancel={() => setEditingCardId(undefined)}
+            />
+          ) : currentCard ? (
+            <FlashcardStage
+              front={String(currentCard.front ?? '')}
+              back={String(currentCard.back ?? '')}
+              flipped={flipped}
+              onToggleFlip={() => setFlipped((prev) => !prev)}
+              badge={{
+                label: STATUS_LABELS[String(currentCard.status)] ?? String(currentCard.status),
+                tone: STATUS_TONES[String(currentCard.status)] ?? 'neutral',
+              }}
+              secondaryBadge={currentCard.card_type ? String(currentCard.card_type) : null}
+              counterText={`${safeCardIdx + 1} / ${sortedCards.length}`}
+              enableSpaceShortcut={false}
+              footer={
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                   <Button
                     size="sm"
-                    tone="ghost"
-                    disabled={safeCardIdx === 0}
-                    onClick={() => {
-                      setCardIndex(safeCardIdx - 1)
-                      setFlipped(false)
-                    }}
+                    tone="secondary"
+                    onClick={() => setEditingCardId(String(currentCard.id))}
                   >
-                    السابقة
+                    تعديل البطاقة مباشرة
                   </Button>
-                  <Button
-                    size="sm"
-                    tone="ghost"
-                    disabled={safeCardIdx >= sortedCards.length - 1}
-                    onClick={() => {
-                      setCardIndex(safeCardIdx + 1)
-                      setFlipped(false)
-                    }}
-                  >
-                    التالية
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      tone="ghost"
+                      disabled={safeCardIdx === 0}
+                      onClick={() => {
+                        setCardIndex(safeCardIdx - 1)
+                        setFlipped(false)
+                      }}
+                    >
+                      السابقة
+                    </Button>
+                    <Button
+                      size="sm"
+                      tone="ghost"
+                      disabled={safeCardIdx >= sortedCards.length - 1}
+                      onClick={() => {
+                        setCardIndex(safeCardIdx + 1)
+                        setFlipped(false)
+                      }}
+                    >
+                      التالية
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            }
-          />
-        ) : (
-          <Card>
-            <p className="text-[16px] text-muted">لا توجد بطاقات مراجعة في هذه الوحدة بعد.</p>
-          </Card>
-        )}
+              }
+            />
+          ) : (
+            <Card>
+              <p className="text-[16px] text-muted">لا توجد بطاقات مراجعة في هذه الوحدة بعد.</p>
+            </Card>
+          )}
 
-        {sortedCards.length > 1 ? (
-          <nav aria-label="بطاقات الوحدة" className="flex flex-wrap gap-1.5">
-            {sortedCards.map((card, idx) => (
-              <button
-                key={String(card.id)}
-                type="button"
-                onClick={() => {
-                  setEditingCardId(undefined)
-                  setCardIndex(idx)
-                  setFlipped(false)
-                }}
-                className={`inline-flex h-10 min-w-10 items-center justify-center rounded-control border-2 px-2.5 text-[14px] font-bold tabular ${
-                  idx === safeCardIdx
-                    ? 'border-primary bg-primary text-on-primary'
-                    : 'border-border bg-surface text-text hover:bg-surface-soft'
-                }`}
-              >
-                {idx + 1}
-              </button>
-            ))}
-          </nav>
-        ) : null}
-      </section>
+          {sortedCards.length > 1 ? (
+            <nav aria-label="بطاقات الوحدة" className="flex flex-wrap gap-1.5">
+              {sortedCards.map((card, idx) => (
+                <button
+                  key={String(card.id)}
+                  type="button"
+                  onClick={() => {
+                    setEditingCardId(undefined)
+                    setCardIndex(idx)
+                    setFlipped(false)
+                  }}
+                  className={`inline-flex h-10 min-w-10 items-center justify-center rounded-control border-2 px-2.5 text-[14px] font-bold tabular ${
+                    idx === safeCardIdx
+                      ? 'border-primary bg-primary text-on-primary'
+                      : 'border-border bg-surface text-text hover:bg-surface-soft'
+                  }`}
+                >
+                  {idx + 1}
+                </button>
+              ))}
+            </nav>
+          ) : null}
+        </section>
+      )}
     </div>
   )
 }

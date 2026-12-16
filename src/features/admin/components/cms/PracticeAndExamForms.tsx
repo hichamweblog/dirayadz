@@ -1,6 +1,13 @@
 import { Button, Field, inputClass } from '#/components/ui/primitives'
+import {
+  ALL_SELECTION_MODES,
+  isInteractiveMode,
+  type PracticeSelectionMode,
+  SELECTION_MODE_LABELS,
+} from '#/features/learning/logic/interactive-practice'
 import { PartConcepts, PrimaryConcept } from './ConceptFields'
 import { type FormState, field, num, text } from './form-state'
+import { InteractivePracticeFormFields } from './InteractivePracticeFormFields'
 
 export function PositionStatus({
   values,
@@ -73,22 +80,40 @@ export function PracticeForm({
             className={inputClass}
             value={selectionMode}
             onChange={(event) => {
-              const mode = event.target.value
+              const mode = event.target.value as PracticeSelectionMode
+              const isTrueFalse = mode === 'true_false'
               setValues({
                 ...values,
                 selectionMode: mode,
+                choices: isTrueFalse
+                  ? [
+                      { id: 'true', body: 'صواب' },
+                      { id: 'false', body: 'خطأ' },
+                    ]
+                  : choices.length >= 2 && choices[0]?.id !== 'true'
+                    ? choices
+                    : [
+                        { id: 'a', body: '' },
+                        { id: 'b', body: '' },
+                        { id: 'c', body: '' },
+                        { id: 'd', body: '' },
+                      ],
                 correctChoiceIds:
-                  mode === 'open'
+                  mode === 'open' || mode === 'fill_blank' || isInteractiveMode(mode)
                     ? []
-                    : mode === 'single'
-                      ? correctChoiceIds.slice(0, 1)
-                      : correctChoiceIds,
+                    : isTrueFalse
+                      ? ['true']
+                      : mode === 'single'
+                        ? correctChoiceIds.slice(0, 1)
+                        : correctChoiceIds,
               })
             }}
           >
-            <option value="single">اختيار واحد</option>
-            <option value="multiple">اختيارات متعددة</option>
-            <option value="open">إجابة مفتوحة</option>
+            {ALL_SELECTION_MODES.map((m) => (
+              <option key={m} value={m}>
+                {SELECTION_MODE_LABELS[m]}
+              </option>
+            ))}
           </select>
         </Field>
         <Field label="الصعوبة (1–5)">
@@ -110,7 +135,9 @@ export function PracticeForm({
         />
       </Field>
 
-      {selectionMode === 'open' ? (
+      {isInteractiveMode(selectionMode) ? (
+        <InteractivePracticeFormFields mode={selectionMode} values={values} setValues={setValues} />
+      ) : selectionMode === 'open' ? (
         <>
           <Field label="الإجابة النموذجية (لا تُرسل قبل تسليم إجابتك)">
             <textarea
@@ -135,11 +162,20 @@ export function PracticeForm({
             />
           </Field>
         </>
+      ) : selectionMode === 'fill_blank' ? (
+        <Field label="الكلمة أو العبارة الصحيحة (افصل بين البدائل المقبولة بعلامة |)">
+          <input
+            type="text"
+            className={inputClass}
+            value={text(values, 'modelAnswer')}
+            onChange={(event) => update('modelAnswer', event.target.value)}
+            placeholder="مثال: حفظ الدين | الدين"
+          />
+        </Field>
       ) : (
         <fieldset className="space-y-2">
           <legend className="mb-1 text-[15px] font-semibold">
-            الخيارات —{' '}
-            {selectionMode === 'multiple' ? 'حدّد كل الإجابات الصحيحة' : 'حدّد الإجابة الصحيحة'}
+            الخيارات — {selectionMode === 'multiple' ? 'حدّد كل ما هو صحيح' : 'حدّد الإجابة الصحيحة'}
           </legend>
           {choices.map((choice, index) => (
             <div key={choice.id} className="flex items-center gap-2">
@@ -159,7 +195,7 @@ export function PracticeForm({
                 aria-label={`الخيار ${choice.id} ${selectionMode === 'multiple' ? 'ضمن الإجابات الصحيحة' : 'هو الإجابة الصحيحة'}`}
                 className="h-5 w-5"
               />
-              <span className="w-5 text-[15px] font-semibold text-muted">{choice.id}</span>
+              <span className="w-10 text-[15px] font-semibold text-muted">{choice.id}</span>
               <input
                 className={inputClass}
                 value={choice.body}

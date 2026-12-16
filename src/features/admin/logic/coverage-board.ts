@@ -9,12 +9,17 @@ import {
   STAGE_ORDER,
   type UnitCoverage,
 } from '#/features/learning/logic/coverage'
+import {
+  ALL_SELECTION_MODES,
+  type PracticeSelectionMode,
+} from '#/features/learning/logic/interactive-practice'
 
 export type BoardPractice = {
   status: 'draft' | 'published' | 'archived'
-  selectionMode: 'single' | 'multiple' | 'open'
+  selectionMode: PracticeSelectionMode
   correctChoiceIds: string[]
   modelAnswer: string | null
+  hasInteractiveKey?: boolean
 }
 
 export type BoardSection = {
@@ -55,7 +60,7 @@ export type CoverageBoard = {
 }
 
 const STATUSES = ['draft', 'published', 'archived'] as const
-const SELECTION_MODES = ['single', 'multiple', 'open'] as const
+const SELECTION_MODES = ALL_SELECTION_MODES
 
 function rec(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -100,6 +105,7 @@ function parseSection(value: unknown): BoardSection {
           (id): id is string => typeof id === 'string',
         ),
         modelAnswer: nullableStr(item.modelAnswer),
+        hasInteractiveKey: item.hasInteractiveKey === true,
       }
     }),
     examSub: list(row.examSub).map((entry) => {

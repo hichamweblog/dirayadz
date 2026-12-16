@@ -26,6 +26,7 @@ export const ADMIN_WORKSPACE_TABS: { tab: AdminWorkspaceTab; label: string }[] =
 
 export function entityToWorkspaceTab(entity: CmsEntity): WorkspaceTab {
   switch (entity) {
+    case 'memorization':
     case 'flashcard':
     case 'mindmap':
       return 'review'
@@ -40,6 +41,7 @@ export function entityToWorkspaceTab(entity: CmsEntity): WorkspaceTab {
 
 export const STATUS_LABELS: Record<string, string> = {
   published: 'منشور',
+  in_review: 'قيد المراجعة',
   draft: 'مسودة',
   archived: 'مؤرشف',
 }

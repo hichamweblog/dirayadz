@@ -12,6 +12,14 @@ import {
   InlineFormattedText,
   ScripturalSourceCard,
 } from '#/features/learning/components/lesson/BookSegments'
+import {
+  formatInteractiveModelSummary,
+  isInteractiveMode,
+  type PracticeSelectionMode,
+  parseAnswerSpec,
+  parseInteractionData,
+  SELECTION_MODE_LABELS,
+} from '#/features/learning/logic/interactive-practice'
 import { DuplicateQuestion } from './DuplicateQuestion'
 import { blank, type CmsRow, type FormState, fromRow } from './form-state'
 import { PracticeInlineEditor } from './PracticeInlineEditor'
@@ -218,14 +226,30 @@ export function PracticeWysiwygTab({
             <InlineFormattedText text={String(current.prompt ?? '')} />
           </p>
 
-          {current.selection_mode === 'open' ? (
+          {current.selection_mode === 'open' || current.selection_mode === 'fill_blank' ? (
             <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-3.5">
               <p className="text-[14px] font-bold text-secondary">
-                الإجابة النموذجية (سرية قبل تسليم الطالب)
+                {current.selection_mode === 'fill_blank'
+                  ? 'الإجابات المقبولة لإكمال الفراغ (تصحيح آلي)'
+                  : 'الإجابة النموذجية (سرية قبل تسليم الطالب)'}
               </p>
               <p className="whitespace-pre-line text-[16px] leading-8">
                 <InlineFormattedText text={String(rowKey?.model_answer ?? '—')} />
               </p>
+            </div>
+          ) : isInteractiveMode(String(current.selection_mode)) ? (
+            <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-3.5">
+              <p className="text-[14px] font-bold text-secondary">
+                {SELECTION_MODE_LABELS[String(current.selection_mode) as PracticeSelectionMode]}
+              </p>
+              <ul className="space-y-1 text-[16px] leading-7 text-text">
+                {formatInteractiveModelSummary(
+                  parseInteractionData(current.interaction_data),
+                  parseAnswerSpec(rowKey?.answer_spec),
+                ).map((line) => (
+                  <li key={line}>• {line}</li>
+                ))}
+              </ul>
             </div>
           ) : (
             <ul className="space-y-2">

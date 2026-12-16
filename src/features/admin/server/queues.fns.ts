@@ -170,7 +170,16 @@ export const listQuestionsFn = createServerFn({ method: 'GET' })
 
       if (exam && data.year) written.eq('year', data.year)
       if (data.difficulty) practice.eq('difficulty', data.difficulty)
-      if (data.format === 'single' || data.format === 'multiple' || data.format === 'open')
+      if (
+        data.format === 'single' ||
+        data.format === 'multiple' ||
+        data.format === 'true_false' ||
+        data.format === 'word_bank' ||
+        data.format === 'categorization' ||
+        data.format === 'matching' ||
+        data.format === 'fill_blank' ||
+        data.format === 'open'
+      )
         practice.eq('selection_mode', data.format)
       else if (data.format) written.eq('kind', data.format)
       for (const query of [practice, written]) {

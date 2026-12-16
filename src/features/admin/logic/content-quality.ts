@@ -1,3 +1,7 @@
+import {
+  isInteractiveMode,
+  isValidInteractivePair,
+} from '#/features/learning/logic/interactive-practice'
 import type { CmsEntity } from './cms'
 
 type Row = Record<string, unknown>
@@ -37,8 +41,15 @@ export function qualityIssues(data: QualityInput) {
   for (const p of data.practice) {
     if (p.status === 'archived') continue
     const key = keys.get(p.id)
-    if (!key || missing(p.selection_mode === 'open' ? key.model_answer : key.correct_choice_ids))
-      flag(p, 'practice', 'key')
+    const mode = String(p.selection_mode ?? 'single')
+    const missingKey =
+      !key ||
+      (isInteractiveMode(mode)
+        ? !isValidInteractivePair(mode, p.interaction_data, key.answer_spec)
+        : missing(
+            mode === 'open' || mode === 'fill_blank' ? key.model_answer : key.correct_choice_ids,
+          ))
+    if (missingKey) flag(p, 'practice', 'key')
     if (missing(key?.explanation)) flag(p, 'practice', 'explanation')
     if (!nodes.has(p.primary_node_id)) flag(p, 'practice', 'link')
     if (missing(p.source)) flag(p, 'practice', 'source')

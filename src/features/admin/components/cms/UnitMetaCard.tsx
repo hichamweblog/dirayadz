@@ -31,7 +31,7 @@ export function UnitMetaCard({
     learningObjective: unit.learning_objective ?? '',
     officialNumbers: (unit.official_unit_numbers ?? []).join(', '),
     isFree: unit.is_free,
-    status: unit.status as 'draft' | 'published' | 'archived',
+    status: unit.status as 'draft' | 'in_review' | 'published' | 'archived',
     position: unit.position,
   }
   const meta = { ...original, ...store?.drafts.get('meta') }
@@ -125,6 +125,7 @@ export function UnitMetaCard({
                 }
               >
                 <option value="draft">مسودة</option>
+                <option value="in_review">قيد المراجعة</option>
                 <option value="published">منشورة</option>
                 <option value="archived">مؤرشفة</option>
               </select>

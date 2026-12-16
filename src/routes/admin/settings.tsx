@@ -2,6 +2,11 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
 import {
+  BrandSettingsCard,
+  MethodologyFrameworksCard,
+} from '#/features/admin/components/AdminSettingsPanels'
+import type { BrandSettings, MethodologyFramework } from '#/features/admin/logic/settings'
+import {
   getAdminSettingsFn,
   updatePaymentSettingsFn,
   updatePlanPriceFn,
@@ -25,13 +30,17 @@ function AdminSettingsPage() {
   const season = result.data.seasons[0]
   const plan = result.data.plans[0]
   const payment = result.data.payment
+  const brand = result.data.brand
+  const methodologyFrameworks = result.data.methodologyFrameworks
 
   return (
     <SettingsForms
-      key={`${season?.id}-${plan?.id}-${payment.ccpAccount ?? ''}-${payment.baridimobRip ?? ''}-${payment.ccpHolderName ?? ''}-${payment.ccpWilaya ?? ''}`}
+      key={`${season?.id}-${plan?.id}-${payment.ccpAccount ?? ''}-${payment.baridimobRip ?? ''}-${brand.subtitleAr}-${methodologyFrameworks.length}`}
       season={season}
       plan={plan}
       payment={payment}
+      brand={brand}
+      methodologyFrameworks={methodologyFrameworks}
       error={error}
       notice={notice}
       busy={busy}
@@ -72,6 +81,8 @@ function SettingsForms({
   season,
   plan,
   payment,
+  brand,
+  methodologyFrameworks,
   error,
   notice,
   busy,
@@ -80,6 +91,8 @@ function SettingsForms({
   season: SeasonRow | undefined
   plan: PlanRow | undefined
   payment: Record<string, string>
+  brand: BrandSettings
+  methodologyFrameworks: MethodologyFramework[]
   error: string | null
   notice: string | null
   busy: boolean
@@ -312,6 +325,14 @@ function SettingsForms({
           حفظ بيانات الدفع
         </Button>
       </Card>
+
+      <BrandSettingsCard brand={brand} busy={busy} onSubmit={onSubmit} />
+
+      <MethodologyFrameworksCard
+        frameworks={methodologyFrameworks}
+        busy={busy}
+        onSubmit={onSubmit}
+      />
 
       <Alert tone="warning" title="عمليات حساسة">
         كل عمليات الحفظ هنا تتطلب جلسة <bdi dir="ltr">aal2</bdi> ودور المالك، وتُسجَّل في سجل التدقيق

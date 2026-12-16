@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ALL_SELECTION_MODES } from '#/features/learning/logic/interactive-practice'
 
 export const pageSize = 20
 export const paging = z.object({
@@ -25,7 +26,7 @@ export const questionsFilter = paging.extend({
   difficulty: z.number().int().min(1).max(5).optional(),
   status: z.enum(['draft', 'published', 'archived']).optional(),
   source: z.string().trim().max(120).optional(),
-  format: z.enum(['single', 'multiple', 'open', 'bac', 'suggested', 'extraction']).optional(),
+  format: z.enum([...ALL_SELECTION_MODES, 'bac', 'suggested', 'extraction']).optional(),
 })
 export function bounds(page = 1): [number, number] {
   return [(page - 1) * pageSize, page * pageSize - 1]

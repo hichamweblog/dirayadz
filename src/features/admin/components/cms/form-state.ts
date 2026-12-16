@@ -23,12 +23,62 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
   switch (entity) {
     case 'section':
       return { title: '', intro: null, position }
+    case 'lesson_stage':
+      return {
+        sectionId,
+        stageType: 'understand',
+        title: 'بناء الفهم',
+        goal: '',
+        displayMode: 'guided_cards',
+        position,
+        isEnabled: true,
+        status: 'draft',
+      }
+    case 'content_relation':
+      return {
+        sourceType: 'lesson_block',
+        sourceId: '',
+        relationType: 'explains',
+        targetType: 'religious_text',
+        targetId: '',
+        note: null,
+        position,
+      }
     case 'mindmap':
-      return { parentId: null, title: '', position }
+      return {
+        parentId: null,
+        title: '',
+        summaryContent: null,
+        memorizationId: null,
+        position,
+      }
     case 'lesson_block':
-      return { kind: 'narrative', sectionId, body: '', position, status: 'published' }
+      return {
+        kind: 'narrative',
+        sectionId,
+        stageId: null,
+        title: null,
+        elementType: 'explanation',
+        pedagogicalFocus: 'understand',
+        metadata: {},
+        originSource: 'editorial_cms',
+        originRef: null,
+        verbatimLocked: false,
+        nodeIds: [],
+        body: '',
+        position,
+        status: 'draft',
+      }
     case 'memorization':
-      return { body: '', sectionId, position, status: 'published' }
+      return {
+        title: null,
+        body: '',
+        sectionId,
+        isOfficialConceptual: true,
+        hiddenPhrases: [],
+        position,
+        status: 'published',
+      }
     case 'flashcard':
       return { front: '', back: '', cardType: null, position, status: 'published' }
     case 'practice':
@@ -48,6 +98,8 @@ export function blank(entity: CmsEntity, sectionId: string | null, position: num
         ],
         correctChoiceIds: ['a'],
         modelAnswer: '',
+        interactionData: null,
+        answerSpec: null,
         selfCheckCriteria: [],
         explanation: '',
         primaryNodeId: null,
@@ -132,24 +184,61 @@ export function fromRow(
         intro: row.intro ?? null,
         position: row.position ?? 0,
       }
+    case 'lesson_stage':
+      return {
+        sectionId: row.section_id ?? null,
+        stageType: row.stage_type ?? 'understand',
+        title: row.title ?? '',
+        goal: row.goal ?? '',
+        displayMode: row.display_mode ?? 'guided_cards',
+        position: row.position ?? 0,
+        isEnabled: row.is_enabled ?? true,
+        status: row.status ?? 'draft',
+      }
+    case 'content_relation':
+      return {
+        sourceType: row.source_type ?? 'lesson_block',
+        sourceId: row.source_id ?? '',
+        relationType: row.relation_type ?? 'explains',
+        targetType: row.target_type ?? 'religious_text',
+        targetId: row.target_id ?? '',
+        note: row.note ?? null,
+        position: row.position ?? 0,
+      }
     case 'mindmap':
       return {
         parentId: row.parent_id ?? null,
         title: row.title ?? '',
+        summaryContent: row.summary_content ?? null,
+        memorizationId: row.memorization_id ?? null,
         position: row.position ?? 0,
       }
     case 'lesson_block':
       return {
         kind: row.kind,
         sectionId: row.section_id ?? null,
+        stageId: row.stage_id ?? null,
+        title: row.title ?? null,
+        elementType: row.element_type ?? 'explanation',
+        pedagogicalFocus: row.pedagogical_focus ?? 'understand',
+        metadata: (row.metadata as Record<string, unknown> | undefined) ?? {},
+        originSource: row.origin_source ?? 'json_sot',
+        originRef: row.origin_ref ?? null,
+        verbatimLocked: Boolean(row.verbatim_locked),
+        nodeIds: (row.node_ids as string[] | undefined) ?? [],
         body: row.body,
         position: row.position,
         status: row.status,
       }
     case 'memorization':
       return {
+        title: row.title ?? null,
         body: row.body,
         sectionId: row.section_id ?? null,
+        isOfficialConceptual: row.is_official_conceptual !== false,
+        hiddenPhrases: Array.isArray(row.hidden_phrases)
+          ? row.hidden_phrases.map((phrase) => String(phrase ?? '')).filter(Boolean)
+          : [],
         position: row.position,
         status: row.status,
       }
@@ -173,6 +262,8 @@ export function fromRow(
         choices: choices.map((choice) => ({ id: choice.choice_id, body: choice.body })),
         correctChoiceIds: key?.correct_choice_ids ?? [],
         modelAnswer: key?.model_answer ?? '',
+        interactionData: row.interaction_data ?? null,
+        answerSpec: key?.answer_spec ?? null,
         selfCheckCriteria: key?.self_check_criteria ?? [],
         explanation: key?.explanation ?? '',
         primaryNodeId: row.primary_node_id ?? null,
@@ -264,6 +355,10 @@ export function listFor(payload: Record<string, unknown>, target: CmsEntity): Cm
   switch (target) {
     case 'section':
       return (payload.sections ?? []) as CmsRow[]
+    case 'lesson_stage':
+      return (payload.lessonStages ?? []) as CmsRow[]
+    case 'content_relation':
+      return (payload.contentRelations ?? []) as CmsRow[]
     case 'mindmap':
       return (payload.mindmapNodes ?? []) as CmsRow[]
     case 'lesson_block':
@@ -292,9 +387,13 @@ export function listFor(payload: Record<string, unknown>, target: CmsEntity): Cm
 export function labelFor(target: CmsEntity, row: CmsRow): string {
   switch (target) {
     case 'section':
+    case 'lesson_stage':
     case 'mindmap':
       return String(row.title ?? '').slice(0, 90)
+    case 'content_relation':
+      return `${String(row.source_id ?? '')} -> ${String(row.target_id ?? '')}`.slice(0, 90)
     case 'lesson_block':
+      return String(row.title ?? row.body ?? '').slice(0, 90)
     case 'memorization':
       return String(row.body ?? '').slice(0, 90)
     case 'flashcard':

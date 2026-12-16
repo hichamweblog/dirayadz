@@ -1,6 +1,8 @@
 export type CmsEntity =
   | 'section'
+  | 'lesson_stage'
   | 'lesson_block'
+  | 'content_relation'
   | 'memorization'
   | 'flashcard'
   | 'practice'
@@ -14,7 +16,9 @@ export type CmsEntity =
 
 export const CMS_ENTITIES: readonly CmsEntity[] = [
   'section',
+  'lesson_stage',
   'lesson_block',
+  'content_relation',
   'memorization',
   'flashcard',
   'practice',
@@ -28,8 +32,10 @@ export const CMS_ENTITIES: readonly CmsEntity[] = [
 ] as const
 
 export const CMS_ENTITY_LABELS: { entity: CmsEntity; label: string }[] = [
-  { entity: 'section', label: 'الأقسام' },
-  { entity: 'lesson_block', label: 'الدرس' },
+  { entity: 'section', label: 'المحاور' },
+  { entity: 'lesson_stage', label: 'مراحل التعلم' },
+  { entity: 'lesson_block', label: 'عناصر الدرس' },
+  { entity: 'content_relation', label: 'الروابط العلمية' },
   { entity: 'memorization', label: 'الحفظ' },
   { entity: 'flashcard', label: 'البطاقات' },
   { entity: 'practice', label: 'التدريب' },
@@ -44,7 +50,9 @@ export const CMS_ENTITY_LABELS: { entity: CmsEntity; label: string }[] = [
 
 export const CMS_TABLE_BY_ENTITY: Record<CmsEntity, string> = {
   section: 'unit_sections',
+  lesson_stage: 'lesson_stages',
   lesson_block: 'lesson_blocks',
+  content_relation: 'content_relations',
   memorization: 'memorization_summaries',
   flashcard: 'flashcards',
   practice: 'practice_items',

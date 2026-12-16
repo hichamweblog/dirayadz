@@ -39,43 +39,45 @@ export function CoverageBoardTable({
 }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[880px] border-collapse text-right">
+      <table className="w-full min-w-[1040px] border-collapse text-right">
         <thead>
           <tr className="border-b-2 border-text text-[15px]">
-            <th className="py-3 ps-2">الوحدة</th>
-            <th className="py-3">التقسيمات</th>
+            <th className="py-3 ps-2 pe-3">الوحدة</th>
+            <th className="px-2 py-3 whitespace-nowrap">التقسيمات</th>
             {STAGE_ORDER.map((stage) => (
-              <th key={stage} className="py-3">
+              <th key={stage} className="px-2 py-3 whitespace-nowrap">
                 {STAGE_LABELS_FULL[stage]}
               </th>
             ))}
-            <th className="py-3 pe-2">فجوات الطبقة المرجعية</th>
+            <th className="py-3 ps-3 pe-2">فجوات الطبقة المرجعية</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.unit.id} className="border-b border-border align-top">
-              <td className="py-3 ps-2">
+              <td className="py-3 ps-2 pe-3">
                 <bdi dir="ltr" className="font-semibold text-muted">
                   {row.unit.id}
                 </bdi>{' '}
                 — {row.unit.title}
               </td>
-              <td className="py-3 tabular">{row.coverage.totalSections}</td>
+              <td className="px-2 py-3 tabular">{row.coverage.totalSections}</td>
               {STAGE_ORDER.map((stage) => {
                 const coverage = row.coverage.stages[stage]
                 return (
-                  <td key={stage} className="py-3">
-                    <Badge tone={LEVEL_TONES[coverage.level] ?? 'neutral'}>
-                      {LEVEL_LABELS[coverage.level] ?? coverage.level}
-                    </Badge>
-                    <p className="mt-1 text-[13px] text-muted tabular">
+                  <td key={stage} className="px-2 py-3">
+                    <span className="inline-block whitespace-nowrap">
+                      <Badge tone={LEVEL_TONES[coverage.level] ?? 'neutral'}>
+                        {LEVEL_LABELS[coverage.level] ?? coverage.level}
+                      </Badge>
+                    </span>
+                    <p className="mt-1 whitespace-nowrap text-[15px] text-muted tabular">
                       {coverage.coveredSections}/{coverage.totalSections} تقسيم
                     </p>
                   </td>
                 )
               })}
-              <td className="py-3 pe-2 text-[14px]">
+              <td className="py-3 ps-3 pe-2 text-[15px]">
                 {row.sectionsWithoutObjective > 0 ? (
                   <p className="text-warning">{row.sectionsWithoutObjective} تقسيم بلا هدف تعلّمي</p>
                 ) : null}

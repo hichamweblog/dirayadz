@@ -1,3 +1,10 @@
+import {
+  formatInteractiveModelSummary,
+  type PracticeSelectionMode,
+  parseAnswerSpec,
+  parseInteractionData,
+  SELECTION_MODE_LABELS,
+} from '#/features/learning/logic/interactive-practice'
 import { tableRowsToLines } from './cms'
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -41,7 +48,9 @@ export function formatRevisionPreview(entityTable: string, rawSnapshot: unknown)
   if (entityTable === 'practice_items') {
     const mode = asString(snapshot.selectionMode) || asString(snapshot.selection_mode)
     const modeLabel =
-      mode === 'open' ? 'إجابة مفتوحة' : mode === 'multiple' ? 'اختيارات متعددة' : 'اختيار واحد'
+      (mode in SELECTION_MODE_LABELS
+        ? SELECTION_MODE_LABELS[mode as PracticeSelectionMode]
+        : null) ?? 'اختيار واحد'
     pushLine(lines, 'طريقة الإجابة', modeLabel)
     pushLine(lines, 'المصدر', asString(snapshot.source))
     pushLine(lines, 'السؤال', asString(snapshot.prompt))
@@ -56,6 +65,12 @@ export function formatRevisionPreview(entityTable: string, rawSnapshot: unknown)
       if (!body && !id) continue
       const mark = correct.has(id) ? ' [صحيح]' : ''
       lines.push(`• ${id ? `${id}: ` : ''}${body}${mark}`)
+    }
+
+    const interaction = parseInteractionData(snapshot.interactionData ?? snapshot.interaction_data)
+    const answerSpec = parseAnswerSpec(snapshot.answerSpec ?? snapshot.answer_spec)
+    for (const summaryLine of formatInteractiveModelSummary(interaction, answerSpec)) {
+      lines.push(`• ${summaryLine}`)
     }
 
     const modelAnswer = asString(snapshot.modelAnswer) || asString(snapshot.model_answer)

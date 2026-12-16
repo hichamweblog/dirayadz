@@ -56,7 +56,7 @@ describe('admin wysiwyg helpers', () => {
     expect(entityToWorkspaceTab('religious_text')).toBe('lesson')
     expect(entityToWorkspaceTab('rule')).toBe('lesson')
     expect(entityToWorkspaceTab('benefit')).toBe('lesson')
-    expect(entityToWorkspaceTab('memorization')).toBe('lesson')
+    expect(entityToWorkspaceTab('memorization')).toBe('review')
     expect(entityToWorkspaceTab('flashcard')).toBe('review')
     expect(entityToWorkspaceTab('mindmap')).toBe('review')
     expect(entityToWorkspaceTab('practice')).toBe('practice')

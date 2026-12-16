@@ -48,7 +48,7 @@ export function InlineTextBlockEditor({
 
       <div className={livePreview ? 'grid gap-4 lg:grid-cols-2' : 'space-y-3'}>
         <div className="space-y-3">
-          <Field label={entity === 'memorization' ? 'نص ملخص الحفظ' : 'نص الفقرة'}>
+          <Field label={entity === 'memorization' ? 'نص العنصر المفاهيمي' : 'نص الفقرة'}>
             <textarea
               ref={textareaRef}
               rows={9}
@@ -57,6 +57,49 @@ export function InlineTextBlockEditor({
               onChange={(event) => update('body', event.target.value)}
             />
           </Field>
+          {entity === 'memorization' ? (
+            <div className="space-y-3 rounded-control border-2 border-border bg-surface-soft/50 p-3">
+              <Field label="عنوان العنصر المفاهيمي (مثال: تعريف العقيدة لغة واصطلاحًا)">
+                <input
+                  type="text"
+                  className={inputClass}
+                  value={text(values, 'title')}
+                  onChange={(event) => update('title', event.target.value || null)}
+                  placeholder="عنوان مختصر يظهر فوق نص التسميع..."
+                />
+              </Field>
+              <Field label="عبارات تُخفى لاستذكارها غيبًا (عبارة في كل سطر)">
+                <textarea
+                  rows={3}
+                  className={inputClass}
+                  value={
+                    Array.isArray(values.hiddenPhrases)
+                      ? values.hiddenPhrases.map((p) => String(p)).join('\n')
+                      : ''
+                  }
+                  onChange={(event) =>
+                    update(
+                      'hiddenPhrases',
+                      event.target.value
+                        .split(/\n|،/)
+                        .map((phrase) => phrase.trim())
+                        .filter(Boolean),
+                    )
+                  }
+                  placeholder={'الإفراد والربط\nإفراد الله تعالى بالعبادة'}
+                />
+              </Field>
+              <label className="flex min-h-12 items-center gap-3 text-[15px] font-semibold">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5"
+                  checked={values.isOfficialConceptual !== false}
+                  onChange={(event) => update('isOfficialConceptual', event.target.checked)}
+                />
+                عنصر مفاهيمي رسمي مقرر (يظهر في تبويب «احفظ»)
+              </label>
+            </div>
+          ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
             {entity === 'lesson_block' ? (
               <Field label="النوع">
@@ -65,9 +108,9 @@ export function InlineTextBlockEditor({
                   value={text(values, 'kind') || 'narrative'}
                   onChange={(event) => update('kind', event.target.value)}
                 >
-                  <option value="narrative">شرح</option>
-                  <option value="introduction">مدخل ومقدمة</option>
-                  <option value="methodology">منهجية وضوابط</option>
+                  <option value="narrative">شرح مفصل</option>
+                  <option value="introduction">مدخل وتمهيد</option>
+                  <option value="methodology">منهجية وقواعد الإجابة</option>
                   <option value="memorization">حفظ</option>
                 </select>
               </Field>

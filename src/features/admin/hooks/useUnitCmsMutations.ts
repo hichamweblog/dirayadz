@@ -4,10 +4,14 @@ import { tableValues } from '#/features/admin/components/cms/form-state'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import {
   deleteContentFn,
+  reorderContentFn,
   restoreRevisionFn,
   saveContentFn,
   saveMindmapMetaFn,
+  saveUnitPedagogyFn,
 } from '#/features/admin/server/content.fns'
+import { saveUnitVideoFn } from '#/features/admin/server/settings.fns'
+import type { UnitArchetype } from '#/features/learning/logic/curriculum-model'
 
 export function useUnitCmsMutations(
   unitId: string,
@@ -66,7 +70,9 @@ export function useUnitCmsMutations(
       setNotice(
         values.status === 'draft'
           ? 'حُفظت المسودة. لن تظهر للطلاب قبل النشر.'
-          : 'تم الحفظ وتوثيق نسخة قابلة للاسترجاع.',
+          : values.status === 'in_review'
+            ? 'أُرسل العنصر إلى المراجعة. لن يظهر للطلاب قبل النشر.'
+            : 'تم الحفظ وتوثيق نسخة قابلة للاسترجاع.',
       )
       try {
         await router.invalidate()
@@ -137,6 +143,66 @@ export function useUnitCmsMutations(
     }
   }
 
+  async function reorderEntities(
+    entity: 'section' | 'lesson_stage' | 'lesson_block' | 'memorization' | 'flashcard',
+    orderedIds: string[],
+  ): Promise<boolean> {
+    if (orderedIds.length === 0) return true
+    setBusy(true)
+    clearMessages()
+    try {
+      const result = await reorderContentFn({
+        data: { unitId, entity, orderedIds },
+      })
+      return await reportActionResult(result, 'تم حفظ الترتيب الجديد.')
+    } catch {
+      setBusy(false)
+      setError('تعذّر حفظ الترتيب الجديد الآن.')
+      return false
+    }
+  }
+
+  async function saveUnitPedagogy(archetype: UnitArchetype): Promise<boolean> {
+    setBusy(true)
+    clearMessages()
+    try {
+      const result = await saveUnitPedagogyFn({
+        data: {
+          unitId,
+          unitArchetype: archetype,
+          expectedUpdatedAt: expectedUpdatedAt?.('meta') ?? null,
+        },
+      })
+      return await reportActionResult(result, 'تم تحديث النمط التعليمي للوحدة.')
+    } catch {
+      setBusy(false)
+      setError('تعذّر تحديث النمط التعليمي (تأكد من تفعيل هجرة قاعدة البيانات أولاً).')
+      return false
+    }
+  }
+
+  async function saveUnitVideo(videoUrl: string | null): Promise<boolean> {
+    setBusy(true)
+    clearMessages()
+    try {
+      const result = await saveUnitVideoFn({
+        data: {
+          unitId,
+          videoUrl,
+          expectedUpdatedAt: expectedUpdatedAt?.('meta') ?? null,
+        },
+      })
+      return await reportActionResult(
+        result,
+        videoUrl ? 'تم حفظ رابط فيديو الدرس بنجاح.' : 'تمت إزالة رابط فيديو الدرس.',
+      )
+    } catch {
+      setBusy(false)
+      setError('تعذّر حفظ رابط الفيديو الآن. تأكد من بدء الرابط بـ https://.')
+      return false
+    }
+  }
+
   return {
     busy,
     setBusy,
@@ -150,5 +216,8 @@ export function useUnitCmsMutations(
     deleteEntity,
     restoreRevision,
     saveMindmapMeta,
+    reorderEntities,
+    saveUnitPedagogy,
+    saveUnitVideo,
   }
 }

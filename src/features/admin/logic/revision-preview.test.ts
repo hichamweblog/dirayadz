@@ -18,11 +18,60 @@ describe('formatRevisionPreview', () => {
     })
 
     expect(lines).toContain('الحالة: منشور')
-    expect(lines).toContain('طريقة الإجابة: اختيارات متعددة')
+    expect(lines).toContain('طريقة الإجابة: اختيار كل ما هو صحيح')
     expect(lines).toContain('• a: حفظ الدين [صحيح]')
     expect(lines).toContain('• b: إلغاء العقل')
     expect(lines).toContain('• c: حفظ النفس [صحيح]')
     expect(lines).toContain('التفسير / التوجيه: الضروريات الخمس تشمل حفظ الدين والنفس.')
+  })
+
+  it('renders fill_blank model answer preview clearly', () => {
+    const lines = formatRevisionPreview('practice_items', {
+      status: 'draft',
+      selectionMode: 'fill_blank',
+      prompt: 'من مقاصد الشريعة الضرورية حفظ ____ والعقل.',
+      modelAnswer: 'الدين|النفس',
+    })
+    expect(lines).toContain('طريقة الإجابة: أكمل الفراغ (كتابة)')
+    expect(lines).toContain('الإجابة النموذجية: الدين|النفس')
+  })
+
+  it('renders interactive word_bank and categorization specs in revision previews', () => {
+    const wbLines = formatRevisionPreview('practice_items', {
+      status: 'published',
+      selectionMode: 'word_bank',
+      prompt: 'أتمم التعريف من بنك الكلمات.',
+      interactionData: {
+        mode: 'word_bank',
+        blanksCount: 2,
+        bank: ['الشد', 'الربط', 'التشكيك'],
+        template: 'العقيدة لغة من ____ و____.',
+      },
+      answerSpec: { blanks: ['الشد', 'الربط'] },
+    })
+    expect(wbLines).toContain('طريقة الإجابة: أكمل الفراغات (بنك الكلمات)')
+    expect(wbLines).toContain('• الفراغ 1: الشد')
+    expect(wbLines).toContain('• الفراغ 2: الربط')
+
+    const catLines = formatRevisionPreview('practice_items', {
+      status: 'published',
+      selectionMode: 'categorization',
+      prompt: 'صنّف المقاصد الآتية:',
+      interactionData: {
+        mode: 'categorization',
+        categories: [
+          { id: 'c1', label: 'ضروريات' },
+          { id: 'c2', label: 'حاجيات' },
+        ],
+        items: [
+          { id: 'i1', text: 'حفظ الدين' },
+          { id: 'i2', text: 'الجمع بين الصلاتين في السفر' },
+        ],
+      },
+      answerSpec: { mapping: { i1: 'c1', i2: 'c2' } },
+    })
+    expect(catLines).toContain('طريقة الإجابة: التصنيف والفرز')
+    expect(catLines.some((l) => l.includes('حفظ الدين') && l.includes('ضروريات'))).toBe(true)
   })
 
   it('renders passage, prompt, sub-questions, and model answers for exam revisions', () => {
