@@ -46,7 +46,7 @@ export function CategorizationQuestion({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <p className="text-base font-semibold text-muted">
         اختر العبارة ثم اضغط على الصندوق المناسب لها (أو اضغط عليها داخل الصندوق لإرجاعها).
       </p>
@@ -80,7 +80,7 @@ export function CategorizationQuestion({
         </div>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 @xl:grid-cols-2">
         {interaction.categories.map((category) => {
           const placed = interaction.items.filter((item) => assignments[item.id] === category.id)
           const canDropHere = !disabled && activeItemId !== null

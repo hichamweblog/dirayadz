@@ -42,7 +42,7 @@ export function UnitFlashcardsBoard({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border-2 border-border bg-surface-soft px-4 py-3">
         <div className="space-y-0.5">
           <p className="font-heading text-base font-extrabold text-text">
@@ -84,7 +84,7 @@ export function UnitFlashcardsBoard({
           onCardFocus={onCardFocus}
         />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 @2xl:grid-cols-2">
           {cards.map((card, index) => {
             const open = Boolean(revealedIds[card.id])
             return (

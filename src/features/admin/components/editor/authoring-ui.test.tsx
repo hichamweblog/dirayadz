@@ -11,7 +11,7 @@ vi.mock('@tanstack/react-router', () => ({
   }),
 }))
 
-import { buildUnitRows, parseCoverageBoard } from '../../logic/coverage-board'
+import { buildUnitRows, parseCoverageBoard, SUMMARY_LABELS } from '../../logic/coverage-board'
 import { CoverageBoardTable } from '../CoverageBoard'
 import { ExamWysiwygTab } from '../cms/ExamWysiwygTab'
 import { PracticeForm } from '../cms/PracticeAndExamForms'
@@ -149,6 +149,11 @@ describe('4-pillar authoring studio UI rendering', () => {
     expect(understandHtml).toContain('هاتف (375px)')
     expect(understandHtml).toContain(VERIFIED_QURAN)
     expect(understandHtml).toContain('منهجية الفهم وقواعد الإجابة')
+    expect(understandHtml).toContain('@container')
+    expect(understandHtml).toContain('@4xl:grid-cols-[minmax(14rem,1fr)_minmax(0,720px)]')
+    expect(understandHtml).toContain('hidden @4xl:block')
+    expect(understandHtml).toContain('@4xl:hidden')
+    expect(understandHtml).not.toContain('lg:grid-cols-[minmax(14rem,1fr)_minmax(0,720px)]')
 
     const memorizeHtml = renderToStaticMarkup(
       <StudentPreviewPane
@@ -406,7 +411,13 @@ describe('4-pillar authoring studio UI rendering', () => {
     const coverageHtml = renderToStaticMarkup(<CoverageBoardTable rows={buildUnitRows(board)} />)
     expect(coverageHtml).toContain('1. افهم (الدرس)')
     expect(coverageHtml).toContain('4. أجب بمنهجية')
+    expect(coverageHtml).toContain('min-w-[1000px]')
+    expect(coverageHtml).toContain('min-w-[230px] py-3 ps-3 pe-2">فجوات المرجع والمنهجية')
+    expect(coverageHtml).toContain('min-w-[105px] px-2 py-3">1. افهم (الدرس)')
     expect(coverageHtml).not.toContain('أسترجع')
     expect(coverageHtml).not.toContain('أتقن')
+    expect(SUMMARY_LABELS.nodesWithoutSection).toBe('عُقد معرفية بلا محور')
+    expect(SUMMARY_LABELS.examSubsUnlinked).toBe('فروع امتحان غير مربوطة بالمرجع العلمي')
+    expect(SUMMARY_LABELS.practiceUnlinked).not.toContain('تقسيم')
   })
 })

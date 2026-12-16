@@ -38,18 +38,18 @@ export function CoverageBoardTable({
   }[]
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[1040px] border-collapse text-right">
+    <div className="min-w-0 overflow-x-auto">
+      <table className="w-full min-w-[1000px] border-collapse text-right">
         <thead>
           <tr className="border-b-2 border-text text-[15px]">
-            <th className="py-3 ps-2 pe-3">الوحدة</th>
-            <th className="px-2 py-3 whitespace-nowrap">المحاور</th>
+            <th className="min-w-[175px] py-3 ps-2 pe-3">الوحدة</th>
+            <th className="min-w-[60px] px-2 py-3 whitespace-nowrap">المحاور</th>
             {STAGE_ORDER.map((stage) => (
-              <th key={stage} className="px-2 py-3 whitespace-nowrap">
+              <th key={stage} className="min-w-[105px] px-2 py-3">
                 {STAGE_LABELS_FULL[stage]}
               </th>
             ))}
-            <th className="py-3 ps-3 pe-2">فجوات المرجع والمنهجية</th>
+            <th className="min-w-[230px] py-3 ps-3 pe-2">فجوات المرجع والمنهجية</th>
           </tr>
         </thead>
         <tbody>

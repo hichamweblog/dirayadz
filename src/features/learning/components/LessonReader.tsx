@@ -97,7 +97,7 @@ export function LessonReader({
   }
 
   return (
-    <div className="mx-auto max-w-[1080px] space-y-5">
+    <div className="@container mx-auto max-w-[1080px] space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border-2 border-border bg-surface-soft px-4 py-3">
         <div>
           <p className="font-heading text-lg font-extrabold text-primary">
@@ -116,7 +116,7 @@ export function LessonReader({
 
       <LessonVideoCard videoUrl={data.videoUrl} unitTitle={data.unitTitle} />
 
-      <div className="mx-auto grid max-w-reader items-start gap-5 lg:max-w-[1080px] lg:grid-cols-[minmax(14rem,1fr)_minmax(0,720px)] lg:gap-10">
+      <div className="mx-auto grid max-w-reader items-start gap-5 @4xl:max-w-[1080px] @4xl:grid-cols-[minmax(14rem,1fr)_minmax(0,720px)] @4xl:gap-10">
         <LessonElementStepper
           unitTitle={data.unitTitle}
           officialUnitNumbers={data.officialUnitNumbers}

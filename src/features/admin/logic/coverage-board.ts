@@ -210,11 +210,11 @@ export function buildUnitRows(board: CoverageBoard): UnitBoardRow[] {
 
 export const SUMMARY_LABELS: Record<string, string> = {
   practiceWithoutKey: 'تمارين منشورة بلا مفتاح إجابة',
-  practiceUnlinked: 'تمارين غير مربوطة بعقدة في تقسيم',
+  practiceUnlinked: 'تمارين غير مربوطة بعقدة معرفية في المحاور',
   examSubsWithoutModel: 'فروع امتحان بلا إجابة نموذجية',
-  examSubsUnlinked: 'فروع امتحان غير مربوطة بالطبقة المرجعية',
-  untypedFlashcards: 'بطاقات بلا نوع قابل للجدولة',
-  cardsUnlinked: 'بطاقات غير مربوطة بعقدة',
-  nodesWithoutSection: 'عُقد معرفية بلا تقسيم',
+  examSubsUnlinked: 'فروع امتحان غير مربوطة بالمرجع العلمي',
+  untypedFlashcards: 'بطاقات FSRS بلا نوع قابل للجدولة',
+  cardsUnlinked: 'بطاقات غير مربوطة بعقدة معرفية',
+  nodesWithoutSection: 'عُقد معرفية بلا محور',
   untaggedCommandVerbs: 'أوامر أسئلة بلا تصنيف',
 }

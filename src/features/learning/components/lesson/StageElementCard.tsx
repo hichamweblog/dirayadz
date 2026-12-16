@@ -27,7 +27,7 @@ export function StageElementCard({
   const descriptor = ELEMENT_TYPE_META[element.elementType]
 
   return (
-    <Card className="min-w-0 space-y-4">
+    <Card className="@container min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-border-soft pb-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">{descriptor.labelAr}</Badge>
@@ -140,7 +140,7 @@ function StandardPedagogicalBody({ element }: { element: StructuredLessonElement
         </div>
       ) : null}
       {meta.linguisticMeaning || meta.technicalDefinition ? (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 @lg:grid-cols-2">
           {meta.linguisticMeaning ? (
             <div className="rounded-control border-2 border-text bg-surface-tint px-4 py-3">
               <p className="text-[16px] font-extrabold text-secondary">المعنى اللغوي</p>

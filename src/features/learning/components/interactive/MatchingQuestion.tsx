@@ -52,12 +52,12 @@ export function MatchingQuestion({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <p className="text-base font-semibold text-muted">
         اختر عنصراً من القائمة الأولى ثم اضغط على ما يوافقه من القائمة المقابلة للربط بينهما.
       </p>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 @xl:grid-cols-2">
         <div className="space-y-2">
           <p className="text-[14px] font-bold text-secondary">القائمة الأولى</p>
           {interaction.left.map((leftItem, idx) => {

@@ -58,15 +58,15 @@ export function LessonElementStepper({
     </nav>
   )
   return (
-    <div className="min-w-0 lg:sticky lg:top-36">
-      <div className="hidden lg:block lg:max-h-[calc(100dvh-10rem)] lg:overflow-auto">
+    <div className="min-w-0 @4xl:sticky @4xl:top-36">
+      <div className="hidden @4xl:block @4xl:max-h-[calc(100dvh-10rem)] @4xl:overflow-auto">
         <p className="mb-4 border-s-4 border-accent-yellow ps-3 font-heading text-xl font-bold">
           فهرس الدرس
         </p>
         {contents}
       </div>
       <button
-        className="flex min-h-12 w-full items-center justify-between border-y-2 border-border text-base font-semibold text-link lg:hidden"
+        className="flex min-h-12 w-full items-center justify-between border-y-2 border-border text-base font-semibold text-link @4xl:hidden"
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}

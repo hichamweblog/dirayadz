@@ -108,8 +108,8 @@ export function StudentPreviewPane({
       <div
         className={
           viewport === 'mobile'
-            ? 'mx-auto w-full max-w-[390px] rounded-card border-4 border-text bg-canvas p-3 shadow-hard'
-            : 'rounded-card border-2 border-text bg-canvas p-4'
+            ? '@container mx-auto w-full min-w-0 max-w-[390px] rounded-card border-4 border-text bg-canvas p-3 shadow-hard'
+            : '@container min-w-0 rounded-card border-2 border-text bg-canvas p-4'
         }
       >
         {pillar === 'understand' ? (

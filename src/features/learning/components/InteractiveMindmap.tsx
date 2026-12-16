@@ -183,7 +183,7 @@ export function InteractiveMindmap({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border-2 border-border bg-surface-soft px-4 py-3">
         <div className="space-y-0.5">
           <h3 className="font-heading text-lg font-extrabold text-primary">{title || rootTitle}</h3>
@@ -230,7 +230,7 @@ export function InteractiveMindmap({
         </div>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
+      <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
         <div
           style={{ fontSize: `${zoomPct}%` }}
           className="min-w-0 space-y-3 rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm"
@@ -258,7 +258,7 @@ export function InteractiveMindmap({
         <aside
           aria-live="polite"
           aria-label="محتوى العنصر المحدد من الملخص"
-          className="lg:sticky lg:top-28"
+          className="@4xl:sticky @4xl:top-28"
         >
           {selectedNode ? (
             <Card className="space-y-4 border-2 border-text bg-surface shadow-hard">

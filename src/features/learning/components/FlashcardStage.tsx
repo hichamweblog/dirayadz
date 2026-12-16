@@ -31,9 +31,9 @@ export function FsrsRatingBar({
   onRate: (rating: ReviewRating) => void
 }) {
   return (
-    <div className="space-y-2.5 pt-1">
+    <div className="@container space-y-2.5 pt-1">
       <p className="text-[15px] font-medium text-muted">كيف كان استرجاعك؟</p>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 @xl:grid-cols-4">
         {RATING_LABELS.map((rating) => {
           const style = RATING_STYLES[rating.value]
           return (
