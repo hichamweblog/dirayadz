@@ -4,6 +4,8 @@
 
 المراجع المكمّلة: [متطلبات المنتج](PRD_v4.1.1_Diraya.md) · [دليل الوكلاء](../AGENTS.md) · [مخطط البيانات](POSTGRES_SCHEMA.md) · [جاهزية الإطلاق](LAUNCH_READINESS_CHECKLIST.md) · [الخطة](../tasks/plan.md) · [متابعة البنود](../tasks/todo.md).
 
+مرجع الهوية البصرية والنسخ الحالية: [دليل العلامة ونظام التصميم v7](diraya-brand-kit-v7.html). هذا التقرير يوثّق نتائج التحقق بتاريخ العنوان.
+
 ---
 
 ## 1. الهوية البصرية (<bdi>Flat Neo-Brutalism</bdi>) ونظام الواجهة
@@ -13,7 +15,7 @@
 - **الألوان والدلالات:** خلفية ورقية كريمية `#FBF7EE` (`--color-canvas`)، سطح أبيض `#FFFFFF`، أسطح شرح ناعمة `#EAF0FF` و`#F5EFE2`، حبر داكن `#122D52` (`--color-text`)، أساسي أزرق `#2F55E0` (مرور `#2446C9`، ضغط `#1B369E`)، ثانوي `#006575`، ولمسات محدودة من الأصفر `#FFD34D` والسماوي `#39D5DC` (**يُلزم فوقهما النص الحبري `#122D52` حصرًا** لتحقيق تباين `>= 4.5:1`). الحالات تجمع اللون والأيقونة والنص (`#137A50`/`#EAF7F0` للنجاح، `#B82F3D`/`#FFF1F2` للخطأ، `#775400`/`#FFF8DC` للتحذير).
 - **البنية واللمس والحركة:** حدود حبرية بسمك `2px` (`#122D52`) للبطاقات والأزرار والحقول والحوارات وأشرطة التبويب (`.segments`)، وظلال صلبة دون تمويه (`--shadow-hard-sm` `3px`، `--shadow-hard` `4px`، `--shadow-hard-lg` `6px`)، وزوايا `8px` للأزرار والحقول و`12px` للبطاقات. الأزرار المرفوعة في [`primitives.tsx`](../src/components/ui/primitives.tsx) تتحرك لمسيًا عند التمرير وتنضغط بمحاذاة السطح (`active:shadow-none`) مع احترام `prefers-reduced-motion` (بما فيها تحويل قلب البطاقة ثلاثي الأبعاد إلى تبديل فوري).
 - **القراءة والإدارة:** يحتفظ قارئ الدرس بعرض أقصى `720px` ومقاس متن `20px`؛ بينما تستخدم لوحة `.admin-workspace` نفس الرموز ببطاقات مسطّحة دون ظلال وفواصل صفوف `1px` بلون `#C9D3E4`.
-- **الخطوط والزخرفة:** عناوين بـ <bdi>Tajawal</bdi> (`700/800`) ومتن/واجهة بـ <bdi>Readex Pro</bdi> (`400/500/600`) تُحمّل عبر `preconnect` و`<link>` في [`__root.tsx`](../src/routes/__root.tsx) دون `@import` في CSS؛ و<bdi>Amiri Quran</bdi> (`30–34px`، ارتفاع سطر `2.4`) و<bdi>Amiri</bdi> (`26–28px`، ارتفاع سطر `2.1`) عند الطلب عبر `ScriptFont` في `BookSegments.tsx`. الزخرفة محصورة في SVG هندسية داخلية (`GeoStar`, `Spark`, `ArchLines`) في [`Decorative.tsx`](../src/components/ui/Decorative.tsx).
+- **الخطوط والزخرفة:** عناوين بـ <bdi>Tajawal</bdi> (`700/800`) ومتن/واجهة بـ <bdi>Readex Pro</bdi> (`400/500/600`) تُحمّل عبر `preconnect` و`<link>` في [`__root.tsx`](../src/routes/__root.tsx) دون `@import` في CSS؛ و<bdi>Amiri Quran</bdi> (`30–34px`، ارتفاع سطر `2.4`) و<bdi>Amiri</bdi> (`26–28px`، ارتفاع سطر `2.1`) عند الطلب عبر `ScriptFont` في `BookSegments.tsx`. الزخرفة محصورة في SVG هندسية داخلية (`DotGrid`, `CornerFrame`, `StepBars`) في [`Decorative.tsx`](../src/components/ui/Decorative.tsx).
 
 ---
 

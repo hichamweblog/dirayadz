@@ -181,11 +181,13 @@ describe('parseBookBlocks', () => {
       benefits: [],
     })
 
-    expect(elements.map((e) => e.kind)).toEqual(['intro', 'section', 'section', 'synthesis'])
+    expect(elements.map((e) => e.kind)).toEqual(['intro', 'section', 'section'])
     expect(elements[0]?.tables.map((t) => t.id)).toEqual(['t-intro'])
     expect(elements[1]?.subtitle).toBeNull()
     expect(elements[2]?.tables.map((t) => t.id)).toEqual(['t-sec'])
-    expect(elements[3]?.tables.map((t) => t.id)).toEqual(['t-mem'])
+    expect(elements.some((element) => element.tables.some((table) => table.id === 't-mem'))).toBe(
+      false,
+    )
     expect(pickInitialElementIndex(elements, ['U01-S01'], null, null)).toBe(2)
   })
 })

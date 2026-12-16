@@ -2,6 +2,8 @@
 
 النطاق المؤقت الفعّال: `https://diraya.hichamdevpro.workers.dev` (إلى حين شراء وربط `dirayadz.com`) · المشروع: TanStack Start على Cloudflare Workers · قاعدة البيانات: Supabase (Postgres + Auth + Storage).
 
+> **مرجع الهوية البصرية الحالية:** [دليل العلامة ونظام التصميم v7](diraya-brand-kit-v7.html). هذه الوثيقة مرجع النشر والبيئة.
+
 ## 1. المتغيرات العامة (build-time)
 
 | المتغير | الوصف |

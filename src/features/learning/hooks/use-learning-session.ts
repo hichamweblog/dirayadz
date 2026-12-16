@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
 import { readDraft, saveDraft } from '../logic/draft'
 import { canSubmitPracticeInput, type PracticeAnswerSpec } from '../logic/interactive-practice'
+import { requestSessionStart } from '../logic/session-start'
 import type { SessionItemView, SessionMode, SessionPayload } from '../logic/session-view'
 import {
   assessSessionAnswerFn,
@@ -68,28 +69,39 @@ export function useLearningSession(args: {
   const idempotencyKey = useRef<string>(crypto.randomUUID())
   const payloadRef = useRef<SessionPayload | null>(payload)
   payloadRef.current = payload
+  const lastItemIdRef = useRef<string | null>(null)
+  const startPendingRef = useRef(false)
 
   const start = useCallback(
     async (options?: { retryWrong?: boolean }) => {
+      if (startPendingRef.current) return false
+      startPendingRef.current = true
       setLoading(true)
+      setPayload(null)
       setErrorCode(null)
+      setInput(EMPTY_INPUT)
       setSubmitted(null)
       setRevealed(null)
-      const response = await getOrStartSessionFn({
-        data: {
-          unitId,
-          mode,
-          sectionId,
-          retryWrong: options?.retryWrong ?? false,
-        },
-      })
-      if (response.ok) {
-        setPayload(response.data)
-      } else {
-        setErrorCode(response.code)
+      idempotencyKey.current = crypto.randomUUID()
+      lastItemIdRef.current = null
+      try {
+        const response = await requestSessionStart(() =>
+          getOrStartSessionFn({
+            data: {
+              unitId,
+              mode,
+              sectionId,
+              retryWrong: options?.retryWrong ?? false,
+            },
+          }),
+        )
+        if (response.ok) setPayload(response.data)
+        else setErrorCode(response.code)
+        return response.ok
+      } finally {
+        startPendingRef.current = false
+        setLoading(false)
       }
-      setLoading(false)
-      return response.ok
     },
     [unitId, mode, sectionId],
   )
@@ -100,7 +112,6 @@ export function useLearningSession(args: {
     }
   }, [autoStart, start])
 
-  const lastItemIdRef = useRef<string | null>(null)
   const item: SessionItemView | null = payload?.item ?? null
 
   // تحضير المدخلات أو استعادة التغذية الراجعة عند الانتقال إلى سؤال مختلف فقط.

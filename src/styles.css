@@ -223,7 +223,7 @@
     position: relative;
     display: grid;
     width: 100%;
-    min-height: clamp(240px, 34vh, 330px);
+    min-height: clamp(300px, 42vh, 400px);
     transform-style: preserve-3d;
     transition: transform var(--motion-progress) var(--ease-study);
     cursor: pointer;

@@ -31,7 +31,7 @@ function UnitsPage() {
           {data.isOwner
             ? 'وصول المالك — جميع الوحدات'
             : data.hasActiveSubscription
-              ? 'اشتراك موسم نشط'
+              ? 'اشتراك السنة الدراسية نشط'
               : 'الوحدتان 01 و02 مجانيتان'}
         </Badge>
       </header>

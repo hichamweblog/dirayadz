@@ -23,7 +23,7 @@ export function TodaySections({ data }: { data: TodayData }) {
     <div className="mx-auto max-w-[1120px] space-y-7">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-chapter">دراستك اليوم</h1>
-        <p className="text-base text-secondary">{data.season.nameAr}</p>
+        <p className="text-base text-secondary">السنة الدراسية الحالية</p>
       </header>
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-12">
         <div className="min-w-0 space-y-6">
@@ -83,7 +83,9 @@ export function TodaySections({ data }: { data: TodayData }) {
         </div>
         <aside className="space-y-6 lg:border-s-2 lg:border-border lg:ps-8">
           <section className="rounded-card border-2 border-text bg-surface p-5 shadow-hard-sm">
-            <h2 className="mb-3 border-s-4 border-accent-yellow ps-3 text-2xl">تقدّم الموسم</h2>
+            <h2 className="mb-3 border-s-4 border-accent-yellow ps-3 text-2xl">
+              تقدّم السنة الدراسية
+            </h2>
             <dl className="divide-y-2 divide-border text-base">
               {rows.map(([title, value]) => (
                 <div key={title} className="flex flex-wrap justify-between gap-2 py-3">
@@ -112,7 +114,7 @@ export function TodaySections({ data }: { data: TodayData }) {
               to="/account/subscription"
               className="block min-h-12 text-base text-link underline"
             >
-              تفاصيل اشتراك موسم البكالوريا
+              تفاصيل اشتراك السنة الدراسية
             </Link>
           )}
         </aside>

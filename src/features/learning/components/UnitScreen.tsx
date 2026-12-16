@@ -240,6 +240,7 @@ export function UnitScreen() {
           unitId={unitId}
           mindmap={payload.mindmap}
           memorization={payload.memorization}
+          summaryTables={payload.summaryTables}
           unitFlashcards={payload.unitFlashcards ?? payload.flashcards}
           flashcards={payload.flashcards}
           resumeCardId={'resumeCardId' in payload ? payload.resumeCardId : null}
@@ -281,7 +282,7 @@ function LockedUnit({ unitId, title }: { unitId: string; title: string }) {
     <div className="mx-auto max-w-[620px] space-y-4 py-8">
       <EmptyState
         title={title}
-        description="هذه الوحدة من وحدات اشتراك موسم البكالوريا. فعّل الاشتراك لتفتح الدرس والمراجعة والتدريب وأسئلة التحضير للبكالوريا."
+        description="هذه الوحدة متاحة ضمن اشتراك السنة الدراسية. فعّل الاشتراك لتفتح الدرس والمراجعة والتدريب وأسئلة التحضير للبكالوريا."
         action={
           <Link
             to="/account/subscription"

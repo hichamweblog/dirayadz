@@ -17,13 +17,13 @@ export function SubscriptionPanel({ data }: { data: Page }) {
       {data.season ? (
         <SeasonPanel data={data} />
       ) : (
-        <Alert title="بين موسمين">
-          لا يوجد موسم نشط. يبقى حسابك وسجل طلباتك محفوظين. يمكنك الاشتراك عند فتح الموسم التالي.
+        <Alert title="لا يوجد تسجيل متاح حالياً">
+          يبقى حسابك وسجل طلباتك محفوظين. يمكنك الاشتراك عند فتح التسجيل للسنة الدراسية التالية.
         </Alert>
       )}
       {(data.pastPasses.length > 0 || data.pastOrders.length > 0) && (
         <details className="border-y-2 border-border py-2 text-base">
-          <summary className="py-3 font-semibold text-link">سجل المواسم السابقة</summary>
+          <summary className="py-3 font-semibold text-link">سجل السنوات الدراسية السابقة</summary>
           {data.pastPasses.map((p) => (
             <p key={p.id}>
               اشتراك من {formatArabicDate(p.starts_at)} إلى {formatArabicDate(p.ends_at)}
@@ -87,20 +87,20 @@ function SeasonPanel({ data }: { data: Exclude<Page, { season: null }> }) {
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-5">
         <section className="rounded-card border-2 border-text bg-secondary-soft p-5 shadow-hard-sm">
-          <p className="text-base font-semibold text-secondary">{season.nameAr}</p>
+          <p className="text-base font-semibold text-secondary">السنة الدراسية الحالية</p>
           <h2 aria-live="polite" className="mt-2 text-2xl">
             {active
               ? renewing
-                ? '✓ اشتراكك للموسم الجديد نشط'
+                ? '✓ اشتراكك للسنة الدراسية الجديدة نشط'
                 : '✓ اشتراكك نشط'
               : expired || subscription
                 ? subscription
                   ? 'انتهت صلاحية الاشتراك'
-                  : 'انتهى الموسم'
+                  : 'انتهت السنة الدراسية'
                 : pending
                   ? 'تابع طلبك لإتمام الاشتراك'
                   : renewing
-                    ? 'جدّد للموسم الجديد'
+                    ? 'جدّد للسنة الدراسية الجديدة'
                     : 'الوصول المجاني'}
           </h2>
           {subscription && (
@@ -108,10 +108,7 @@ function SeasonPanel({ data }: { data: Exclude<Page, { season: null }> }) {
               تاريخ التفعيل: {formatArabicDate(subscription.startsAt)}
             </p>
           )}
-          <p className="text-base">
-            نهاية {subscription ? 'الاشتراك' : 'الموسم'}:{' '}
-            {formatArabicDate(subscription?.endsAt ?? season.endsOn)}
-          </p>
+          <p className="text-base">الوصول حتى نهاية السنة الدراسية.</p>
           {subscription?.isActive && (
             <>
               <p className="text-base">
@@ -144,11 +141,11 @@ function SeasonPanel({ data }: { data: Exclude<Page, { season: null }> }) {
       <aside className="min-w-0 space-y-5">
         {!active && !expired && <RedeemCode />}
         <div className="space-y-2 rounded-card border-2 border-border bg-surface p-4 text-base leading-8 text-muted">
-          <h2 className="text-xl text-text">اشتراك موسم البكالوريا</h2>
+          <h2 className="text-xl text-text">اشتراك السنة الدراسية</h2>
           <p>بعد التفعيل، تفتح جميع الوحدات المنشورة مع الدروس والمراجعة والتدريب والامتحان.</p>
           <p>
-            لا تجديد تلقائي. اشترك من حسابك نفسه عند فتح الموسم التالي. يبدأ تقدّم جديد وتُحفظ بيانات
-            الموسم السابق في الأرشيف.
+            لا تجديد تلقائي. اشترك من حسابك نفسه عند فتح التسجيل للسنة الدراسية التالية. يبدأ تقدم
+            جديد وتُحفظ بيانات السنة الدراسية السابقة في الأرشيف.
           </p>
         </div>
       </aside>

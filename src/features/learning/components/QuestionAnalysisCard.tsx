@@ -1,11 +1,6 @@
 import { Badge, Card, SectionTitle } from '#/components/ui/primitives'
 import type { RevealedAnswer } from '../hooks/use-learning-session'
-import {
-  type AnswerShape,
-  analyzeCommandVerb,
-  GUIDANCE_LABELS,
-  type VerbCapability,
-} from '../logic/answering'
+import { type AnswerShape, analyzeCommandVerb, type VerbCapability } from '../logic/answering'
 import type { SessionItemView } from '../logic/session-view'
 import { uniqueElements } from '../logic/session-view'
 import { InlineFormattedText } from './lesson/BookSegments'
@@ -29,15 +24,6 @@ const SHAPE_LABELS: Record<AnswerShape, string> = {
   free: 'إجابة مفتوحة',
 }
 
-const CLASSIFICATION_LABELS: Record<string, string> = {
-  conceptual_element: 'عنصر مفاهيمي',
-  rule: 'قاعدة',
-  evidence: 'دليل',
-  term: 'مصطلح',
-  method: 'منهج',
-  objective: 'مقصد',
-}
-
 /**
  * بطاقة تحليل السؤال: لا تعرض حكماً إنشائياً، بل ما هو مسجّل فعلاً — أمر السؤال
  * المعجمي، خطوات المنهجية المعتمدة، العنصر المرجعي وعناصره الرسمية، ثم معايير
@@ -57,12 +43,18 @@ export function QuestionAnalysisCard(props: {
   })
   const hasMethodology = item.methodologySteps.length > 0
   const hasRevealedCriteria = Boolean(revealed && revealed.selfCheckCriteria.length > 0)
+  const references = item.references.filter(
+    (node) =>
+      node.title ||
+      node.coreSummary ||
+      node.officialElements.some((element) => element.label || element.detail),
+  )
 
   if (
     analysis.status === 'none' &&
     !hasMethodology &&
     !hasRevealedCriteria &&
-    item.references.length === 0
+    references.length === 0
   )
     return null
 
@@ -71,30 +63,16 @@ export function QuestionAnalysisCard(props: {
       <SectionTitle title="تحليل السؤال منهجياً" />
 
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={analysis.status === 'tagged' ? 'success' : 'neutral'}>
-          {analysis.status === 'tagged'
-            ? `أمر السؤال: ${analysis.verb}`
-            : analysis.status === 'inferred'
-              ? `أمر مُستنبط: ${analysis.verb}`
-              : 'لا أمر محدد بعد'}
-        </Badge>
+        {analysis.status !== 'none' ? (
+          <Badge tone="success">أمر السؤال: {analysis.verb}</Badge>
+        ) : null}
         {analysis.status !== 'none' ? (
           <Badge tone="info">{CAPABILITY_LABELS[analysis.profile.capability]}</Badge>
         ) : null}
         {analysis.status !== 'none' ? (
           <Badge tone="neutral">مطلوب: {SHAPE_LABELS[analysis.profile.answerShape]}</Badge>
         ) : null}
-        <Badge tone={item.guidance === 'independent' ? 'success' : 'info'}>
-          {GUIDANCE_LABELS[item.guidance]}
-        </Badge>
       </div>
-
-      {analysis.status === 'inferred' ? (
-        <p className="text-[15px] text-muted">
-          لم يُصنَّف فعل الأمر في هذا السؤال يدوياً؛ استُنبط من أول النص. إن كان التصنيف غير دقيق فأبلغ
-          عنه من زر «بلّغ عن محتوى».
-        </p>
-      ) : null}
 
       {hasMethodology ? (
         <ol className="list-decimal space-y-1 ps-6 text-[16px] leading-8">
@@ -111,34 +89,24 @@ export function QuestionAnalysisCard(props: {
         </div>
       ) : null}
 
-      {item.references.length > 0 ? (
+      {references.length > 0 ? (
         <div className="space-y-3">
           <p className="text-base font-semibold text-muted">العنصر المرجعي</p>
-          {item.references.map((node) => (
+          {references.map((node) => (
             <div key={node.id} className="rounded-control border-2 border-border p-3 space-y-2">
-              <p className="text-[17px] font-semibold">
-                {node.title ?? 'عنصر بلا عنوان'}
-                {node.classification ? (
-                  <span className="ms-2 text-[15px] font-normal text-muted">
-                    {CLASSIFICATION_LABELS[node.classification] ?? node.classification}
-                  </span>
-                ) : null}
-              </p>
+              {node.title ? <p className="text-[17px] font-semibold">{node.title}</p> : null}
               {node.coreSummary ? <InlineFormattedText text={node.coreSummary} /> : null}
-              {node.officialElements.length > 0 ? (
+              {node.officialElements.some((element) => element.label || element.detail) ? (
                 <ul className="space-y-1 text-[15px] text-muted">
-                  {uniqueElements(node.officialElements).map((element) => (
-                    <li key={`${element.label ?? '—'}|${element.detail ?? ''}`}>
-                      <bdi dir="rtl">{element.label ?? '—'}</bdi>
-                      {element.verification ? ` · ${element.verification}` : ''}
-                    </li>
-                  ))}
+                  {uniqueElements(node.officialElements)
+                    .filter((element) => element.label || element.detail)
+                    .map((element) => (
+                      <li key={`${element.label ?? '—'}|${element.detail ?? ''}`}>
+                        <bdi dir="rtl">{element.label ?? '—'}</bdi>
+                        {element.detail ? ` — ${element.detail}` : ''}
+                      </li>
+                    ))}
                 </ul>
-              ) : null}
-              {node.approvalStatus && node.approvalStatus !== 'within_approved_scope' ? (
-                <p className="text-[15px] text-warning">
-                  هذا العنصر قيد التحقّق من الرجوع الرسمي؛ لا نعتمد عليه في الحكم.
-                </p>
               ) : null}
             </div>
           ))}

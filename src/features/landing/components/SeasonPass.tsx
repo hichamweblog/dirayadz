@@ -3,6 +3,7 @@ import { Alert, Button } from '#/components/ui/primitives'
 import { canEnroll } from '#/features/billing/logic/checkout'
 import { formatArabicDate } from '#/lib/dates'
 import { SUPPORT_LINKS } from '#/lib/env'
+import { formatSchoolYearMessage } from '../logic/season-copy'
 import type { LandingData } from '../server/landing.fns'
 
 const questions = [
@@ -23,8 +24,8 @@ const questions = [
     'من حسابي ← الاشتراك والدفع. إذا رُفض الوصل يظهر السبب ويمكنك تصحيح الإرسال. لا تكرّر التحويل عند تأخر المراجعة.',
   ],
   [
-    'كيف أجدّد للموسم المقبل؟',
-    'ينتهي الوصول في 30 جوان ولا يوجد اقتطاع تلقائي. عند فتح الموسم الجديد اشترك من حسابك نفسه. يبقى سجل الموسم السابق محفوظًا ويبدأ التقدّم والمراجعة من جديد.',
+    'كيف أجدّد للسنة الدراسية التالية؟',
+    'ينتهي الوصول بنهاية السنة الدراسية ولا يوجد اقتطاع تلقائي. عند فتح التسجيل للسنة التالية اشترك من حسابك نفسه. يبقى السجل السابق محفوظًا ويبدأ التقدّم والمراجعة من جديد.',
   ],
   [
     'هل يمكنني إهداء الاشتراك؟',
@@ -41,26 +42,29 @@ export function SeasonPass({
   error,
 }: Omit<LandingData, 'brand'> & { signIn: () => void; loading: boolean; error: string | null }) {
   const open = canEnroll(season, priceDzd)
+  const seasonMessage = season
+    ? formatSchoolYearMessage(season.messageAr, formatArabicDate(season.endsOn))
+    : null
   return (
     <section id="subscription" aria-labelledby="pass-title" className="landing-section">
       <div className="landing-section-heading">
         <p className="landing-eyebrow">خيارات الوصول</p>
-        <h2 id="pass-title">ابدأ مجانًا أو اشترك للموسم</h2>
+        <h2 id="pass-title">ابدأ مجانًا أو اشترك للسنة الدراسية</h2>
       </div>
       <div className="landing-offer-grid">
         <div className="landing-pass-card">
           <span className="mb-3 inline-flex rounded-control border-2 border-text bg-surface px-2.5 py-0.5 text-[15px] font-bold">
-            اشتراك موسم البكالوريا الكامل
+            اشتراك السنة الدراسية الكامل
           </span>
-          <p className="landing-pass-label">وصول كامل للموسم{season && ` · ${season.nameAr}`}</p>
+          <p className="landing-pass-label">وصول كامل حتى نهاية السنة الدراسية</p>
           {open && season && priceDzd !== null ? (
             <>
               <p className="landing-pass-price">
                 <bdi>{priceDzd.toLocaleString('en-US')}</bdi> دج <span>دفعة واحدة</span>
               </p>
               <p className="landing-pass-detail">
-                <strong>أقل من تكلفة حصتي دعم</strong> — من التفعيل حتى{' '}
-                {formatArabicDate(season.endsOn)}، دون أي تجديد تلقائي.
+                <strong>أقل من تكلفة حصتي دعم</strong> — من التفعيل حتى نهاية السنة الدراسية، دون أي
+                تجديد تلقائي.
               </p>
             </>
           ) : (
@@ -72,7 +76,7 @@ export function SeasonPass({
               <dd>جميع أنشطة الوحدتين 01 و02.</dd>
             </div>
             <div className="py-3">
-              <dt className="font-semibold">اشتراك الموسم</dt>
+              <dt className="font-semibold">اشتراك السنة الدراسية</dt>
               <dd>
                 كل الوحدات المنشورة ({units.length} حاليًا من أصل 18)، بما فيها الدروس والبطاقات
                 والتدريب والتحضير الكتابي.
@@ -134,7 +138,7 @@ export function SeasonPass({
               البريد الإلكتروني
             </a>
           )}
-          {season?.messageAr && <p className="landing-pass-date">{season.messageAr}</p>}
+          {seasonMessage ? <p className="landing-pass-date">{seasonMessage}</p> : null}
         </div>
       </div>
       <div className="mx-auto mt-12 max-w-reader divide-y divide-border-soft">

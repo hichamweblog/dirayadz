@@ -1,5 +1,16 @@
 import { expect, it, vi } from 'vite-plus/test'
-import { actionFailure } from './errors'
+import { actionFailure, appErrorMessage } from './errors'
+
+it('keeps learning availability errors free of internal content and database details', () => {
+  const messages = [
+    appErrorMessage('ANSWER_KEY_MISSING'),
+    appErrorMessage('CONTENT_GAP'),
+    appErrorMessage('SCHEMA_OUTDATED'),
+    appErrorMessage('CONFIGURATION_MISSING'),
+  ].join(' ')
+
+  expect(messages).not.toMatch(/مفتاح|مفاتيح|قاعدة البيانات|ترحيل|لوحة المحتوى|إعدادات الخادم/)
+})
 
 it('maps structured database messages without exposing database details', () => {
   const result = actionFailure({ message: 'ORDER_NOT_REVIEWABLE', details: 'private details' })
