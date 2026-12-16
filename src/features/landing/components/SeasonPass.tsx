@@ -7,6 +7,14 @@ import type { LandingData } from '../server/landing.fns'
 
 const questions = [
   [
+    'هل المادة العلمية مضمونة التوافق مع المنهاج الرسمي؟',
+    'نعم؛ المادة العلمية والمنصة كاملة تُراجع وتُسيَّر من طرف أستاذ في مادة العلوم الإسلامية، مع توضيح دمج الوحدة الوزارية 13 ضمن الوحدة 12 وتدقيق جميع الشواهد.',
+  ],
+  [
+    'هل يمكنني التجربة قبل الدفع؟',
+    'بالتأكيد؛ الوحدتان 01 و02 مفتوحتان مجانًا بالكامل بجميع أركانهما الأربعة فور تسجيل الدخول بحساب Google.',
+  ],
+  [
     'متى يبدأ الوصول؟',
     'بعد تفعيل الاشتراك في حسابك. إنشاء الطلب أو رفع الوصل وحده لا يفتح الوحدات المدفوعة.',
   ],
@@ -42,18 +50,17 @@ export function SeasonPass({
       <div className="landing-offer-grid">
         <div className="landing-pass-card">
           <span className="mb-3 inline-flex rounded-control border-2 border-text bg-surface px-2.5 py-0.5 text-[15px] font-bold">
-            وصول كامل للموسم
+            اشتراك موسم البكالوريا الكامل
           </span>
-          <p className="landing-pass-label">
-            اشتراك موسم البكالوريا{season && ` · ${season.nameAr}`}
-          </p>
+          <p className="landing-pass-label">وصول كامل للموسم{season && ` · ${season.nameAr}`}</p>
           {open && season && priceDzd !== null ? (
             <>
               <p className="landing-pass-price">
                 <bdi>{priceDzd.toLocaleString('en-US')}</bdi> دج <span>دفعة واحدة</span>
               </p>
               <p className="landing-pass-detail">
-                من التفعيل حتى {formatArabicDate(season.endsOn)}، دون تجديد تلقائي.
+                <strong>أقل من تكلفة حصتي دعم</strong> — من التفعيل حتى{' '}
+                {formatArabicDate(season.endsOn)}، دون أي تجديد تلقائي.
               </p>
             </>
           ) : (

@@ -1,11 +1,12 @@
 import { Link } from '@tanstack/react-router'
 import { type CSSProperties, cloneElement, isValidElement, type ReactNode, useId } from 'react'
 
-type ButtonTone = 'primary' | 'secondary' | 'ghost' | 'danger'
+type ButtonTone = 'primary' | 'secondary' | 'ghost' | 'danger' | 'yellow'
 
 const toneClasses: Record<ButtonTone, string> = {
   primary: 'border-2 border-text bg-primary text-on-primary hover:bg-primary-hover',
   secondary: 'border-2 border-text bg-surface text-text hover:bg-accent-yellow',
+  yellow: 'border-2 border-text bg-accent-yellow text-text hover:brightness-95',
   ghost: 'border-2 border-transparent bg-transparent text-link hover:bg-surface-soft',
   danger: 'border-2 border-text bg-danger text-on-primary hover:brightness-95',
 }

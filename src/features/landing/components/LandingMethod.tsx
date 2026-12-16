@@ -1,41 +1,86 @@
-const METHOD_STEPS = [
+import { Badge } from '#/components/ui/primitives'
+import { DEFAULT_BRAND_SETTINGS } from '#/features/admin/logic/settings'
+
+const PILLAR_STEPS = [
   {
     number: '01',
     title: 'افهم',
-    body: 'ابدأ بشرح يوضّح المعنى، مع أهداف وأقسام تساعدك على بناء الفكرة.',
+    body: 'شرح منظم بمحاور المنهاج الرسمي، شواهد شرعية مضبوطة، وجداول تمييز تمنع الخلط.',
   },
   {
     number: '02',
-    title: 'حلّل',
-    body: 'قارن المفاهيم عبر جداول تمييز، ولاحظ ما يطلبه السؤال بدقة.',
+    title: 'احفظ',
+    body: 'ملخص للتسميع بالإخفاء، خريطة ذهنية تفاعلية، وبطاقات مراجعة مرتبطة بذاكرتك.',
   },
   {
     number: '03',
-    title: 'طبّق',
-    body: 'تدرّب، اقرأ التعليل، ثم جرّب كتابة إجابة بكالوريا بمنهجية.',
+    title: 'تدرب',
+    body: '8 أنماط تفاعلية سريعة (اختيار، بنك كلمات، تصنيف، ربط…) بتعليل فوري.',
+  },
+  {
+    number: '04',
+    title: 'أجب بمنهجية',
+    body: 'تحليل فعل الأمر، محاولتك الورقية أولًا، ثم الإجابة النموذجية وتقييمك الذاتي.',
   },
 ]
 
-export function LandingMethod() {
+export function LandingMethod({
+  methodTagline = DEFAULT_BRAND_SETTINGS.methodTaglineAr,
+}: {
+  methodTagline?: string
+}) {
   return (
-    <section aria-labelledby="method-title" className="landing-section">
-      <div className="landing-section-heading">
-        <p className="landing-eyebrow">طريقة التعلّم</p>
-        <h2 id="method-title">افهم. حلّل. طبّق.</h2>
-        <p>من شرح الفكرة إلى صياغة الإجابة، بخطوات مترابطة وواضحة.</p>
-      </div>
-      <ol className="landing-method-grid">
-        {METHOD_STEPS.map((step) => (
-          <li key={step.number} className="landing-method-card">
-            <span className="landing-step-number" aria-hidden="true">
-              {step.number}
-            </span>
-            <h3>{step.title}</h3>
-            <p>{step.body}</p>
-          </li>
-        ))}
-      </ol>
-    </section>
+    <>
+      <section aria-labelledby="science-title" className="landing-section">
+        <div className="rounded-card border-2 border-border bg-surface-soft p-5 shadow-hard sm:p-8">
+          <p className="landing-eyebrow">لماذا ينسى التلاميذ ما حفظوه بعد أسبوع واحد؟</p>
+          <h2 id="science-title" className="mt-1 text-[22px] text-text sm:text-[26px]">
+            لأن القراءة المتكررة للملخص تمنح «وهم الحفظ» لا الحفظ الحقيقي
+          </h2>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            <article className="rounded-card border-2 border-border bg-surface p-5 shadow-hard-sm">
+              <div className="mb-3">
+                <Badge tone="info">الاسترجاع النشط</Badge>
+              </div>
+              <p className="text-base leading-8 text-text">
+                بدل إعادة قراءة الصفحة مرات متكررة، تختبر ذاكرتك مباشرةً بإخفاء الكلمات المفتاحية
+                وربط الأدلة وتصنيف الأحكام والفوائد؛ كل محاولة استرجاع تضاعف ثبات المعلومة.
+              </p>
+            </article>
+            <article className="rounded-card border-2 border-border bg-surface p-5 shadow-hard-sm">
+              <div className="mb-3">
+                <span className="inline-flex items-center rounded-full border-2 border-text bg-accent-yellow px-3 py-1 text-[15px] font-semibold text-text">
+                  التكرار المتباعد
+                </span>
+              </div>
+              <p className="text-base leading-8 text-text">
+                بدل تكديس 18 وحدة ليلة الامتحان، تُجدول «دِراية» بطاقاتك تلقائيًا وتعرض لك يوميًا ما حان
+                موعد مراجعته فقط — في دقائق يومية تحافظ على الدروس السابقة حيّة.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="method-title" className="landing-section">
+        <div className="landing-section-heading">
+          <p className="landing-eyebrow">مسار التعلّم داخل كل وحدة</p>
+          <h2 id="method-title">{methodTagline}</h2>
+          <p>من فهم المعنى وتثبيته إلى إتقان صياغة إجابة البكالوريا خطوة بخطوة.</p>
+        </div>
+        <ol className="landing-method-grid">
+          {PILLAR_STEPS.map((step) => (
+            <li key={step.number} className="landing-method-card">
+              <span className="landing-step-number" aria-hidden="true">
+                {step.number}
+              </span>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
   )
 }
 
@@ -49,7 +94,7 @@ export function LandingTrust() {
       <ul className="landing-trust-list">
         <li>
           <strong>18 وحدة تطبيقية</strong>
-          <span>مع توضيح دمج الوحدة الوزارية 13 ضمن الوحدة 12.</span>
+          <span>تُراجع وتُسيَّر من طرف أستاذ مختص، مع دمج الوحدة الوزارية 13 ضمن الوحدة 12.</span>
         </li>
         <li>
           <strong>تقدّم منفصل لكل نشاط</strong>

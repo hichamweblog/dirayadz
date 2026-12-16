@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Brand } from '#/components/layout/Brand'
+import { DEFAULT_BRAND_SETTINGS } from '#/features/admin/logic/settings'
 
 export function LegalPage({
   title,
@@ -11,11 +12,11 @@ export function LegalPage({
   return (
     <main className="mx-auto min-h-dvh max-w-[720px] px-4 py-8">
       <div className="mb-6">
-        <Brand subtitle="العلوم الإسلامية · بكالوريا الجزائر" />
+        <Brand subtitle={DEFAULT_BRAND_SETTINGS.subtitleAr} />
       </div>
       <article className="rounded-card border-2 border-border bg-surface p-5 md:p-8">
         <h1 className="font-heading text-[28px] font-extrabold text-text">{title}</h1>
-        <p className="mt-2 text-[15px] text-muted">آخر تحديث: 14 ديسمبر 2026</p>
+        <p className="mt-2 text-[15px] text-muted">آخر تحديث: 16 ديسمبر 2026</p>
         <div className="mt-6 space-y-6">
           {sections.map((section) => (
             <section key={section.heading}>

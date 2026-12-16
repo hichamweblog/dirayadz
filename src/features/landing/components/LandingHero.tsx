@@ -1,7 +1,26 @@
-import { GeoStar } from '#/components/ui/Decorative'
+import { DotGrid } from '#/components/ui/Decorative'
 import { Alert, Button } from '#/components/ui/primitives'
 import { type BrandSettings, DEFAULT_BRAND_SETTINGS } from '#/features/admin/logic/settings'
 import type { LandingUnit } from '../server/landing.fns'
+
+const DIFFERENTIATORS = [
+  {
+    title: 'بإشراف أستاذ مختص:',
+    detail: 'المادة العلمية والمنصة كاملة تُراجع وتُسيَّر من طرف أستاذ في العلوم الإسلامية.',
+  },
+  {
+    title: 'الاسترجاع النشط:',
+    detail: 'تسميع تفاعلي بالإخفاء و8 أنماط من الأسئلة الفورية بدل القراءة السلبية.',
+  },
+  {
+    title: 'التكرار المتباعد:',
+    detail: 'جدولة ذكية تعيد لك البطاقة قبل لحظة النسيان فتبقى راسخة حتى جوان.',
+  },
+  {
+    title: 'منهجية البكالوريا:',
+    detail: 'تفكيك فعل الأمر + إجابة نموذجية + تنبيه المصحّح لكل سؤال.',
+  },
+] as const
 
 export function LandingHero({
   signIn,
@@ -27,7 +46,9 @@ export function LandingHero({
           <span className="landing-highlight">{brand.promiseHighlightAr}</span>
         </h1>
         <p className="landing-lead max-w-lg">
-          اقرأ الدرس، وثبّت أفكاره بالمراجعة المتباعدة، ثم تدرّب على بناء إجابة البكالوريا خطوة بخطوة.
+          دروس العلوم الإسلامية للبكالوريا: تفهم المعنى، تحفظ الدرس، وتتعلّم منهجية الإجابة خطوة
+          بخطوة — عبر منصة علمية تعتمد <strong>الاسترجاع النشط</strong> و
+          <strong>التكرار المتباعد</strong> لتثبيت المعلومات حتى يوم الامتحان.
         </p>
         <div className="landing-actions">
           <Button size="lg" onClick={signIn} disabled={loading}>
@@ -35,50 +56,49 @@ export function LandingHero({
               'جارٍ التحويل…'
             ) : (
               <>
-                ابدأ مجانًا باستخدام <bdi>Google</bdi>
+                ابدأ الوحدتين 01 و02 مجانًا عبر <bdi>Google</bdi>
               </>
             )}
           </Button>
           <a
             className="landing-secondary-action"
-            href={units.length ? '#curriculum' : '#subscription'}
+            href={units.length ? '#curriculum' : '#method-title'}
           >
-            {units.length ? 'استكشف الوحدات' : 'تفاصيل الاشتراك'}
+            {units.length ? 'استكشف الوحدات' : 'استكشف المنهجية'}
           </a>
         </div>
         {error && <Alert tone="danger">{error}</Alert>}
-        <p className="landing-note">الوحدتان 01 و02 مجانيتان بعد تسجيل الدخول.</p>
+        <p className="landing-note">
+          ✓ تسجيل فوري بـ <bdi dir="ltr">Google</bdi> فقط · ✓ دون طلب شعبة أو بطاقة بنكية · ✓
+          الوحدتان 01 و02 مجانيتان بالكامل.
+        </p>
       </div>
-      {first && (
-        <aside
-          aria-label="بداية المنهج"
-          className="relative isolate overflow-hidden rounded-card border-2 border-text bg-accent-yellow p-6 text-text shadow-hard-lg sm:p-8"
-        >
-          <GeoStar className="pointer-events-none absolute -end-8 -top-8 size-32 text-accent-cyan" />
-          <span className="inline-flex rounded-control border-2 border-text bg-surface px-3 py-1 text-base font-bold">
-            من كتاب دِراية
-          </span>
-          <p className="mt-4 text-base font-semibold">
-            الوحدة <bdi>{String(first.appNumber).padStart(2, '0')}</bdi>
+      <aside
+        aria-label="لماذا دِراية مختلفة"
+        className="relative isolate overflow-hidden rounded-card border-2 border-text bg-accent-yellow p-6 text-text shadow-hard-lg sm:p-8"
+      >
+        <DotGrid className="pointer-events-none absolute -end-2 top-3 h-[68px] w-[84px] text-text/20" />
+        <span className="inline-flex rounded-control border-2 border-text bg-surface px-3 py-1 text-base font-bold text-text">
+          لماذا «دِراية» مختلفة؟
+        </span>
+        {first && (
+          <p className="mt-4 text-base font-bold text-text">
+            تبدأ مجانًا بالوحدة <bdi>{String(first.appNumber).padStart(2, '0')}</bdi>: {first.title}
           </p>
-          <h2 className="my-5 text-chapter leading-relaxed">{first.title}</h2>
-          <ol className="divide-y-2 divide-text/15 text-base">
-            {[
-              'اقرأ الشرح والشواهد',
-              'استرجع الأفكار بالبطاقات',
-              'أجب واقرأ التعليل',
-              'قارن إجابتك بالنموذج',
-            ].map((line, i) => (
-              <li className="flex items-center gap-4 py-3" key={line}>
-                <span className="grid size-8 shrink-0 place-items-center rounded-control border-2 border-text bg-surface font-heading text-[15px] font-extrabold tabular">
-                  0{i + 1}
-                </span>
-                {line}
-              </li>
-            ))}
-          </ol>
-        </aside>
-      )}
+        )}
+        <ol className="mt-4 divide-y-2 divide-text/15 text-base">
+          {DIFFERENTIATORS.map((item, i) => (
+            <li className="flex items-start gap-3.5 py-3" key={item.title}>
+              <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-control border-2 border-text bg-surface font-heading text-[15px] font-extrabold text-text tabular">
+                0{i + 1}
+              </span>
+              <span className="leading-7 text-text">
+                <strong>{item.title}</strong> {item.detail}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </aside>
     </section>
   )
 }

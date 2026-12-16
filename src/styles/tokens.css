@@ -29,7 +29,9 @@
   --font-hadith: "Amiri", "Amiri Quran", serif;
   --text-reading: 1.25rem;
   --text-verse: clamp(1.875rem, 4vw, 2.125rem);
+  --text-verse-inline: 1.35rem;
   --text-hadith: clamp(1.625rem, 3vw, 1.75rem);
+  --text-hadith-inline: 1.3rem;
   --text-chapter: clamp(1.5rem, 3vw, 2rem);
   --spacing: 0.25rem;
   --container-app: 1248px;

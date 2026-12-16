@@ -22,6 +22,9 @@ function AppLayout() {
 
   return (
     <div className="min-h-dvh bg-canvas">
+      <a href="#main-content" className="skip-link">
+        تجاوز إلى المحتوى الرئيسي
+      </a>
       <AppHeader
         name={session.name}
         isSubscribed={Boolean(session.subscriptionEndsAt)}
@@ -41,7 +44,11 @@ function AppLayout() {
           </Alert>
         </div>
       ) : null}
-      <main className="mx-auto max-w-[1248px] px-4 pb-28 pt-5 md:pb-12">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-[1248px] px-4 pb-28 pt-5 md:pb-12"
+      >
         <Outlet />
       </main>
       <BottomNav />

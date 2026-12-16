@@ -83,6 +83,9 @@ export function AdminWorkspace({
   )
   return (
     <div className="admin-workspace min-h-dvh bg-surface-tint text-base">
+      <a href="#main-content" className="skip-link">
+        تجاوز إلى المحتوى الرئيسي
+      </a>
       <header className="border-b-2 border-border bg-surface">
         <div className="mx-auto flex max-w-app flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-3">
@@ -117,7 +120,7 @@ export function AdminWorkspace({
             {nav}
           </Sheet>
         )}
-        <main className="min-w-0">
+        <main id="main-content" tabIndex={-1} className="min-w-0">
           {manager && path !== '/admin/orders' ? (
             <Link
               to="/admin/orders"

@@ -17,6 +17,7 @@ import { CategorizationQuestion } from './interactive/CategorizationQuestion'
 import { MatchingQuestion } from './interactive/MatchingQuestion'
 import { WordBankQuestion } from './interactive/WordBankQuestion'
 import { LessonReader } from './LessonReader'
+import { ScripturalSourceCard } from './lesson/BookSegments'
 import { MemorizationDeck } from './MemorizationDeck'
 import { PracticeStartCard } from './PracticeStartCard'
 import { ReviewPanel } from './ReviewPanel'
@@ -102,9 +103,23 @@ describe('4-pillar student UI rendering', () => {
     expect(html).toContain('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')
     expect(html).toContain('منهجية الفهم وقواعد الإجابة')
     expect(html).toContain(VERIFIED_QURAN)
+    expect(html).toContain('class="quran-inline"')
     expect(html).not.toContain('الأستاذ: فلان')
     expect(html).not.toContain('جدول بدون عنوان')
     expect(html).toContain('الأثر على الفرد ← الشرح التوضيحي')
+
+    const standaloneCardHtml = renderToStaticMarkup(
+      <ScripturalSourceCard
+        source={{
+          kind: 'quran',
+          body: VERIFIED_QURAN,
+          reference: '[الذاريات: 56]',
+          surah: 'الذاريات',
+          ayah: '56',
+        }}
+      />,
+    )
+    expect(standaloneCardHtml).toContain('class="quran-text"')
   })
 
   it('renders Pillar 2 (احفظ) with 3 explicit sub-tabs and official conceptual cloze deck', () => {

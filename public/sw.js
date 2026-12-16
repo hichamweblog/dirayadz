@@ -1,5 +1,5 @@
 /* Diraya service worker: cache versioned static assets only, never private pages or API results. */
-const VERSION = 'diraya-v4'
+const VERSION = 'diraya-v5'
 const STATIC_CACHE = `${VERSION}-static`
 const OFFLINE_HTML =
   '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دِراية — بلا اتصال</title><body style="font-family:system-ui;padding:24px;text-align:center;color:#122D52;background:#FBF7EE"><h1 style="color:#2F55E0">لا يوجد اتصال</h1><p>تحقّق من الإنترنت ثم أعد تحميل الصفحة. أبقِ علامة التبويب مفتوحة للاحتفاظ بمسوداتك.</p></body></html>'
@@ -12,6 +12,9 @@ self.addEventListener('install', (event) => {
       .then((cache) =>
         cache.addAll([
           '/manifest.webmanifest',
+          '/brand-logo.svg',
+          '/brand-mark.svg',
+          '/favicon.svg',
           '/icons/icon-192.png',
           '/icons/icon-512.png',
           '/icons/apple-touch-icon.png',
@@ -54,7 +57,11 @@ self.addEventListener('fetch', (event) => {
   const isCacheableStatic =
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/icons/') ||
-    url.pathname === '/manifest.webmanifest'
+    url.pathname === '/manifest.webmanifest' ||
+    url.pathname === '/brand-logo.svg' ||
+    url.pathname === '/brand-mark.svg' ||
+    url.pathname === '/favicon.svg' ||
+    url.pathname === '/favicon.png'
   if (!isCacheableStatic) return
 
   event.respondWith(

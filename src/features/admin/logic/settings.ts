@@ -12,13 +12,13 @@ export const brandSettingsSchema = z.object({
 export type BrandSettings = z.infer<typeof brandSettingsSchema>
 
 export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
-  subtitleAr: 'العلوم الإسلامية · بكالوريا الجزائر',
-  heroEyebrowAr: 'العلوم الإسلامية · بكالوريا الجزائر',
-  promiseLeadAr: 'افهمها.',
-  promiseHighlightAr: 'أجب بثقة.',
-  methodTaglineAr: 'افهم. حلّل. طبّق.',
+  subtitleAr: 'دِراية: من الحفظ إلى الإجابة المنهجية.',
+  heroEyebrowAr: 'بإشراف أستاذ في العلوم الإسلامية · بكالوريا الجزائر',
+  promiseLeadAr: 'تعلّم كيف تُجيب،',
+  promiseHighlightAr: 'لا ماذا تحفظ فقط.',
+  methodTaglineAr: 'افهم. احفظ. تدرب. أجب بمنهجية.',
   footerNoteAr:
-    'دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر. ليست جهة رسمية ولا تضمن علامة معينة.',
+    'دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر بإشراف ومراجعة أستاذ مختص. ليست جهة رسمية ولا تضمن علامة معينة.',
 }
 
 export const methodologyFrameworkSchema = z.object({

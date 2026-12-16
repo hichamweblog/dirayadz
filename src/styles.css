@@ -143,6 +143,38 @@
     overflow-wrap: anywhere;
   }
 
+  .quran-inline {
+    font-family: var(--font-quran);
+    font-size: var(--text-verse-inline);
+    font-weight: 400;
+    line-height: inherit;
+    color: var(--color-text);
+    background: var(--color-surface-tint);
+    border: 1.5px solid var(--color-border-soft);
+    border-radius: 6px;
+    padding: 0 7px;
+  }
+
+  .hadith-inline {
+    font-family: var(--font-hadith);
+    font-size: var(--text-hadith-inline);
+    font-weight: 700;
+    line-height: inherit;
+    color: var(--color-text);
+    background: var(--color-surface-soft);
+    border-radius: 6px;
+    padding: 0 7px;
+  }
+
+  .quran-card {
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: var(--color-surface-tint);
+    padding: 22px clamp(16px, 4vw, 32px);
+    text-align: center;
+    box-shadow: var(--shadow-hard-sm);
+  }
+
   .quran-text {
     font-family: var(--font-quran);
     font-size: var(--text-verse);
@@ -728,15 +760,19 @@
   }
 
   .landing-method-card:nth-child(1) {
-    border-top-color: var(--color-accent-yellow);
+    border-top-color: var(--color-accent-cyan);
   }
 
   .landing-method-card:nth-child(2) {
-    border-top-color: var(--color-accent-cyan);
+    border-top-color: var(--color-accent-yellow);
   }
 
   .landing-method-card:nth-child(3) {
     border-top-color: var(--color-primary);
+  }
+
+  .landing-method-card:nth-child(4) {
+    border-top-color: var(--color-secondary);
   }
 
   .landing-trust {
@@ -947,6 +983,7 @@
 
   @media (min-width: 640px) {
     .landing-journey-grid,
+    .landing-method-grid,
     .landing-units-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -966,12 +1003,9 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .landing-journey-grid {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-
+    .landing-journey-grid,
     .landing-method-grid {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
   }
 

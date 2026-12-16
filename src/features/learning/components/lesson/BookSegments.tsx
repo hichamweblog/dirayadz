@@ -40,7 +40,7 @@ export function InlineFormattedText({ text }: { text: string }) {
           return (
             <span key={key} className="inline">
               <ScriptFont />
-              <span className="quran-text text-link">{run.text}</span>
+              <span className="quran-inline">{run.text}</span>
               {run.reference ? (
                 <span className="ms-1 text-[16px] font-semibold text-muted">{run.reference}</span>
               ) : null}
@@ -51,7 +51,7 @@ export function InlineFormattedText({ text }: { text: string }) {
           return (
             <span key={key} className="inline">
               <ScriptFont />
-              <span className="hadith-text">{run.text}</span>
+              <span className="hadith-inline">{run.text}</span>
               {run.reference ? (
                 <span className="ms-1 text-[16px] font-semibold text-muted">{run.reference}</span>
               ) : null}
@@ -78,7 +78,7 @@ export function ScripturalSourceCard({ source }: { source: SourceTextView }) {
   const isQuran = source.kind === 'quran'
   const isHadith = source.kind === 'hadith'
   return (
-    <figure className="rounded-card border-2 border-border bg-surface-tint/50 px-4 py-5 text-center sm:px-6">
+    <figure className="rounded-card border-2 border-border bg-surface-tint px-4 py-5 text-center shadow-hard-sm sm:px-6">
       {isQuran || isHadith ? <ScriptFont /> : null}
       <blockquote className={isQuran ? 'quran-text' : isHadith ? 'hadith-text' : 'lesson-prose'}>
         {source.body}

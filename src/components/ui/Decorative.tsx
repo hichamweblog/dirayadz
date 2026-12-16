@@ -1,49 +1,72 @@
-export function GeoStar({ className = '' }: { className?: string }) {
+export function DotGrid({ className = '' }: { className?: string }) {
   return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      viewBox="0 0 100 100"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="4"
-    >
-      <path d="M50 4 62 26 86 14 74 38 96 50 74 62 86 86 62 74 50 96 38 74 14 86 26 62 4 50 26 38 14 14 38 26Z" />
-      <circle cx="50" cy="50" r="12" />
+    <svg aria-hidden="true" className={className} viewBox="0 0 120 96" fill="currentColor">
+      {[12, 36, 60, 84].map((y) =>
+        [12, 36, 60, 84, 108].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="4.5" />),
+      )}
     </svg>
   )
 }
 
-export function Spark({ className = '' }: { className?: string }) {
+export function CornerFrame({ className = '' }: { className?: string }) {
   return (
     <svg
       aria-hidden="true"
       className={className}
-      viewBox="0 0 100 100"
-      fill="currentColor"
+      viewBox="0 0 120 120"
+      fill="none"
       stroke="currentColor"
-      strokeWidth="3"
-      strokeLinejoin="round"
+      strokeWidth="6"
+      strokeLinecap="square"
     >
-      <path d="M50 6c4 22 18 36 44 44-26 8-40 22-44 44-4-22-18-36-44-44 26-8 40-22 44-44Z" />
+      <path d="M10 38V10h28M82 10h28v28M110 82v28H82M38 110H10V82" />
     </svg>
   )
 }
 
-export function ArchLines({ className = '' }: { className?: string }) {
+export function StepBars({ className = '' }: { className?: string }) {
   return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      viewBox="0 0 200 120"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="4"
-    >
-      <path d="M8 112a92 92 0 0 1 184 0" />
-      <path d="M28 112a72 72 0 0 1 144 0" />
-      <path d="M48 112a52 52 0 0 1 104 0" />
-      <path d="M68 112a32 32 0 0 1 64 0" />
+    <svg aria-hidden="true" className={className} viewBox="0 0 140 100">
+      <rect
+        x="10"
+        y="64"
+        width="22"
+        height="26"
+        rx="4"
+        fill="#FFFFFF"
+        stroke="#122D52"
+        strokeWidth="4"
+      />
+      <rect
+        x="42"
+        y="48"
+        width="22"
+        height="42"
+        rx="4"
+        fill="#39D5DC"
+        stroke="#122D52"
+        strokeWidth="4"
+      />
+      <rect
+        x="74"
+        y="30"
+        width="22"
+        height="60"
+        rx="4"
+        fill="#2F55E0"
+        stroke="#122D52"
+        strokeWidth="4"
+      />
+      <rect
+        x="106"
+        y="12"
+        width="22"
+        height="78"
+        rx="4"
+        fill="#FFD34D"
+        stroke="#122D52"
+        strokeWidth="4"
+      />
     </svg>
   )
 }

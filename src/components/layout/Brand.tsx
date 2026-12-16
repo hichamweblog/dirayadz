@@ -22,7 +22,7 @@ export function Brand({ subtitle }: { subtitle?: string }) {
       <img
         src="/brand-logo.svg"
         alt=""
-        width={89}
+        width={108}
         height={40}
         className="h-10 w-auto shrink-0 sm:h-11"
       />

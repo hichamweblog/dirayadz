@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Brand } from '#/components/layout/Brand'
-import { GeoStar } from '#/components/ui/Decorative'
+import { CornerFrame } from '#/components/ui/Decorative'
 import { Alert, Button } from '#/components/ui/primitives'
 import { DEFAULT_BRAND_SETTINGS } from '#/features/admin/logic/settings'
 import { useGoogleSignIn } from '#/features/auth/hooks/use-google-signin'
@@ -85,7 +85,7 @@ export function LandingPage({
             </Alert>
           </div>
         ) : null}
-        <LandingMethod />
+        <LandingMethod methodTagline={brand.methodTaglineAr} />
         {result.ok && <LandingCurriculum units={units} />}
         <SeasonPass
           season={season}
@@ -101,20 +101,20 @@ export function LandingPage({
           aria-labelledby="landing-final-title"
           className="landing-final-cta relative isolate overflow-hidden pt-12 sm:pt-8"
         >
-          <GeoStar className="pointer-events-none absolute -end-8 -top-8 size-24 text-accent-cyan sm:-end-6 sm:-top-6 sm:size-28" />
+          <CornerFrame className="pointer-events-none absolute -end-2 -top-2 size-24 text-on-primary/20 sm:size-28" />
           <p className="landing-eyebrow">
             {brand.promiseLeadAr} {brand.promiseHighlightAr}
           </p>
           <h2 id="landing-final-title" className="pe-10 sm:pe-0">
-            افهم الدرس، ثم تدرّب على الإجابة
+            جاهز لتحويل حفظك إلى إجابة بكالوريا منهجية؟
           </h2>
-          <p>سجّل الدخول إلى دِراية وابدأ بالوحدتين المجانيتين.</p>
-          <Button size="lg" className="flex-wrap" onClick={signIn} disabled={loading}>
+          <p>جرّب الوحدتين 01 و02 مجانًا الآن واكتشف الفرق من أول جلسة.</p>
+          <Button tone="yellow" size="lg" className="flex-wrap" onClick={signIn} disabled={loading}>
             {loading ? (
               'جارٍ التحويل…'
             ) : (
               <>
-                ابدأ مجاناً باستخدام <bdi>Google</bdi>
+                ابدأ مجانًا باستخدام <bdi>Google</bdi>
               </>
             )}
           </Button>
