@@ -27,6 +27,7 @@ import { AuthoringMethodologyBar } from './AuthoringMethodologyBar'
 import { StudentPreviewPane } from './StudentPreviewPane'
 
 const VERIFIED_QURAN = '﴿وَمَا خَلَقْتُ الْجِنَّ وَالإِنسَ إِلَّا لِيَعْبُدُونِ﴾'
+const BANK_ONLY_TEXT = 'شاهد تجريبي محفوظ في البنك فقط'
 
 describe('4-pillar authoring studio UI rendering', () => {
   it('renders AuthoringHeader with all 4 curriculum pillars, reference tab, and live student preview tab', () => {
@@ -98,11 +99,11 @@ describe('4-pillar authoring studio UI rendering', () => {
       texts: [
         {
           id: 'T1',
-          kind: 'quran' as const,
-          body: VERIFIED_QURAN,
-          reference: '[الذاريات: 56]',
-          surah: 'الذاريات',
-          ayah: '56',
+          kind: 'athar' as const,
+          body: BANK_ONLY_TEXT,
+          reference: 'مرجع تجريبي',
+          surah: null,
+          ayah: null,
         },
       ],
       rules: [],
@@ -153,6 +154,7 @@ describe('4-pillar authoring studio UI rendering', () => {
     expect(understandHtml).toContain('معاينة حية لتجربة الطالب')
     expect(understandHtml).toContain('هاتف (375px)')
     expect(understandHtml).toContain(VERIFIED_QURAN)
+    expect(understandHtml).not.toContain(BANK_ONLY_TEXT)
     expect(understandHtml).toContain('منهجية الفهم وقواعد الإجابة')
     expect(understandHtml).toContain('@container')
     expect(understandHtml).toContain('@4xl:grid-cols-[minmax(14rem,1fr)_minmax(0,720px)]')
@@ -473,7 +475,16 @@ describe('4-pillar authoring studio UI rendering', () => {
           memorization={memorization}
           tables={[]}
           distinctionTables={[]}
-          texts={[]}
+          texts={[
+            {
+              id: 'T1',
+              kind: 'athar',
+              body: BANK_ONLY_TEXT,
+              reference: 'مرجع تجريبي',
+              status: 'published',
+              position: 0,
+            },
+          ]}
           rules={[
             { id: 'R1', title: 'حكم', body: 'وجوب الإخلاص.', status: 'published', position: 0 },
           ]}
@@ -491,6 +502,10 @@ describe('4-pillar authoring studio UI rendering', () => {
     expect(lessonHtml).toContain('قسم مخفي عن الطالب')
     expect(lessonHtml).toContain('إخفاء عن الطالب')
     expect(lessonHtml).toContain('حذف')
+    expect(lessonHtml).toContain('إدارة القسم')
+    expect(lessonHtml).toContain('بنك النصوص والشواهد')
+    expect(lessonHtml).toContain(BANK_ONLY_TEXT)
+    expect(lessonHtml).toContain('لا تظهر هذه العناصر في فهرس شرح «افهم»')
 
     const synthesisHtml = renderToStaticMarkup(
       <DraftContext.Provider

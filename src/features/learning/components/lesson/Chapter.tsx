@@ -1,7 +1,7 @@
 import { Button } from '#/components/ui/primitives'
 import { useReadingPosition } from '../../hooks/use-reading-position'
 import type { BookElement } from '../../logic/lesson-elements'
-import { BookSegments, ScripturalSourceCard } from './BookSegments'
+import { BookSegments } from './BookSegments'
 import { LessonContentTableCard, LessonDistinctionTableCard } from './LessonTablesSection'
 
 export function Chapter({
@@ -88,18 +88,6 @@ export function Chapter({
               </ul>
             </section>
           ),
-      )}
-      {current.texts.length > 0 && (
-        <section className="space-y-3">
-          <h3 className="font-heading text-xl font-bold text-primary">
-            النصوص والشواهد الشرعية ({current.texts.length})
-          </h3>
-          <div className="space-y-3">
-            {current.texts.map((item) => (
-              <ScripturalSourceCard key={item.id} source={item} />
-            ))}
-          </div>
-        </section>
       )}
     </article>
   )

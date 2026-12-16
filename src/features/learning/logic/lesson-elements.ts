@@ -29,7 +29,6 @@ export type BookElement = {
   memorization: MemorizationItem[]
   rules: EnrichmentItem[]
   benefits: EnrichmentItem[]
-  texts: ReligiousText[]
 }
 
 export type BuildBookElementsInput = {
@@ -90,7 +89,6 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
       memorization: [],
       rules: [],
       benefits: [],
-      texts: [],
     })
   }
 
@@ -125,7 +123,6 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
       memorization: [],
       rules: [],
       benefits: [],
-      texts: [],
     })
   }
 
@@ -157,7 +154,6 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
       memorization: [],
       rules: input.rules,
       benefits: input.benefits,
-      texts: [],
     })
   }
 

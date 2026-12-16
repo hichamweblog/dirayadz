@@ -63,7 +63,7 @@ describe('buildBookElements', () => {
     })
 
     expect(elements).toHaveLength(1)
-    expect(elements[0]?.texts).toEqual([])
+    expect(elements[0]).not.toHaveProperty('texts')
 
     const textOnlyElements = buildBookElements({
       sections: [],
