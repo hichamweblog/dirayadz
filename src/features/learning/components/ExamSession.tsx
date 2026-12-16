@@ -10,7 +10,6 @@ import {
   GapNotice,
   SessionAlerts,
   SessionFinished,
-  SessionGuidanceBadge,
   SessionHeader,
   SessionLoading,
 } from './SessionShell'
@@ -96,7 +95,6 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
               }
               year={item.exam.year}
             />
-            <SessionGuidanceBadge session={session} />
             <div className="flex flex-wrap items-center gap-2">
               {item.exam.topic ? <Badge>{item.exam.topic}</Badge> : null}
               {item.exam.subQuestions.length <= 1 && item.exam.label ? (
@@ -215,9 +213,6 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
                 >
                   أظهر الإجابة النموذجية
                 </Button>
-                <p className="text-center text-[14px] text-muted">
-                  لن يُكشف النموذج والتنبيه المنهجي قبل هذه الخطوة.
-                </p>
               </ThumbZoneBar>
             ) : (
               <div className="space-y-4 rounded-control border-2 border-border bg-surface-tint/40 p-4">
@@ -248,9 +243,7 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
                     </p>
                   </div>
                 ) : (
-                  <p className="text-[15px] text-muted">
-                    لا تتوفر إجابة نموذجية لهذا السؤال؛ بلّغ عن النقص ليعالج في لوحة المحتوى.
-                  </p>
+                  <p className="text-[15px] text-muted">لا تتوفر إجابة نموذجية لهذا السؤال الآن.</p>
                 )}
 
                 {session.revealed?.methodologyTip ? (

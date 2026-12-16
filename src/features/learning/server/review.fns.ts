@@ -44,6 +44,13 @@ function asStringList(value: unknown): string[] {
     : []
 }
 
+function asStringMatrix(value: unknown): string[][] {
+  if (!Array.isArray(value)) return []
+  return value.map((row) =>
+    Array.isArray(row) ? row.map((cell) => (typeof cell === 'string' ? cell : '')) : [],
+  )
+}
+
 /** حصة البطاقات الجديدة يقرّرها الخادم (app_settings) لا المتصفّح. */
 async function readNewCardLimit(
   admin: NonNullable<ReturnType<typeof createSupabaseAdminClient>>,
@@ -139,6 +146,7 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
       const [
         mindmapNodesExt,
         memorizationExt,
+        summaryTablesRes,
         knowledgeNodesExt,
         cards,
         states,
@@ -162,6 +170,14 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
           .eq('is_deleted', false)
           .eq('show_in_memorize', true)
           .in('status', statuses)
+          .order('position', { ascending: true }),
+        context.supabase
+          .from('content_tables')
+          .select('id, section_id, table_type, title, header, rows, is_comparison_matrix')
+          .eq('unit_id', data.unitId)
+          .eq('is_deleted', false)
+          .in('status', statuses)
+          .in('table_type', ['memorization_summary', 'memory_summary'])
           .order('position', { ascending: true }),
         context.supabase
           .from('knowledge_nodes')
@@ -204,7 +220,7 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
         }),
       ])
 
-      for (const result of [cards, states, introduced, unitProgressRes]) {
+      for (const result of [summaryTablesRes, cards, states, introduced, unitProgressRes]) {
         if (result.error) throw toAppError(result.error)
       }
 
@@ -372,6 +388,15 @@ export const getUnitReviewFn = createServerFn({ method: 'GET' })
             }
           : null,
         memorization: officialMemorization,
+        summaryTables: (summaryTablesRes.data ?? []).map((table) => ({
+          id: table.id,
+          sectionId: table.section_id,
+          tableType: table.table_type,
+          title: table.title,
+          header: asStringList(table.header),
+          rows: asStringMatrix(table.rows),
+          isComparison: table.is_comparison_matrix,
+        })),
         unitFlashcards: allCards.map<UnitFlashcardView>((card) => ({
           id: card.id,
           front: card.front,

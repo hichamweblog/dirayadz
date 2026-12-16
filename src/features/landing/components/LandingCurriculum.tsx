@@ -27,7 +27,7 @@ export function LandingCurriculum({ units }: { units: LandingUnit[] }) {
                 >
                   {String(unit.appNumber).padStart(2, '0')}
                 </span>
-                {unit.isFree ? <Badge tone="success">مجانية</Badge> : <Badge>بالموسم</Badge>}
+                {unit.isFree ? <Badge tone="success">مجانية</Badge> : <Badge>ضمن الاشتراك</Badge>}
               </div>
               <h3 className="mt-4">{unit.title}</h3>
               <p>

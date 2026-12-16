@@ -2,7 +2,6 @@ import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router'
 import { AppHeader, BottomNav } from '#/components/layout/AppNav'
 import { Alert } from '#/components/ui/primitives'
 import { getAuthSessionFn } from '#/features/auth/server/auth.fns'
-import { formatArabicDate } from '#/lib/dates'
 
 export const Route = createFileRoute('/_app')({
   loader: async ({ location }) => {
@@ -28,9 +27,7 @@ function AppLayout() {
       <AppHeader
         name={session.name}
         isSubscribed={Boolean(session.subscriptionEndsAt)}
-        endsOnLabel={
-          session.subscriptionEndsAt ? formatArabicDate(session.subscriptionEndsAt) : null
-        }
+        endsOnLabel={session.subscriptionEndsAt ? 'نهاية السنة الدراسية' : null}
         isAdmin={Boolean(session.role)}
       />
       {!session.deviceRegistered ? (

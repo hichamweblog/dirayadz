@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ContentTable } from '#/features/learning/server/lesson.fns'
 import type {
   FlashcardView,
   MemorizationView,
@@ -6,6 +7,7 @@ import type {
   UnitFlashcardView,
 } from '#/features/learning/server/review.fns'
 import { InteractiveMindmap } from './InteractiveMindmap'
+import { LessonContentTableCard } from './lesson/LessonTablesSection'
 import { MemorizationDeck } from './MemorizationDeck'
 import { UnitFlashcardsBoard } from './UnitFlashcardsBoard'
 
@@ -15,6 +17,7 @@ export function ReviewPanel({
   unitId,
   mindmap,
   memorization,
+  summaryTables = [],
   unitFlashcards,
   flashcards = [],
   resumeCardId,
@@ -23,6 +26,7 @@ export function ReviewPanel({
   unitId: string
   mindmap: { title: string; rootTitle: string; nodes: MindmapNodeView[] } | null
   memorization: MemorizationView[]
+  summaryTables?: ContentTable[]
   unitFlashcards?: UnitFlashcardView[]
   flashcards?: FlashcardView[]
   resumeCardId?: string | null
@@ -37,13 +41,13 @@ export function ReviewPanel({
 }) {
   const allUnitCards: UnitFlashcardView[] = unitFlashcards ?? flashcards
   const [activeSubTab, setActiveSubTab] = useState<SubTab>(() => {
-    if (memorization.length > 0) return 'summary'
+    if (memorization.length > 0 || summaryTables.length > 0) return 'summary'
     if ((mindmap?.nodes.length ?? 0) > 0) return 'mindmap'
     return 'flashcards'
   })
 
   const subTabs: Array<{ id: SubTab; label: string; badge: number }> = [
-    { id: 'summary', label: 'ملخص الحفظ', badge: memorization.length },
+    { id: 'summary', label: 'ملخص الحفظ', badge: memorization.length + summaryTables.length },
     { id: 'mindmap', label: 'الخريطة الذهنية', badge: mindmap?.nodes.length ?? 0 },
     { id: 'flashcards', label: 'بطاقات المراجعة', badge: allUnitCards.length },
   ]
@@ -98,7 +102,14 @@ export function ReviewPanel({
         aria-labelledby={`memorize-tab-${activeSubTab}`}
       >
         {activeSubTab === 'summary' ? (
-          <MemorizationDeck items={memorization} />
+          <div className="space-y-4">
+            {summaryTables.map((table) => (
+              <LessonContentTableCard key={table.id} table={table} />
+            ))}
+            {memorization.length > 0 || summaryTables.length === 0 ? (
+              <MemorizationDeck items={memorization} />
+            ) : null}
+          </div>
         ) : activeSubTab === 'mindmap' ? (
           <InteractiveMindmap
             title={mindmap?.title ?? 'الخريطة الذهنية'}

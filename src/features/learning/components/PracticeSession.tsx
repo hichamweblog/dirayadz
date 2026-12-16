@@ -14,7 +14,6 @@ import {
   GapNotice,
   SessionAlerts,
   SessionFinished,
-  SessionGuidanceBadge,
   SessionHeader,
   SessionLoading,
 } from './SessionShell'
@@ -109,8 +108,7 @@ export function PracticeSession({
         <Card>
           <SectionTitle title="كيف تُصحَّح إجابتي؟" />
           <p className="text-[15px] leading-7 text-muted">
-            تُصحَّح الأسئلة التفاعلية (الاختيار، صواب/خطأ، بنك الكلمات، التصنيف، والمطابقة) في الخادم
-            فوراً مع تعليل مختصر، بينما تُقارن الأسئلة المختصرة بالنموذج.
+            بعد إرسال إجابتك يظهر التصحيح والتعليل، ويمكنك مقارنة إجابتك بالنموذج.
           </p>
         </Card>
       </aside>
@@ -144,8 +142,7 @@ function PracticeQuestion(props: {
       <h3 className="text-xl text-secondary" tabIndex={-1} ref={heading}>
         السؤال {item.ordinal + 1}
       </h3>
-      <Attribution format={practice.selectionMode} source={practice.source} />
-      <SessionGuidanceBadge session={session} />
+      <Attribution format={practice.selectionMode} />
       {!isAnswered && isWritten && item.guidance === 'guided' && guidanceSteps.length > 0 ? (
         <div className="space-y-1 rounded-control border-2 border-border bg-surface-soft p-3">
           <p className="text-base font-bold text-primary">منهجية الإجابة خطوة بخطوة</p>

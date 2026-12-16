@@ -76,7 +76,6 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
   const unsectionedDistinctionTables = input.distinctionTables.filter(
     (table) => !table.sectionId || !sectionIds.has(table.sectionId),
   )
-  const memorizationTables = cleanTables.filter(isMemorizationSummaryTable)
 
   if (introBlocks.length > 0 || unsectionedIntroTables.length > 0) {
     elements.push({
@@ -130,26 +129,34 @@ export function buildBookElements(input: BuildBookElementsInput): BookElement[] 
     })
   }
 
+  const lastSection = [...elements].reverse().find((element) => element.kind === 'section')
+  if (lastSection) {
+    lastSection.blocks.push(...methodologyBlocks)
+    lastSection.distinctionTables.push(...unsectionedDistinctionTables)
+    lastSection.rules.push(...input.rules)
+    lastSection.benefits.push(...input.benefits)
+    lastSection.texts.push(...input.texts)
+  }
+
   const hasSynthesis =
-    input.memorization.length > 0 ||
-    memorizationTables.length > 0 ||
-    methodologyBlocks.length > 0 ||
-    unsectionedDistinctionTables.length > 0 ||
-    input.rules.length > 0 ||
-    input.benefits.length > 0 ||
-    input.texts.length > 0
+    !lastSection &&
+    (methodologyBlocks.length > 0 ||
+      unsectionedDistinctionTables.length > 0 ||
+      input.rules.length > 0 ||
+      input.benefits.length > 0 ||
+      input.texts.length > 0)
 
   if (hasSynthesis) {
     elements.push({
       id: 'book-synthesis',
       sectionId: null,
       kind: 'synthesis',
-      title: 'ملخص الحفظ السريع وضوابط البكالوريا',
-      subtitle: 'الخلاصة المركّزة للحفظ، التنبيهات المنهجية، والأحكام والفوائد.',
+      title: 'القواعد المنهجية والشواهد',
+      subtitle: 'قواعد الإجابة والشواهد والتطبيقات المساندة للدرس.',
       blocks: methodologyBlocks,
-      tables: memorizationTables,
+      tables: [],
       distinctionTables: unsectionedDistinctionTables,
-      memorization: input.memorization,
+      memorization: [],
       rules: input.rules,
       benefits: input.benefits,
       texts: input.texts,

@@ -60,7 +60,7 @@ export function OrderListCard({
   return (
     <Card>
       <SectionTitle
-        title="طلبات الموسم"
+        title="طلبات السنة الدراسية"
         action={
           <Button tone="ghost" onClick={() => void router.invalidate()}>
             تحديث الحالة

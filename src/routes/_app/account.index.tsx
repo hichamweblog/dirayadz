@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useRouter } from '@tanstack/react-router'
 import { ChevronIcon } from '#/components/layout/icons'
 import { Alert, Badge, Card, SectionTitle } from '#/components/ui/primitives'
+import { ProfileNameEditor } from '#/features/auth/components/ProfileNameEditor'
 import { signOutLocalFn } from '#/features/auth/server/auth.fns'
 import { ORDER_STATUS_LABELS } from '#/features/billing/logic/order'
 import { getAccountOverviewFn } from '#/features/billing/server/billing.fns'
@@ -24,7 +25,7 @@ const LINKS = [
   {
     to: '/account/subscription',
     title: 'الاشتراك والدفع',
-    description: 'تفعيل الموسم، رفع الوصل، أو إدخال كود.',
+    description: 'تفعيل الاشتراك، رفع الوصل، أو إدخال كود.',
   },
   {
     to: '/account/devices',
@@ -62,18 +63,15 @@ function AccountPage() {
               title="الملف"
               hint={<bdi className="break-all">{result.data.profile?.email}</bdi>}
             />
-            <p className="text-[19px] font-semibold">
-              {result.data.profile?.full_name ?? 'طالب دِراية'}
-            </p>
+            <ProfileNameEditor initialName={result.data.profile?.full_name ?? null} />
             <p className="mt-1 text-[16px] text-muted">
-              {result.data.season?.nameAr ??
-                'لا يوجد موسم مفتوح حاليًا. يمكنك مراجعة طلباتك السابقة.'}
+              {result.data.season
+                ? 'السنة الدراسية الحالية'
+                : 'لا يوجد تسجيل متاح حالياً. يمكنك مراجعة طلباتك السابقة.'}
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {result.data.subscription?.isActive ? (
-                <Badge tone="success">
-                  اشتراك نشط حتى {formatArabicDate(result.data.subscription.endsAt)}
-                </Badge>
+                <Badge tone="success">اشتراك نشط حتى نهاية السنة الدراسية</Badge>
               ) : (
                 <Badge tone="warning">لا يوجد اشتراك نشط</Badge>
               )}

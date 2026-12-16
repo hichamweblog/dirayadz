@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Badge, Button, Card } from '#/components/ui/primitives'
 import type { CmsEntity } from '#/features/admin/logic/cms'
 import {
@@ -69,16 +69,41 @@ export function LessonWysiwygTab({
   onDelete: DeleteEntityFn
   onToggleVisibility?: VisibilityToggleFn
 }) {
-  const elements = buildBookElements({
-    sections: toLessonSections(sections),
-    blocks: toLessonBlocks(blocks),
-    memorization: toMemorizationItems(memorization),
-    tables: toContentTables(tables),
-    distinctionTables: toDistinctionTables(distinctionTables),
-    texts: toReligiousTexts(texts),
-    rules: toEnrichmentItems(rules),
-    benefits: toEnrichmentItems(benefits),
-  })
+  const elements = useMemo(() => {
+    const memorizationItems = toMemorizationItems(memorization)
+    const authoringElements: BookElement[] = [
+      ...buildBookElements({
+        sections: toLessonSections(sections),
+        blocks: toLessonBlocks(blocks),
+        memorization: memorizationItems,
+        tables: toContentTables(tables),
+        distinctionTables: toDistinctionTables(distinctionTables),
+        texts: toReligiousTexts(texts),
+        rules: toEnrichmentItems(rules),
+        benefits: toEnrichmentItems(benefits),
+      }),
+    ]
+    const authoringSynthesis = authoringElements.find((element) => element.kind === 'synthesis')
+    if (authoringSynthesis) {
+      authoringSynthesis.memorization.push(...memorizationItems)
+    } else if (memorizationItems.length > 0) {
+      authoringElements.push({
+        id: 'authoring-memorization',
+        sectionId: null,
+        kind: 'synthesis',
+        title: 'عناصر الحفظ',
+        subtitle: 'تظهر للطالب في قسم احفظ فقط، ولا تدخل في تسلسل شرح الدرس.',
+        blocks: [],
+        tables: [],
+        distinctionTables: [],
+        memorization: memorizationItems,
+        rules: [],
+        benefits: [],
+        texts: [],
+      })
+    }
+    return authoringElements
+  }, [sections, blocks, memorization, tables, distinctionTables, texts, rules, benefits])
 
   const [showAllElements, setShowAllElements] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)

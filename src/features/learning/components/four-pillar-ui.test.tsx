@@ -12,6 +12,7 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 import { computeUnitPillarProgress } from '../logic/pillar-progress'
+import { Attribution } from './Attribution'
 import { InteractiveMindmap } from './InteractiveMindmap'
 import { CategorizationQuestion } from './interactive/CategorizationQuestion'
 import { MatchingQuestion } from './interactive/MatchingQuestion'
@@ -20,6 +21,7 @@ import { LessonReader } from './LessonReader'
 import { ScripturalSourceCard } from './lesson/BookSegments'
 import { MemorizationDeck } from './MemorizationDeck'
 import { PracticeStartCard } from './PracticeStartCard'
+import { QuestionAnalysisCard } from './QuestionAnalysisCard'
 import { ReviewPanel } from './ReviewPanel'
 import { ReviewSettingsCard } from './ReviewSettingsCard'
 import { UnitCelebrationCard } from './UnitCelebrationCard'
@@ -142,6 +144,17 @@ describe('4-pillar student UI rendering', () => {
             hiddenPhrases: [],
           },
         ]}
+        summaryTables={[
+          {
+            id: 'U01-TBL-MEM',
+            sectionId: null,
+            tableType: 'memorization_summary',
+            title: 'مخطط الحفظ السريع',
+            header: ['العنصر', 'الخلاصة'],
+            rows: [['الإخلاص', 'إفراد الله بالعبادة']],
+            isComparison: false,
+          },
+        ]}
         mindmap={{
           title: 'خريطة العقيدة',
           rootTitle: 'العقيدة الإسلامية',
@@ -168,6 +181,8 @@ describe('4-pillar student UI rendering', () => {
     expect(html).toContain('الخريطة الذهنية')
     expect(html).toContain('بطاقات المراجعة')
     expect(html).toContain('تعريف العقيدة اصطلاحًا')
+    expect(html).toContain('مخطط الحفظ السريع')
+    expect(html).toContain('إفراد الله بالعبادة')
     expect(html).toContain('[ ...... اضغط لاسترجاع العبارة ]')
     expect(html).not.toContain('محتوى غير مفاهيمي مستثنى.')
 
@@ -184,6 +199,65 @@ describe('4-pillar student UI rendering', () => {
     )
     expect(flashTabHtml).toContain('عرض كل البطاقات (2)')
     expect(flashTabHtml).toContain('جاهز للاختبار ← انتقل إلى تدرب')
+  })
+
+  it('keeps content provenance and verification diagnostics out of student question UI', () => {
+    const attributionHtml = renderToStaticMarkup(<Attribution format="extraction" />)
+    expect(attributionHtml).toContain('تحليل السندات')
+    expect(attributionHtml).not.toContain('الأصل غير موثّق')
+    expect(attributionHtml).not.toContain('عرض مرجع المحتوى')
+
+    const analysisHtml = renderToStaticMarkup(
+      <QuestionAnalysisCard
+        item={{
+          ordinal: 0,
+          itemId: 'practice-1',
+          itemType: 'practice',
+          sectionId: null,
+          stage: 'answer',
+          guidance: 'guided',
+          answered: false,
+          outcome: 'pending',
+          practice: {
+            kind: 'comprehension',
+            skill: null,
+            prompt: 'ما المقصود بالعقيدة؟',
+            selectionMode: 'single',
+            difficulty: 1,
+            source: null,
+            textId: null,
+            choices: [],
+            sourceText: null,
+            interactionData: null,
+          },
+          exam: null,
+          methodologySteps: [],
+          references: [
+            {
+              id: 'node-1',
+              title: 'العقيدة',
+              coreSummary: 'الإيمان الجازم بالله تعالى.',
+              classification: 'conceptual_element',
+              approvalStatus: 'needs_verification',
+              officialElements: [
+                {
+                  label: 'الملائكة',
+                  detail: null,
+                  verification: 'الأصل غير موثّق',
+                },
+              ],
+            },
+          ],
+          feedback: null,
+        }}
+        revealed={null}
+      />,
+    )
+    expect(analysisHtml).toContain('الإيمان الجازم بالله تعالى.')
+    expect(analysisHtml).not.toContain('لا أمر محدد بعد')
+    expect(analysisHtml).not.toContain('عنصر مفاهيمي')
+    expect(analysisHtml).not.toContain('الأصل غير موثّق')
+    expect(analysisHtml).not.toContain('قيد التحقّق')
   })
 
   it('renders NotebookLM-style interactive mindmap with zoom controls and active node summary panel', () => {
@@ -234,7 +308,9 @@ describe('4-pillar student UI rendering', () => {
         ]}
       />,
     )
-    expect(deckHtml).toContain('تغطية كل البطاقات للتسميع')
+    expect(deckHtml).toContain('تغطية العنصر للتسميع')
+    expect(deckHtml).not.toContain('تغطية كل البطاقات للتسميع')
+    expect(deckHtml).not.toContain('عنصر مفاهيمي 1')
     expect(deckHtml).toContain('[ ...... اضغط لاسترجاع العبارة ]')
 
     const singleDeckHtml = renderToStaticMarkup(

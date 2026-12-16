@@ -1,14 +1,14 @@
 # AGENTS.md — Diraya (منصة دِراية)
 
 Authoritative engineering guide for AI coding agents working in this repository.
-Full product specification lives in `docs/PRD_v4.1.1_Diraya.md`. When product requirements and assumptions conflict, `docs/PRD_v4.1.1_Diraya.md` wins.
+Product requirements are governed by `docs/PRD_v4.1.1_Diraya.md`; visual identity and brand copy are governed by [`docs/diraya-brand-kit-v7.html`](docs/diraya-brand-kit-v7.html). The implementation lives in the codebase design tokens and components.
 
 ---
 
 ## 1. Product Identity & Hard Domain Constraints
 
 - **Product:** Diraya (`dirayadz.com`) — Arabic-first, mobile-first EdTech web app for **3AS Algerian Baccalaureate students** studying **Islamic Sciences (مادة العلوم الإسلامية)**.
-- **Core promise:** «افهمها. أجب بثقة.» | **Method tagline:** «افهم. حلّل. طبّق.»
+- **Brand Kit v7 copy:** Hero «تعلّم كيف تُجيب، لا ماذا تحفظ فقط.» | Brand tagline «دِراية: من الحفظ إلى الإجابة المنهجية.» | Method tagline «افهم. احفظ. تدرب. أجب بمنهجية.»
 - **NO Academic Streams/Branches:** The subject is identical across all Baccalaureate streams. Never add `stream_id`, `branch_id`, or any stream selector/filter to database tables, schemas, forms, exams, or UI.
 - **No extra onboarding fields:** Auth is Google OAuth only. Never ask for stream, wilaya, or phone number at signup (shipping info is collected only during COD checkout).
 - **Curriculum Scope:** 18 unit files covering 19 ministerial units (Ministerial Unit 13 is merged into Unit 12 — show this clearly in the index without splitting into two app units).
@@ -157,8 +157,8 @@ scripts/           # Standalone tooling (import-sot.ts, launch-check.ts)
 - **RTL Arabic-First:** `<html lang="ar" dir="rtl">`. Wrap emails, codes, and Latin strings in `<bdi>`. Use Western digits (`0–9`) in UI while keeping verified script in religious texts.
 - **Light Mode Only in v1.** No dark mode toggle. No watermarks inside the learning UI.
 - **Design Language (Neo-Brutalism / نيو-بروتاليست مسطّح):**
-  - Authoritative source of truth: `src/styles/tokens.css`, `src/styles.css`, `src/components/ui/{primitives.tsx,Sheet.tsx,Decorative.tsx}`, and `src/components/layout/{AppNav.tsx,Brand.tsx}`.
-  - Flat Neo-Brutalist aesthetic: 2px ink borders (`#122D52`) on cards, buttons, inputs, dialogs (`<dialog>`), and segmented tabs; hard offset shadows without blur (`3px`/`4px`/`6px`); tactile raised-press interaction (`hover:-translate-x-0.5 hover:-translate-y-0.5`, flush press `active:shadow-none`); inline geometric SVG accents only (`GeoStar`, `Spark`, `ArchLines` — no gradients, no photos, no faces).
+  - Visual and brand-copy authority: [`docs/diraya-brand-kit-v7.html`](docs/diraya-brand-kit-v7.html). Implementation source: `src/styles/tokens.css`, `src/styles.css`, `src/components/ui/{primitives.tsx,Sheet.tsx,Decorative.tsx}`, and `src/components/layout/{AppNav.tsx,Brand.tsx}`.
+  - Flat Neo-Brutalist aesthetic: 2px ink borders (`#122D52`) on cards, buttons, inputs, dialogs (`<dialog>`), and segmented tabs; hard offset shadows without blur (`3px`/`4px`/`6px`); tactile raised-press interaction (`hover:-translate-x-0.5 hover:-translate-y-0.5`, flush press `active:shadow-none`); inline geometric SVG accents only (`DotGrid`, `CornerFrame`, `StepBars` — no gradients, no photos, no faces).
   - Applies across landing, legal, and student app; `.admin-workspace` reuses the same tokens with flat `.study-panel` (`box-shadow: none`) and 1px `#C9D3E4` row dividers.
 - **Design Tokens (`src/styles/tokens.css` `@theme static`):**
   - Canvas `#FBF7EE` (`--color-canvas`) | Surface `#FFFFFF` (`--color-surface`) | Soft Surface `#EAF0FF` (`--color-surface-soft`) | Tint `#F5EFE2` (`--color-surface-tint`) | Primary `#2F55E0` (`--color-on-primary: #FFFFFF`; hover `#2446C9`, press `#1B369E`) | Link `#2446C9` | Text `#122D52` | Muted `#52647F` | Secondary `#006575` | Secondary Soft `#E8F7F6` | Accent Cyan `#39D5DC` (**MUST pair with `#122D52` text — `text-muted` fails contrast**) | Accent Yellow `#FFD34D` (**MUST pair with `#122D52` text — `text-muted` fails contrast**) | Control Border `#122D52` (2px) | Border `#122D52` (2px) | Soft Border `#C9D3E4` (1px dividers).

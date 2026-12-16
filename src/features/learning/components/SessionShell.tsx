@@ -1,7 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { Alert, Badge, Button, Card, ProgressBar, Skeleton } from '#/components/ui/primitives'
 import type { LearningSession } from '../hooks/use-learning-session'
-import { GUIDANCE_LABELS } from '../logic/answering'
 import { STAGE_LABELS } from '../logic/coverage'
 
 /** رأس الجلسة: تقدّم حقيقي (سؤال من عدد أسئلة) لا نسبة إتقان. */
@@ -31,16 +30,6 @@ export function SessionHeader({ session }: { session: LearningSession }) {
         label={`تقدّم الجلسة: ${answered} من ${total}`}
       />
     </Card>
-  )
-}
-
-export function SessionGuidanceBadge({ session }: { session: LearningSession }) {
-  const guidance = session.item?.guidance
-  if (!guidance) return null
-  return (
-    <p className="text-[15px] text-muted">
-      طريقة العرض: <b className="text-text">{GUIDANCE_LABELS[guidance]}</b>
-    </p>
   )
 }
 
@@ -154,9 +143,7 @@ export function GapNotice({ session, unitId }: { session: LearningSession; unitI
     <Card className="mx-auto max-w-[720px] space-y-3">
       <h2 className="text-xl">هذه المرحلة غير متاحة بعد في هذه الوحدة</h2>
       <p className="text-[16px] leading-8 text-muted">
-        لا نفتح مرحلة إلا إذا كان لها محتوى قابل للتصحيح: أسئلة بمفاتيح أو إجابات نموذجية، وبطاقات
-        بمحدّدات مراجعة. عند عدم اكتمال المحتوى تظهر المرحلة في لوحة الإدارة بدل أن تُفتح لك بنسخة
-        ناقصة.
+        لا تتوفر تدريبات لهذا الجزء في الوقت الحالي. يمكنك متابعة الدرس أو العودة إلى الوحدة لاحقاً.
       </p>
       <div className="flex flex-wrap gap-3">
         <Link

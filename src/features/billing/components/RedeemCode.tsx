@@ -2,7 +2,6 @@ import { useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Alert, Button, Card, Field, inputClass, SectionTitle } from '#/components/ui/primitives'
 import { redeemCodeFn } from '#/features/billing/server/billing.fns'
-import { formatArabicDate } from '#/lib/dates'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
 import { ContractConsent } from './ContractConsent'
 
@@ -12,7 +11,7 @@ export function RedeemCode() {
   const [busy, setBusy] = useState(false)
   const [accepted, setAccepted] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [endsAt, setEndsAt] = useState<string | null>(null)
+  const [activated, setActivated] = useState(false)
 
   async function submit() {
     if (busy || !accepted) return
@@ -24,7 +23,7 @@ export function RedeemCode() {
         setError(appErrorMessage(response.code as AppErrorCode))
         return
       }
-      setEndsAt(response.data.endsAt)
+      setActivated(true)
       setCode('')
       await router.invalidate()
     } catch {
@@ -37,9 +36,9 @@ export function RedeemCode() {
   return (
     <Card className="space-y-3">
       <SectionTitle title="تفعيل بكود" hint="كود بطاقة الدفع عند الاستلام أو كود مهدى." />
-      {endsAt ? (
+      {activated ? (
         <Alert tone="success" title="تم تفعيل الاشتراك">
-          الاشتراك صالح حتى {formatArabicDate(endsAt)}.
+          الاشتراك ساري حتى نهاية السنة الدراسية.
         </Alert>
       ) : null}
       <Field label="الكود" hint="صيغة الكود: DRY-XXXX-XXXX-XXXX">
