@@ -183,6 +183,65 @@ export type Database = {
         }>
         Relationships: []
       }
+      yalidine_wilayas: {
+        Row: {
+          wilaya_id: number
+          wilaya_name: string
+          fetched_at: string
+        }
+        Insert: Partial<{
+          wilaya_id: number
+          wilaya_name: string
+          fetched_at: string
+        }>
+        Update: Partial<{
+          wilaya_id: number
+          wilaya_name: string
+          fetched_at: string
+        }>
+        Relationships: []
+      }
+      yalidine_delivery_rates: {
+        Row: {
+          from_wilaya_id: number
+          to_wilaya_id: number
+          to_wilaya_name: string
+          commune_id: number
+          commune_name: string
+          express_home_dzd: number
+          express_desk_dzd: number
+          fetched_at: string
+        }
+        Insert: Partial<{
+          from_wilaya_id: number
+          to_wilaya_id: number
+          to_wilaya_name: string
+          commune_id: number
+          commune_name: string
+          express_home_dzd: number
+          express_desk_dzd: number
+          fetched_at: string
+        }>
+        Update: Partial<{
+          from_wilaya_id: number
+          to_wilaya_id: number
+          to_wilaya_name: string
+          commune_id: number
+          commune_name: string
+          express_home_dzd: number
+          express_desk_dzd: number
+          fetched_at: string
+        }>
+        Relationships: [
+          {
+            foreignKeyName: 'yalidine_delivery_rates_to_wilaya_id_fkey'
+            columns: ['to_wilaya_id']
+            isOneToOne: false
+            referencedRelation: 'yalidine_wilayas'
+            referencedColumns: ['wilaya_id']
+          },
+        ]
+      }
       content_reports: {
         Row: {
           id: string
@@ -2203,6 +2262,10 @@ p_assessment: 'precise' | 'incomplete' | 'needs_review'
       create_payment_order: {
         Args: {p_method:'cod'|'ccp'|'baridimob'; p_reference:string; p_contract_version:string; p_full_name?:string;p_phone?:string;p_wilaya?:string;p_commune?:string;p_delivery_type?:string;p_address?:string}
         Returns: Json
+      }
+      replace_yalidine_delivery_rates: {
+        Args: { p_wilayas: Json; p_rows: Json }
+        Returns: number
       }
       create_voucher_batch: {
         Args: {p_label:string;p_purpose:string;p_printed:boolean;p_vouchers:Json}

@@ -35,7 +35,6 @@ const questions = [
 export function SeasonPass({
   season,
   priceDzd,
-  deliveryFeeDzd,
   units,
   signIn,
   loading,
@@ -117,12 +116,8 @@ export function SeasonPass({
               <strong>بطاقة مع الدفع عند الاستلام</strong>
               <span>
                 ادفع عند استلام البطاقة عبر <bdi>Yalidine</bdi>، ولا يُفعّل الاشتراك إلا بعد تأكيد
-                التسليم.{' '}
-                {open && deliveryFeeDzd === 0
-                  ? 'التوصيل مجاني.'
-                  : open && deliveryFeeDzd !== null
-                    ? `رسوم التوصيل: ${deliveryFeeDzd.toLocaleString('en-US')} دج.`
-                    : 'تظهر رسوم التوصيل بوضوح قبل تأكيد الطلب.'}
+                التسليم. تختلف رسوم التوصيل حسب الولاية والبلدية ونوع التوصيل، وتظهر قبل تأكيد
+                الطلب.
               </span>
             </li>
           </ul>

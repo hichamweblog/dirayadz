@@ -73,7 +73,6 @@ type PlanRow = {
   id: string
   name_ar: string
   price_dzd: number
-  delivery_fee_dzd: number
   is_active: boolean
 }
 
@@ -105,7 +104,6 @@ function SettingsForms({
   })
   const [planForm, setPlanForm] = useState({
     price: plan?.price_dzd ?? 2000,
-    deliveryFee: plan?.delivery_fee_dzd ?? 0,
     isActive: plan?.is_active ?? true,
   })
   const [paymentForm, setPaymentForm] = useState({
@@ -183,23 +181,13 @@ function SettingsForms({
           title="السعر"
           hint="السعر الافتراضي 2,000 دج؛ التغيير فوري على الطلبات الجديدة."
         />
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3">
           <Field label="سعر الموسم (دج)">
             <input
               type="number"
               className={inputClass}
               value={planForm.price}
               onChange={(event) => setPlanForm({ ...planForm, price: Number(event.target.value) })}
-            />
-          </Field>
-          <Field label="رسوم التوصيل (دج)">
-            <input
-              type="number"
-              className={inputClass}
-              value={planForm.deliveryFee}
-              onChange={(event) =>
-                setPlanForm({ ...planForm, deliveryFee: Number(event.target.value) })
-              }
             />
           </Field>
         </div>
@@ -221,7 +209,6 @@ function SettingsForms({
                     data: {
                       planId: plan.id,
                       priceDzd: planForm.price,
-                      deliveryFeeDzd: planForm.deliveryFee,
                       isActive: planForm.isActive,
                     },
                   }),

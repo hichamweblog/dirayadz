@@ -29,51 +29,33 @@ describe('order pricing', () => {
   })
 })
 
-describe('delivery schema', () => {
-  it('includes all 69 wilayas and 1,541 communes', () => {
+describe('administrative division catalog', () => {
+  it('keeps the administrative reference data complete', () => {
     expect(ALGERIAN_WILAYAS).toHaveLength(69)
     expect(ALGERIAN_WILAYAS.reduce((count, wilaya) => count + wilaya.communes.length, 0)).toBe(1541)
   })
+})
 
-  it('accepts every listed commune only under its owning wilaya', () => {
-    const invalidLocations = ALGERIAN_WILAYAS.flatMap((wilaya) =>
-      wilaya.communes
-        .filter(
-          (commune) =>
-            !deliverySchema.safeParse({
-              fullName: 'أحمد بن علي',
-              phone: '0551234567',
-              wilaya: wilaya.name,
-              commune,
-              deliveryType: 'home',
-              address: 'حي النور',
-            }).success,
-        )
-        .map((commune) => `${wilaya.name}/${commune}`),
-    )
-
-    expect(invalidLocations).toEqual([])
-  })
-
+describe('delivery schema', () => {
   const base = {
     fullName: 'أحمد بن علي',
     phone: '0551234567',
-    wilaya: 'تلمسان',
-    commune: 'تلمسان',
+    wilayaId: '13',
+    communeId: '1301',
     deliveryType: 'home' as const,
     address: 'حي الزيتون',
   }
 
-  it('accepts a valid home delivery', () => {
-    expect(deliverySchema.safeParse(base).success).toBe(true)
+  it('converts selected Yalidine identifiers to numbers', () => {
+    expect(deliverySchema.parse(base)).toMatchObject({ wilayaId: 13, communeId: 1301 })
   })
 
-  it('rejects a commune that does not belong to the selected wilaya', () => {
-    expect(deliverySchema.safeParse({ ...base, commune: 'وهران' }).success).toBe(false)
+  it('rejects wilayas outside the Yalidine 58-wilaya catalogue', () => {
+    expect(deliverySchema.safeParse({ ...base, wilayaId: '69' }).success).toBe(false)
   })
 
-  it('rejects a wilaya that is not part of Algeria', () => {
-    expect(deliverySchema.safeParse({ ...base, wilaya: 'ولاية غير موجودة' }).success).toBe(false)
+  it('rejects non-numeric commune identifiers', () => {
+    expect(deliverySchema.safeParse({ ...base, communeId: 'تلمسان' }).success).toBe(false)
   })
 
   describe('unpaid order cancellation', () => {
