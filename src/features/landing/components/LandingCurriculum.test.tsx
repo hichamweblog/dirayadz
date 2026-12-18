@@ -21,9 +21,8 @@ describe('LandingCurriculum', () => {
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('aria-controls="landing-unit-list"')
     expect(html).toContain('المزيد من الوحدات')
-    expect(html).toContain(
-      'تغطي الوحدات المنهاج الرسمي المعتمد في الجزائر وفق آخر التدرجات السنوية.',
-    )
+    expect(html).toContain('8 وحدة تعليمية منشورة، مع أرقام الوحدات الوزارية المرتبطة بكل وحدة.')
+    expect(html).not.toContain('8 من 18')
     expect(html).toContain('الوحدات الوزارية: 1')
     expect(html).not.toContain('الوحدة 13 مدمجة')
   })

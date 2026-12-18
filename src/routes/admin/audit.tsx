@@ -245,14 +245,21 @@ function AdminAuditPage() {
               <ul className="space-y-2 text-[15px]">
                 {analytics.hardestPractice.map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-2">
-                    <Link
-                      to="/admin/units/$unitId"
-                      params={{ unitId: item.unitId }}
-                      search={{ entity: 'practice', itemId: item.id }}
-                      className="font-mono text-link underline"
-                    >
-                      <bdi dir="ltr">{item.id}</bdi>
-                    </Link>
+                    <div className="min-w-0">
+                      <Link
+                        to="/admin/units/$unitId"
+                        params={{ unitId: item.unitId }}
+                        search={{ entity: 'practice', itemId: item.id }}
+                        className="font-mono text-link underline"
+                      >
+                        <bdi dir="ltr">{item.id}</bdi>
+                      </Link>
+                      {item.prompt ? (
+                        <p className="line-clamp-2 text-[15px] leading-7 text-muted">
+                          {item.prompt}
+                        </p>
+                      ) : null}
+                    </div>
                     <Badge tone="danger">
                       {item.errorRatePct}% ({item.wrong}/{item.total})
                     </Badge>
@@ -269,9 +276,16 @@ function AdminAuditPage() {
               <ul className="space-y-2 text-[15px]">
                 {analytics.hardestCards.map((card) => (
                   <li key={card.id} className="flex items-center justify-between gap-2">
-                    <bdi dir="ltr" className="font-mono text-muted">
-                      {card.id}
-                    </bdi>
+                    <div className="min-w-0">
+                      <bdi dir="ltr" className="font-mono text-muted">
+                        {card.id}
+                      </bdi>
+                      {card.front ? (
+                        <p className="line-clamp-2 text-[15px] leading-7 text-muted">
+                          {card.front}
+                        </p>
+                      ) : null}
+                    </div>
                     <Badge tone="warning">
                       {card.struggleRatePct}% ({card.struggle}/{card.total})
                     </Badge>

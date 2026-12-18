@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { algiersDayKey } from '#/lib/dates'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
+import { isLessonComplete } from '../logic/pillar-progress'
 import { buildStageEntries, type LearningStage, type StageEntry } from '../logic/stages'
 import { assertAccessible, loadUnitAccess, visibleStatuses } from './access'
 
@@ -117,6 +118,11 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
       )
       const sectionsTotal = allSections.count ?? 0
       const sectionsDone = (sections.data ?? []).length
+      const readingDone = isLessonComplete({
+        sectionsTotal,
+        sectionsCompleted: sectionsDone,
+        readingDone: Boolean(unit.data?.reading_completed_at),
+      })
 
       const gapStages: LearningStage[] = []
       if (sectionsTotal === 0) gapStages.push('understand')
@@ -125,7 +131,7 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
       if ((examPool.count ?? 0) === 0) gapStages.push('master')
 
       const entries = buildStageEntries({
-        readingDone: unit.data?.reading_completed_at !== null && !!unit.data?.reading_completed_at,
+        readingDone,
         memorizationDone: reviewedCards.length > 0,
         recallDue: dueNow.length > 0,
         practiceAnswered: practice.count ?? 0,
@@ -134,7 +140,7 @@ export const getUnitStagesFn = createServerFn({ method: 'GET' })
         sectionsCompleted: sectionsDone,
         gapStages,
         currentStage: stageFromProgress(
-          !!unit.data?.reading_completed_at,
+          readingDone,
           reviewedCards.length,
           practice.count ?? 0,
           exam.count ?? 0,

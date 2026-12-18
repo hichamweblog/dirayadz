@@ -78,29 +78,40 @@ export function ReligiousTextBankEditor({
       ) : null}
 
       <div className="space-y-3">
-        {items.map((item) => {
+        {items.map((item, index) => {
           const rawRow = texts.find((row) => String(row.id) === item.id) ?? null
           const hidden = rawRow?.status === 'archived'
           return (
-            <InlineSimpleItemCard
+            <details
               key={item.id}
-              entity="religious_text"
-              item={{ id: item.id, body: item.body, textObj: item }}
-              rawRow={rawRow}
-              isEditing={activeId === item.id}
-              busy={busy}
-              onStartEdit={() => setActiveId(item.id)}
-              onSave={(values) => save(item.id, values)}
-              onToggleVisibility={
-                onToggleVisibility
-                  ? () => void onToggleVisibility('religious_text', item.id, hidden)
-                  : undefined
-              }
-              onDelete={async () => {
-                if (await onDelete('religious_text', item.id)) setActiveId(undefined)
-              }}
-              onCancel={() => setActiveId(undefined)}
-            />
+              open={activeId === item.id}
+              onToggle={(event) => setActiveId(event.currentTarget.open ? item.id : undefined)}
+              className="rounded-control border-2 border-border"
+            >
+              <summary className="min-h-12 cursor-pointer bg-surface-soft px-3 py-2.5 text-[16px] font-semibold leading-7">
+                <span className="line-clamp-2">{item.body || `نص شرعي ${index + 1}`}</span>
+              </summary>
+              <div className="border-t-2 border-border-soft p-3">
+                <InlineSimpleItemCard
+                  entity="religious_text"
+                  item={{ id: item.id, body: item.body, textObj: item }}
+                  rawRow={rawRow}
+                  isEditing={activeId === item.id}
+                  busy={busy}
+                  onStartEdit={() => setActiveId(item.id)}
+                  onSave={(values) => save(item.id, values)}
+                  onToggleVisibility={
+                    onToggleVisibility
+                      ? () => void onToggleVisibility('religious_text', item.id, hidden)
+                      : undefined
+                  }
+                  onDelete={async () => {
+                    if (await onDelete('religious_text', item.id)) setActiveId(undefined)
+                  }}
+                  onCancel={() => setActiveId(undefined)}
+                />
+              </div>
+            </details>
           )
         })}
       </div>

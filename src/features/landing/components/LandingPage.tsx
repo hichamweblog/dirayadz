@@ -41,7 +41,8 @@ export function LandingPage({
             {SUPPORT_LINKS.whatsapp ? (
               <a
                 href={SUPPORT_LINKS.whatsapp}
-                className="hidden min-h-12 items-center text-link md:inline-flex"
+                aria-label="الدعم عبر واتساب"
+                className="landing-header-support"
               >
                 الدعم
               </a>

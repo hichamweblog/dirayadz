@@ -198,7 +198,7 @@ describe('4-pillar student UI rendering', () => {
       />,
     )
     expect(flashTabHtml).toContain('عرض كل البطاقات (2)')
-    expect(flashTabHtml).toContain('جاهز للاختبار ← انتقل إلى تدرب')
+    expect(flashTabHtml).toContain('جاهز للاختبار؟ انتقل إلى تدرب ←')
   })
 
   it('keeps content provenance and verification diagnostics out of student question UI', () => {
@@ -325,7 +325,7 @@ describe('4-pillar student UI rendering', () => {
     )
     expect(singleDeckHtml).toContain('بطاقة رقم 2 من 2')
     expect(singleDeckHtml).toContain('السؤال الثاني في الوحدة')
-    expect(singleDeckHtml).toContain('جاهز للاختبار ← انتقل إلى تدرب')
+    expect(singleDeckHtml).toContain('جاهز للاختبار؟ انتقل إلى تدرب ←')
     expect(singleDeckHtml).toContain('إنهاء البطاقات')
 
     const cardsHtml = renderToStaticMarkup(

@@ -56,6 +56,7 @@ function ReviewCenterPage() {
           initialDailyNew={limits.dailyNew}
           initialDailyMax={limits.dailyMax}
           onSaved={() => setShowSettings(false)}
+          initiallyOpen
         />
       ) : null}
 

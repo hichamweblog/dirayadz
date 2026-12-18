@@ -22,7 +22,7 @@ const LEVEL_TONES: Record<string, 'success' | 'warning' | 'danger'> = {
 const LEVEL_LABELS: Record<string, string> = {
   full: 'مغطّاة',
   partial: 'جزئية',
-  missing: 'مستحيلة',
+  missing: 'ناقصة',
 }
 
 /** لوحة التغطية الإدارية: تعرض جاهزية مواد الأركان الأربعة وكل ركن متوقف. */

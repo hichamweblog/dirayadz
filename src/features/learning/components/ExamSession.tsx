@@ -1,12 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/components/ui/primitives'
+import { Alert, Badge, Button, Card, inputClass } from '#/components/ui/primitives'
 import { useLearningSession } from '../hooks/use-learning-session'
-import {
-  analyzeCommandVerb,
-  analyzeCommandVerbs,
-  defaultMethodologySteps,
-} from '../logic/answering'
+import { analyzeCommandVerb, buildExamGuidanceSections } from '../logic/answering'
 import { Attribution } from './Attribution'
 import { InlineFormattedText } from './lesson/BookSegments'
 import { OpenAnswerFeedback, SELF_ASSESSMENT_OPTIONS } from './OpenAnswerFeedback'
@@ -72,23 +68,18 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
     return <GapNotice session={session} unitId={unitId} />
 
   const finished = session.isFinished || (session.payload !== null && session.item === null)
-  const verbAnalysis = item?.exam
+  const primarySubQuestion = item?.exam?.subQuestions[0]
+  const verbAnalysis = primarySubQuestion
     ? analyzeCommandVerb({
-        commandVerb: item.exam.commandVerb,
-        prompt: item.exam.prompt,
+        commandVerb: primarySubQuestion.commandVerb,
+        prompt: primarySubQuestion.prompt,
       })
     : null
   const guidanceSections = item?.exam
-    ? analyzeCommandVerbs({
-        commandVerb: item.exam.commandVerb,
-        prompt: item.exam.prompt,
-      }).map((analysis, index) => ({
-        verb: analysis.verb ?? 'الإجابة المنظمة',
-        steps:
-          index === 0 && item.methodologySteps.length > 0
-            ? item.methodologySteps
-            : defaultMethodologySteps(analysis),
-      }))
+    ? buildExamGuidanceSections({
+        subQuestions: item.exam.subQuestions,
+        methodologySteps: item.methodologySteps,
+      })
     : []
 
   return (
@@ -168,8 +159,13 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
               <div className="space-y-3 rounded-control border-2 border-border bg-surface-soft p-4">
                 <p className="text-base font-bold text-primary">منهجية البناء الموجّه</p>
                 {guidanceSections.map((section) => (
-                  <section key={section.verb}>
-                    <h4 className="font-semibold text-text">{section.verb}</h4>
+                  <section
+                    key={`${section.subQuestionIndex}-${section.commandIndex}-${section.verb}`}
+                  >
+                    <h4 className="font-semibold text-text">
+                      {section.label ? `${section.label} — ` : ''}
+                      {section.verb}
+                    </h4>
                     <ol className="list-decimal space-y-1 ps-6 text-[16px] leading-8">
                       {section.steps.map((guidanceStep) => (
                         <li key={guidanceStep}>{guidanceStep}</li>
@@ -337,12 +333,16 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
             includeMethodology={false}
           />
         ) : null}
-        <Card>
-          <SectionTitle title="لماذا الورقة أولاً؟" />
-          <p className="text-[15px] leading-7 text-muted">
-            في البكالوريا تكتب على الورقة لا في التطبيق. نعيد نفس الشروط: اكتب، أكّد، ثم قارن
-            بالنموذج وقيّم نفسك بمعايير التصحيح.
-          </p>
+        <Card className="space-y-2">
+          <details>
+            <summary className="min-h-12 cursor-pointer py-2 font-heading text-lg font-extrabold text-primary">
+              لماذا نكتب على الورقة أولاً؟
+            </summary>
+            <p className="text-[15px] leading-7 text-muted">
+              في البكالوريا تكتب على الورقة لا في التطبيق. نعيد نفس الشروط: اكتب، أكّد، ثم قارن
+              بالنموذج وقيّم نفسك بمعايير التصحيح.
+            </p>
+          </details>
         </Card>
       </aside>
     </div>

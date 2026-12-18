@@ -14,8 +14,8 @@ export function LandingCurriculum({ units }: { units: LandingUnit[] }) {
       <div className="landing-section-heading landing-section-heading-row">
         <div>
           <p className="landing-eyebrow">الفهرس الدراسي</p>
-          <h2 id="units-title">الوحدات المنشورة حاليًا: {units.length} من 18</h2>
-          <p>تغطي الوحدات المنهاج الرسمي المعتمد في الجزائر وفق آخر التدرجات السنوية.</p>
+          <h2 id="units-title">فهرس وحدات البرنامج</h2>
+          <p>{units.length} وحدة تعليمية منشورة، مع أرقام الوحدات الوزارية المرتبطة بكل وحدة.</p>
         </div>
         <a href="#subscription" className="landing-text-link">
           قارن خيارات الوصول
@@ -24,14 +24,10 @@ export function LandingCurriculum({ units }: { units: LandingUnit[] }) {
 
       {units.length > 0 ? (
         <ol id="landing-unit-list" className="landing-units-grid">
-          {visibleUnits.map((unit, index) => (
+          {visibleUnits.map((unit) => (
             <li key={unit.id} className="landing-unit-card">
               <div className="landing-unit-card-top">
-                <span
-                  className={`grid size-12 place-items-center rounded-control border-2 border-text font-heading text-xl font-extrabold tabular ${
-                    ['bg-accent-yellow', 'bg-accent-cyan', 'bg-surface-soft'][index % 3]
-                  }`}
-                >
+                <span className="grid size-12 place-items-center rounded-control border-2 border-text bg-surface-soft font-heading text-xl font-extrabold tabular">
                   {String(unit.appNumber).padStart(2, '0')}
                 </span>
                 {unit.isFree ? <Badge tone="success">مجانية</Badge> : <Badge>ضمن الاشتراك</Badge>}

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Badge, Button, Card, EmptyState } from '#/components/ui/primitives'
+import { Sheet } from '#/components/ui/Sheet'
 import type { MindmapNodeView } from '#/features/learning/server/review.fns'
 import {
   buildMindmapTree,
@@ -138,6 +139,7 @@ export function InteractiveMindmap({
     const withContent = flatNodes.find((node) => Boolean(node.summaryContent?.trim()))
     return withContent?.id ?? flatNodes[0]?.id ?? null
   })
+  const [showMobileDetails, setShowMobileDetails] = useState(false)
 
   if (nodes.length === 0 || roots.length === 0) {
     return (
@@ -158,6 +160,19 @@ export function InteractiveMindmap({
   const nextNode =
     currentIdx >= 0 && currentIdx < flatNodes.length - 1 ? flatNodes[currentIdx + 1] : null
 
+  const details = selectedNode ? (
+    <MindmapNodeDetails
+      rootTitle={rootTitle}
+      selectedNode={selectedNode}
+      parentTitle={parentNode?.title ?? null}
+      currentIndex={currentIdx}
+      total={flatNodes.length}
+      previousNode={prevNode}
+      nextNode={nextNode}
+      onSelect={selectAndReveal}
+    />
+  ) : null
+
   function toggleExpand(id: string) {
     setExpandedIds((prev) => {
       const next = new Set(prev)
@@ -169,6 +184,9 @@ export function InteractiveMindmap({
 
   function selectAndReveal(nodeId: string) {
     setSelectedId(nodeId)
+    if (typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches) {
+      setShowMobileDetails(true)
+    }
     const target = findMindmapNodeById(roots, nodeId)
     if (target?.parentId) {
       setExpandedIds((prev) => {
@@ -223,70 +241,95 @@ export function InteractiveMindmap({
         <aside
           aria-live="polite"
           aria-label="محتوى العنصر المحدد من الملخص"
-          className="@4xl:sticky @4xl:top-28"
+          className="hidden lg:sticky lg:top-28 lg:block"
         >
-          {selectedNode ? (
-            <Card className="space-y-4 border-2 border-text bg-surface shadow-hard">
-              <div className="space-y-1.5 border-b-2 border-border-soft pb-3">
-                <p className="text-[14px] font-bold text-secondary">
-                  {parentNode ? `${rootTitle} ← ${parentNode.title}` : rootTitle}
-                </p>
-                <h4 className="font-heading text-xl font-extrabold text-primary">
-                  {selectedNode.title}
-                </h4>
-              </div>
-
-              {selectedNode.summaryContent ? (
-                <div className="rounded-control border-2 border-border bg-surface-soft/50 p-3.5">
-                  <BookSegments body={selectedNode.summaryContent} />
-                </div>
-              ) : (
-                <div className="space-y-2.5 rounded-control border-2 border-dashed border-border bg-surface-tint p-3.5 text-[15px] leading-7 text-muted">
-                  <p>هذا الفرع عنوان جامع، اختر أحد عناصره الفرعية لقراءة مضمون الملخص:</p>
-                  {selectedNode.children.length > 0 ? (
-                    <div className="flex flex-wrap gap-2">
-                      {selectedNode.children.map((child) => (
-                        <button
-                          key={child.id}
-                          type="button"
-                          onClick={() => selectAndReveal(child.id)}
-                          className="min-h-11 rounded-control border-2 border-text bg-surface px-3 py-1.5 text-[15px] font-bold text-primary hover:bg-surface-soft"
-                        >
-                          {child.title} ←
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>لم يُربط نص ملخص بهذا الفرع بعد.</p>
-                  )}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-2 border-t-2 border-border-soft pt-3">
-                <Button
-                  size="sm"
-                  tone="ghost"
-                  disabled={!prevNode}
-                  onClick={() => prevNode && selectAndReveal(prevNode.id)}
-                >
-                  السابق →
-                </Button>
-                <span className="text-[14px] font-bold text-muted tabular">
-                  {currentIdx + 1} / {flatNodes.length}
-                </span>
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  disabled={!nextNode}
-                  onClick={() => nextNode && selectAndReveal(nextNode.id)}
-                >
-                  التالي ←
-                </Button>
-              </div>
-            </Card>
-          ) : null}
+          {details}
         </aside>
       </div>
+      {showMobileDetails && selectedNode ? (
+        <Sheet title={selectedNode.title} onDismiss={() => setShowMobileDetails(false)}>
+          {details}
+        </Sheet>
+      ) : null}
     </div>
+  )
+}
+
+function MindmapNodeDetails({
+  rootTitle,
+  selectedNode,
+  parentTitle,
+  currentIndex,
+  total,
+  previousNode,
+  nextNode,
+  onSelect,
+}: {
+  rootTitle: string
+  selectedNode: MindmapBranchNode
+  parentTitle: string | null
+  currentIndex: number
+  total: number
+  previousNode: MindmapBranchNode | null
+  nextNode: MindmapBranchNode | null
+  onSelect: (id: string) => void
+}) {
+  return (
+    <Card className="space-y-4 border-2 border-text bg-surface shadow-hard">
+      <div className="space-y-1.5 border-b-2 border-border-soft pb-3">
+        <p className="text-[14px] font-bold text-secondary">
+          {parentTitle ? `${rootTitle} ← ${parentTitle}` : rootTitle}
+        </p>
+        <h4 className="font-heading text-xl font-extrabold text-primary">{selectedNode.title}</h4>
+      </div>
+
+      {selectedNode.summaryContent ? (
+        <div className="rounded-control border-2 border-border bg-surface-soft/50 p-3.5">
+          <BookSegments body={selectedNode.summaryContent} />
+        </div>
+      ) : (
+        <div className="space-y-2.5 rounded-control border-2 border-dashed border-border bg-surface-tint p-3.5 text-[15px] leading-7 text-muted">
+          <p>هذا الفرع عنوان جامع، اختر أحد عناصره الفرعية لقراءة مضمون الملخص:</p>
+          {selectedNode.children.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {selectedNode.children.map((child) => (
+                <button
+                  key={child.id}
+                  type="button"
+                  onClick={() => onSelect(child.id)}
+                  className="min-h-11 rounded-control border-2 border-text bg-surface px-3 py-1.5 text-[15px] font-bold text-primary hover:bg-surface-soft"
+                >
+                  {child.title} ←
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p>لم يُربط نص ملخص بهذا الفرع بعد.</p>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-2 border-t-2 border-border-soft pt-3">
+        <Button
+          size="sm"
+          tone="ghost"
+          disabled={!previousNode}
+          onClick={() => previousNode && onSelect(previousNode.id)}
+        >
+          السابق →
+        </Button>
+        <span className="text-[14px] font-bold text-muted tabular">
+          {currentIndex + 1} / {total}
+        </span>
+        <Button
+          size="sm"
+          tone="secondary"
+          disabled={!nextNode}
+          onClick={() => nextNode && onSelect(nextNode.id)}
+        >
+          التالي ←
+        </Button>
+      </div>
+    </Card>
   )
 }

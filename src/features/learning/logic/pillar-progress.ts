@@ -38,19 +38,28 @@ function clampPct(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)))
 }
 
+export function isLessonComplete(input: {
+  readonly sectionsTotal: number
+  readonly sectionsCompleted: number
+  readonly readingDone: boolean
+}): boolean {
+  return (
+    input.readingDone || (input.sectionsTotal > 0 && input.sectionsCompleted >= input.sectionsTotal)
+  )
+}
+
 /**
  * حساب التقدّم الصادق للركائز الأربع (افهم · احفظ · تدرب · أجب بمنهجية)
  * دون الخلط بين إتمام القراءة وبين الإتقان الفعلي في الأسئلة والامتحانات.
  */
 export function computeUnitPillarProgress(input: UnitPillarInput): UnitPillarProgress {
   const lessonHasContent = input.sectionsTotal > 0 || input.readingDone
-  const lessonPct = input.readingDone
+  const lessonComplete = isLessonComplete(input)
+  const lessonPct = lessonComplete
     ? 100
     : input.sectionsTotal > 0
       ? clampPct((input.sectionsCompleted / input.sectionsTotal) * 100)
       : 0
-  const lessonDone =
-    input.readingDone || (input.sectionsTotal > 0 && input.sectionsCompleted >= input.sectionsTotal)
 
   const reviewHasContent = input.flashcardsTotal > 0 || Boolean(input.lastReviewVisited)
   const reviewPct =
@@ -92,9 +101,9 @@ export function computeUnitPillarProgress(input: UnitPillarInput): UnitPillarPro
   const pillars: Record<PillarId, PillarStatus> = {
     lesson: {
       id: 'lesson',
-      completed: lessonDone,
+      completed: lessonComplete,
       progressPct: lessonPct,
-      masteryPct: lessonDone ? 100 : lessonPct,
+      masteryPct: lessonComplete ? 100 : lessonPct,
       hasContent: lessonHasContent,
     },
     review: {
@@ -142,7 +151,7 @@ export function computeUnitPillarProgress(input: UnitPillarInput): UnitPillarPro
   const isUnitCompleted =
     activeList.length > 0 &&
     completedPillars === activeList.length &&
-    lessonDone &&
+    lessonComplete &&
     (practiceHasContent ? practiceDone : true)
 
   return {

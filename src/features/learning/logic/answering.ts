@@ -271,26 +271,38 @@ export function analyzeCommandVerb(input: VerbAnalysisInput): VerbAnalysis {
 
 /** Return all distinct known command verbs in the instruction, in the order they occur. */
 export function analyzeCommandVerbs(input: VerbAnalysisInput): VerbAnalysis[] {
-  const raw = input.commandVerb?.trim() || input.prompt?.trim() || ''
-  const normalized = ` ${normalizeCommandText(raw)} `
+  const prompt = ` ${normalizeCommandText(input.prompt ?? '')} `
+  const commandVerb = ` ${normalizeCommandText(input.commandVerb ?? '')} `
   const matches: Array<{ position: number; analysis: VerbAnalysis }> = []
 
   for (const profile of COMMAND_VERB_PROFILES) {
     const needle = normalizeCommandText(profile.verb)
-    const directPosition = normalized.indexOf(` ${needle} `)
-    const joinedPosition = normalized.indexOf(`و${needle} `)
-    const position = directPosition >= 0 ? directPosition : joinedPosition
-    if (position < 0 || matches.some((match) => match.analysis.verb === profile.verb)) continue
+    const findPosition = (text: string) => {
+      const directPosition = text.indexOf(` ${needle} `)
+      const joinedPosition = text.indexOf(`و${needle} `)
+      if (directPosition < 0) return joinedPosition
+      return joinedPosition < 0 ? directPosition : Math.min(directPosition, joinedPosition)
+    }
+    const promptPosition = findPosition(prompt)
+    const commandPosition = findPosition(commandVerb)
+    if (
+      (promptPosition < 0 && commandPosition < 0) ||
+      matches.some((match) => match.analysis.verb === profile.verb)
+    ) {
+      continue
+    }
+
     matches.push({
-      position,
-      analysis: input.commandVerb?.trim()
-        ? {
-            status: 'tagged',
-            verb: profile.verb,
-            profile,
-            templateId: emptyToNull(input.templateId),
-          }
-        : { status: 'inferred', verb: profile.verb, profile, matched: needle },
+      position: promptPosition >= 0 ? promptPosition : prompt.length + commandPosition,
+      analysis:
+        commandPosition >= 0
+          ? {
+              status: 'tagged',
+              verb: profile.verb,
+              profile,
+              templateId: emptyToNull(input.templateId),
+            }
+          : { status: 'inferred', verb: profile.verb, profile, matched: needle },
     })
   }
 
@@ -435,6 +447,39 @@ const DEFAULT_STEPS_BY_SHAPE: Record<AnswerShape, readonly string[]> = {
 export function defaultMethodologySteps(analysis: VerbAnalysis): string[] {
   if (analysis.status === 'none') return [...DEFAULT_STEPS_BY_SHAPE.free]
   return [...DEFAULT_STEPS_BY_SHAPE[analysis.profile.answerShape]]
+}
+
+export type ExamGuidanceSection = {
+  readonly label: string | null
+  readonly subQuestionIndex: number
+  readonly commandIndex: number
+  readonly verb: string
+  readonly steps: string[]
+}
+
+export function buildExamGuidanceSections(input: {
+  readonly subQuestions: readonly {
+    readonly label: string | null
+    readonly commandVerb: string | null
+    readonly prompt: string
+  }[]
+  readonly methodologySteps: readonly string[]
+}): ExamGuidanceSection[] {
+  return input.subQuestions.flatMap((subQuestion, subQuestionIndex) =>
+    analyzeCommandVerbs({
+      commandVerb: subQuestion.commandVerb,
+      prompt: subQuestion.prompt,
+    }).map((analysis, analysisIndex) => ({
+      label: subQuestion.label,
+      subQuestionIndex,
+      commandIndex: analysisIndex,
+      verb: analysis.verb ?? 'الإجابة المنظمة',
+      steps:
+        subQuestionIndex === 0 && analysisIndex === 0 && input.methodologySteps.length > 0
+          ? [...input.methodologySteps]
+          : defaultMethodologySteps(analysis),
+    })),
+  )
 }
 
 export type OpenAnswerFeedback = {

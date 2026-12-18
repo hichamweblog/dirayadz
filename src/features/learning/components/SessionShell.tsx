@@ -15,10 +15,10 @@ export function SessionHeader({ session }: { session: LearningSession }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[17px] font-semibold">
           {view.mode === 'exam'
-            ? 'جلسة امتحان'
+            ? '4. أجب بمنهجية — جلسة بكالوريا'
             : view.mode === 'understanding'
               ? 'جلسة فهم'
-              : 'جلسة تدريب'}
+              : '3. تدرب — جلسة تدريب'}
           {view.stage ? ` · ${STAGE_LABELS[view.stage]}` : ''}
         </p>
         <p className="text-[15px] text-muted">

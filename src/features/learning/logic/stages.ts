@@ -3,6 +3,7 @@
  * منطق خالص قابل للاختبار؛ العرض في components/StageTrack.tsx.
  */
 import type { LearningStage } from './coverage'
+import { isLessonComplete } from './pillar-progress'
 
 export type { LearningStage } from './coverage'
 
@@ -39,6 +40,16 @@ export function buildStageEntries(input: StageProgressInput): StageEntry[] {
   const gaps = new Set(input.gapStages ?? [])
   const current = input.currentStage ?? null
   const sectionsDone = `${input.sectionsCompleted ?? 0}/${input.sectionCount ?? 0}`
+  const lessonDone = isLessonComplete({
+    sectionsTotal: input.sectionCount ?? 0,
+    sectionsCompleted: input.sectionsCompleted ?? 0,
+    readingDone: input.readingDone,
+  })
+  const lessonHint = input.readingDone
+    ? 'قرأت الدرس'
+    : lessonDone
+      ? 'أكملت محاور الدرس'
+      : `الأقسام: ${sectionsDone}`
 
   const entry = (stage: LearningStage, done: boolean, hint: string): StageEntry => ({
     stage,
@@ -48,11 +59,7 @@ export function buildStageEntries(input: StageProgressInput): StageEntry[] {
   })
 
   return [
-    entry(
-      'understand',
-      input.readingDone,
-      input.readingDone ? 'قرأت الدرس' : `الأقسام: ${sectionsDone}`,
-    ),
+    entry('understand', lessonDone, lessonHint),
     entry(
       'memorize',
       input.memorizationDone,

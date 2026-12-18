@@ -143,7 +143,9 @@ export function PracticeSession({
         <Card>
           <SectionTitle title="كيف تُصحَّح إجابتي؟" />
           <p className="text-[15px] leading-7 text-muted">
-            بعد إرسال إجابتك يظهر التصحيح والتعليل، ويمكنك مقارنة إجابتك بالنموذج.
+            {item?.practice?.selectionMode === 'open'
+              ? 'بعد إرسال إجابتك قارنها بالنموذج والتعليل، ثم قيّمها بنفسك.'
+              : 'بعد إرسال إجابتك يظهر التصحيح والتعليل مباشرةً.'}
           </p>
         </Card>
       </aside>

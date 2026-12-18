@@ -63,8 +63,7 @@ export function SeasonPass({
                 <bdi>{priceDzd.toLocaleString('en-US')}</bdi> <span>دج فقط</span>
               </p>
               <p className="landing-pass-detail">
-                <strong>أقل من تكلفة حصتي دعم</strong> — من التفعيل حتى نهاية السنة الدراسية، دون أي
-                تجديد تلقائي.
+                <strong>تفعيل واحد دون تجديد تلقائي</strong> — وصول حتى نهاية السنة الدراسية.
               </p>
             </>
           ) : (
@@ -110,7 +109,7 @@ export function SeasonPass({
                 <bdi>BaridiMob</bdi> أو <bdi>CCP</bdi>
               </strong>
               <span>
-                أنشئ الطلب أولًا، ثم حوّل المبلغ وارفع الوصل من حسابك. بعد المطابقة اليدوية اضغط
+                أنشئ الطلب، ثم حوّل المبلغ وارفع الوصل من حسابك. بعد المراجعة اليدوية سيظهر لك زر
                 «تفعيل اشتراكي».
               </span>
             </li>
@@ -150,14 +149,17 @@ export function SeasonPass({
           ) : null}
         </div>
       </div>
-      <div className="mx-auto mt-12 max-w-reader divide-y divide-border-soft">
+      <div className="mx-auto mt-12 max-w-reader space-y-2">
         <h3 className="pb-4 text-2xl">أسئلة متكررة</h3>
         {questions.map(([q, a]) => (
-          <details key={q} className="border-b border-border-soft px-3 open:bg-surface-soft">
-            <summary className="min-h-12 cursor-pointer py-4 font-semibold text-text marker:text-primary">
+          <details
+            key={q}
+            className="rounded-control border-2 border-border bg-surface px-4 open:bg-surface-soft"
+          >
+            <summary className="min-h-12 cursor-pointer py-3 font-semibold text-text marker:text-primary">
               {q}
             </summary>
-            <p className="pb-5 leading-8 text-muted">{a}</p>
+            <p className="pb-4 leading-8 text-muted">{a}</p>
           </details>
         ))}
       </div>

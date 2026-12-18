@@ -37,6 +37,28 @@ const LINKS = [
 function AccountPage() {
   const { overview: result, reviewSettings } = Route.useLoaderData()
   const router = useRouter()
+  const hasActiveSubscription = result.ok && (result.data.subscription?.isActive ?? false)
+  const hasPendingOrder =
+    result.ok &&
+    result.data.orders.some((order) =>
+      ['awaiting_payment', 'pending_review', 'approved'].includes(order.status),
+    )
+  const accountLinks = [
+    {
+      ...LINKS[0],
+      title: hasActiveSubscription
+        ? 'الاشتراك والدفع'
+        : hasPendingOrder
+          ? 'تابع طلب اشتراكك'
+          : 'اشترك الآن',
+      description: hasActiveSubscription
+        ? LINKS[0].description
+        : hasPendingOrder
+          ? 'تابع حالة الدفع أو أكمل تفعيل اشتراكك.'
+          : 'اختر طريقة الدفع وفعّل وصولك إلى الوحدات المدفوعة.',
+    },
+    LINKS[1],
+  ]
 
   async function signOut() {
     await signOutLocalFn({ data: undefined })
@@ -81,11 +103,15 @@ function AccountPage() {
           </Card>
 
           <ul className="grid gap-3 sm:grid-cols-2">
-            {LINKS.map((link) => (
+            {accountLinks.map((link) => (
               <li key={link.to}>
                 <Link
                   to={link.to}
-                  className="flex min-h-[80px] items-center justify-between gap-3 rounded-card border-2 border-border bg-surface p-4 transition hover:border-text hover:shadow-hard-sm"
+                  className={`flex min-h-[80px] items-center justify-between gap-3 rounded-card border-2 p-4 transition ${
+                    link.to === '/account/subscription' && !hasActiveSubscription
+                      ? 'border-text bg-accent-yellow shadow-hard-sm hover:shadow-hard'
+                      : 'border-border bg-surface hover:border-text hover:shadow-hard-sm'
+                  }`}
                 >
                   <span>
                     <span className="block text-[19px] font-semibold">{link.title}</span>

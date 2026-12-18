@@ -170,7 +170,7 @@ export function FlashcardStage({
         type="button"
         onClick={onToggleFlip}
         aria-expanded={flipped}
-        className="inline-flex h-[52px] w-full items-center justify-center rounded-control border-2 border-text bg-secondary px-5 text-[17px] font-semibold text-on-primary shadow-hard-sm transition motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-x-0.5 motion-safe:active:translate-y-0.5 active:shadow-none"
+        className="inline-flex h-[52px] w-full items-center justify-center rounded-control border-2 border-text bg-primary px-5 text-[17px] font-semibold text-on-primary shadow-hard-sm transition motion-safe:hover:-translate-x-0.5 motion-safe:hover:-translate-y-0.5 motion-safe:active:translate-x-0.5 motion-safe:active:translate-y-0.5 active:shadow-none hover:bg-primary-hover"
       >
         {flipped ? 'العودة إلى وجه السؤال' : 'أظهر الإجابة'}
       </button>

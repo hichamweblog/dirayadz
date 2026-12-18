@@ -230,6 +230,33 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
           struggleRatePct: pctRatio(s.struggle, s.total),
         }))
 
+      const [hardestPracticeRows, hardestCardRows] = await Promise.all([
+        hardestPractice.length > 0
+          ? admin.supabase
+              .from('practice_items')
+              .select('id, prompt')
+              .in(
+                'id',
+                hardestPractice.map((item) => item.id),
+              )
+          : Promise.resolve({ data: [], error: null }),
+        hardestCards.length > 0
+          ? admin.supabase
+              .from('flashcards')
+              .select('id, front')
+              .in(
+                'id',
+                hardestCards.map((card) => card.id),
+              )
+          : Promise.resolve({ data: [], error: null }),
+      ])
+      if (hardestPracticeRows.error) throw toAppError(hardestPracticeRows.error)
+      if (hardestCardRows.error) throw toAppError(hardestCardRows.error)
+      const practicePromptById = new Map(
+        (hardestPracticeRows.data ?? []).map((row) => [row.id, row.prompt]),
+      )
+      const cardFrontById = new Map((hardestCardRows.data ?? []).map((row) => [row.id, row.front]))
+
       const orderStatusCounts = ORDER_STATUSES.map((status, index) => ({
         status,
         count: orderCounts[index]?.count ?? 0,
@@ -262,8 +289,14 @@ export const getAdminAnalyticsFn = createServerFn({ method: 'GET' })
           flashcardReviews: (recentReviewRows.data ?? []).length,
         },
         topUnits,
-        hardestPractice,
-        hardestCards,
+        hardestPractice: hardestPractice.map((item) => ({
+          ...item,
+          prompt: practicePromptById.get(item.id) ?? null,
+        })),
+        hardestCards: hardestCards.map((card) => ({
+          ...card,
+          front: cardFrontById.get(card.id) ?? null,
+        })),
         content: {
           units: unitStatusCounts,
           total: (unitRows.data ?? []).length,

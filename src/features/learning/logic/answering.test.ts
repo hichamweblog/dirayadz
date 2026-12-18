@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import {
   analyzeCommandVerb,
   analyzeCommandVerbs,
+  buildExamGuidanceSections,
   defaultMethodologySteps,
   evaluateExamAnswerability,
   evaluateOpenAnswerElements,
@@ -69,6 +70,35 @@ describe('analyzeCommandVerbs', () => {
   it('returns distinct command verbs in their original order', () => {
     const analyses = analyzeCommandVerbs({ commandVerb: 'بيّن وعلّل ثم استخرج' })
     expect(analyses.map((analysis) => analysis.verb)).toEqual(['بيّن', 'علّل', 'استخرج'])
+  })
+
+  it('finds additional commands in the prompt when metadata only names the first one', () => {
+    const analyses = analyzeCommandVerbs({
+      commandVerb: 'عرّف',
+      prompt: 'عرّف المفهوم، ثم استخرج الدليل وعلّل الحكم.',
+    })
+
+    expect(analyses.map((analysis) => analysis.verb)).toEqual(['عرّف', 'استخرج', 'علّل'])
+  })
+})
+
+describe('buildExamGuidanceSections', () => {
+  it('creates a guided section for every command in a multi-part exam question', () => {
+    const sections = buildExamGuidanceSections({
+      subQuestions: [
+        { label: 'أ', commandVerb: 'عرّف', prompt: 'عرّف المصطلح' },
+        { label: 'ب', commandVerb: 'استخلص', prompt: 'استخلص الفكرة' },
+        { label: 'ج', commandVerb: 'استخرج', prompt: 'استخرج الدليل' },
+      ],
+      methodologySteps: ['اذكر المعنى الاصطلاحي.'],
+    })
+
+    expect(sections.map((section) => `${section.label} — ${section.verb}`)).toEqual([
+      'أ — عرّف',
+      'ب — استخلص',
+      'ج — استخرج',
+    ])
+    expect(sections[0]?.steps).toEqual(['اذكر المعنى الاصطلاحي.'])
   })
 })
 

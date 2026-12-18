@@ -24,6 +24,23 @@ describe('buildStageEntries', () => {
     expect(entries[4]?.tab).toBe('exam')
   })
 
+  it('marks the lesson complete when every curriculum section is completed', () => {
+    const entries = buildStageEntries({
+      readingDone: false,
+      memorizationDone: false,
+      recallDue: false,
+      practiceAnswered: 0,
+      examAnswered: 0,
+      currentStage: 'memorize',
+      sectionCount: 4,
+      sectionsCompleted: 4,
+    })
+
+    expect(entries[0]?.state).toBe('done')
+    expect(entries[0]?.hint).toBe('أكملت محاور الدرس')
+    expect(entries[1]?.state).toBe('current')
+  })
+
   it('reports a content gap instead of pretending the stage is available', () => {
     const entries = buildStageEntries({
       readingDone: true,

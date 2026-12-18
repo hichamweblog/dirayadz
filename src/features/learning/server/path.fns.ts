@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { requireUser } from '#/features/auth/server/session'
 import { actionFailure, actionSuccess, toAppError } from '#/lib/errors'
 import { latestBy, nextStep, writtenState } from '../logic/path'
+import { isLessonComplete } from '../logic/pillar-progress'
 import { loadUnitAccess, visibleStatuses } from './access'
 import { loadUnitHeaderSummary } from './pillar'
 
@@ -217,9 +218,11 @@ export const getPathFn = createServerFn({ method: 'GET' })
             : null
       const activeCards = new Set(visibleCards.data?.map((c) => c.id))
       const due = cards.data?.filter((c) => activeCards.has(c.card_id)).length ?? 0
-      const readingDone =
-        Boolean(last?.reading_completed_at) ||
-        (topics.length > 0 && topics.every((topic) => topic.done))
+      const readingDone = isLessonComplete({
+        sectionsTotal: topics.length,
+        sectionsCompleted: topics.filter((topic) => topic.done).length,
+        readingDone: Boolean(last?.reading_completed_at),
+      })
       const next = nextStep({
         resume: resumeTab,
         due,

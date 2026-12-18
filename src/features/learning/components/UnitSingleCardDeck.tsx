@@ -181,14 +181,6 @@ export function UnitSingleCardDeck({
               >
                 البطاقة السابقة
               </Button>
-              <Link
-                to="/units/$unitId"
-                params={{ unitId }}
-                search={{ tab: 'practice' }}
-                className="inline-flex min-h-11 items-center rounded-control border-2 border-text bg-surface-soft px-3.5 text-[15px] font-bold text-primary transition hover:bg-surface"
-              >
-                جاهز للاختبار ← انتقل إلى تدرب
-              </Link>
               <Button
                 type="button"
                 size="sm"
@@ -201,6 +193,14 @@ export function UnitSingleCardDeck({
                 {safeIndex >= cards.length - 1 ? 'إنهاء البطاقات' : 'البطاقة التالية ←'}
               </Button>
             </div>
+            <Link
+              to="/units/$unitId"
+              params={{ unitId }}
+              search={{ tab: 'practice' }}
+              className="inline-flex min-h-11 items-center text-[15px] font-bold text-link underline"
+            >
+              جاهز للاختبار؟ انتقل إلى تدرب ←
+            </Link>
           </ThumbZoneBar>
         }
       />
