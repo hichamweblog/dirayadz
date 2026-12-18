@@ -32,8 +32,9 @@ const SHAPE_LABELS: Record<AnswerShape, string> = {
 export function QuestionAnalysisCard(props: {
   item: SessionItemView
   revealed: RevealedAnswer | null
+  includeMethodology?: boolean
 }) {
-  const { item, revealed } = props
+  const { item, revealed, includeMethodology = true } = props
   const prompt = item.practice?.prompt ?? item.exam?.prompt ?? ''
   const commandVerb = item.exam?.commandVerb ?? null
   const analysis = analyzeCommandVerb({
@@ -41,7 +42,7 @@ export function QuestionAnalysisCard(props: {
     prompt,
     methodologyTip: revealed?.methodologyTip ?? null,
   })
-  const hasMethodology = item.methodologySteps.length > 0
+  const hasMethodology = includeMethodology && item.methodologySteps.length > 0
   const hasRevealedCriteria = Boolean(revealed && revealed.selfCheckCriteria.length > 0)
   const references = item.references.filter(
     (node) =>

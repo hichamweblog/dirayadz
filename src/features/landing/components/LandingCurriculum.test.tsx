@@ -7,6 +7,7 @@ const units: LandingUnit[] = Array.from({ length: 8 }, (_, index) => ({
   id: `unit-${index + 1}`,
   appNumber: index + 1,
   title: `عنوان الوحدة ${index + 1}`,
+  officialUnitNumbers: [index + 1],
   isFree: index < 2,
 }))
 
@@ -23,7 +24,7 @@ describe('LandingCurriculum', () => {
     expect(html).toContain(
       'تغطي الوحدات المنهاج الرسمي المعتمد في الجزائر وفق آخر التدرجات السنوية.',
     )
-    expect(html).not.toContain('الوحدات الوزارية:')
+    expect(html).toContain('الوحدات الوزارية: 1')
     expect(html).not.toContain('الوحدة 13 مدمجة')
   })
 })

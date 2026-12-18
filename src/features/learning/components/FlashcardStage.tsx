@@ -178,7 +178,7 @@ export function FlashcardStage({
       {footer}
 
       {enableSpaceShortcut ? (
-        <p className="text-center text-base text-muted">
+        <p className="flashcard-keyboard-hint text-center text-base text-muted">
           يمكنك الضغط على البطاقة أو زر{' '}
           <kbd className="rounded border-2 border-border px-1.5 py-0.5 font-mono text-base">
             Space

@@ -7,6 +7,7 @@ export type LandingUnit = {
   id: string
   appNumber: number
   title: string
+  officialUnitNumbers: number[]
   isFree: boolean
 }
 
@@ -33,7 +34,7 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
     const [unitsResult, seasonResult, plansResult, brandResult] = await Promise.all([
       supabase
         .from('units')
-        .select('id, app_number, title_ar, is_free')
+        .select('id, app_number, title_ar, official_unit_numbers, is_free')
         .eq('status', 'published')
         .eq('is_deleted', false)
         .order('position', { ascending: true }),
@@ -56,6 +57,7 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
       id: unit.id,
       appNumber: unit.app_number,
       title: unit.title_ar,
+      officialUnitNumbers: unit.official_unit_numbers ?? [],
       isFree: unit.is_free,
     }))
     if (!seasonResult.data) {

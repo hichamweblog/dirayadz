@@ -1,7 +1,12 @@
+import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/components/ui/primitives'
 import { useLearningSession } from '../hooks/use-learning-session'
-import { analyzeCommandVerb, defaultMethodologySteps } from '../logic/answering'
+import {
+  analyzeCommandVerb,
+  analyzeCommandVerbs,
+  defaultMethodologySteps,
+} from '../logic/answering'
 import { Attribution } from './Attribution'
 import { InlineFormattedText } from './lesson/BookSegments'
 import { OpenAnswerFeedback, SELF_ASSESSMENT_OPTIONS } from './OpenAnswerFeedback'
@@ -36,6 +41,14 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
   const currentItemId = item?.itemId ?? null
 
   useEffect(() => {
+    if (typeof document === 'undefined') return
+    document.body.dataset.studyFocus = 'true'
+    return () => {
+      delete document.body.dataset.studyFocus
+    }
+  }, [])
+
+  useEffect(() => {
     onActiveItemChange?.(currentItemId)
   }, [currentItemId, onActiveItemChange])
 
@@ -65,16 +78,30 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
         prompt: item.exam.prompt,
       })
     : null
-  const guidanceSteps =
-    item && verbAnalysis
-      ? item.methodologySteps.length > 0
-        ? item.methodologySteps
-        : defaultMethodologySteps(verbAnalysis)
-      : []
+  const guidanceSections = item?.exam
+    ? analyzeCommandVerbs({
+        commandVerb: item.exam.commandVerb,
+        prompt: item.exam.prompt,
+      }).map((analysis, index) => ({
+        verb: analysis.verb ?? 'الإجابة المنظمة',
+        steps:
+          index === 0 && item.methodologySteps.length > 0
+            ? item.methodologySteps
+            : defaultMethodologySteps(analysis),
+      }))
+    : []
 
   return (
     <div className="mx-auto max-w-[1080px] gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
       <div className="min-w-0 space-y-4">
+        <Link
+          className="study-focus-exit"
+          to="/units/$unitId"
+          params={{ unitId }}
+          search={{ tab: 'overview' }}
+        >
+          ← خروج من الامتحان
+        </Link>
         <SessionHeader session={session} />
         <SessionAlerts session={session} />
         {finished ? (
@@ -137,20 +164,19 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
               </p>
             )}
 
-            {step === 'answer' && item.guidance === 'guided' && guidanceSteps.length > 0 ? (
-              <div className="space-y-2 rounded-control border-2 border-border bg-surface-soft p-4">
-                <p className="text-base font-bold text-primary">
-                  منهجية البناء الموجّه (
-                  {verbAnalysis && verbAnalysis.status !== 'none'
-                    ? verbAnalysis.verb
-                    : 'خطوة بخطوة'}
-                  )
-                </p>
-                <ol className="list-decimal space-y-1 ps-6 text-[16px] leading-8">
-                  {guidanceSteps.map((guidanceStep) => (
-                    <li key={guidanceStep}>{guidanceStep}</li>
-                  ))}
-                </ol>
+            {step === 'answer' && item.guidance === 'guided' && guidanceSections.length > 0 ? (
+              <div className="space-y-3 rounded-control border-2 border-border bg-surface-soft p-4">
+                <p className="text-base font-bold text-primary">منهجية البناء الموجّه</p>
+                {guidanceSections.map((section) => (
+                  <section key={section.verb}>
+                    <h4 className="font-semibold text-text">{section.verb}</h4>
+                    <ol className="list-decimal space-y-1 ps-6 text-[16px] leading-8">
+                      {section.steps.map((guidanceStep) => (
+                        <li key={guidanceStep}>{guidanceStep}</li>
+                      ))}
+                    </ol>
+                  </section>
+                ))}
               </div>
             ) : step === 'answer' && item.guidance === 'semi_guided' ? (
               <Alert tone="info" title="إرشاد شبه موجّه">
@@ -304,7 +330,13 @@ export function ExamSession({ unitId, sectionId = null, onActiveItemChange }: Pr
         ) : null}
       </div>
       <aside className="mt-4 space-y-4 lg:mt-0">
-        {item ? <QuestionAnalysisCard item={item} revealed={session.revealed} /> : null}
+        {item ? (
+          <QuestionAnalysisCard
+            item={item}
+            revealed={session.revealed}
+            includeMethodology={false}
+          />
+        ) : null}
         <Card>
           <SectionTitle title="لماذا الورقة أولاً؟" />
           <p className="text-[15px] leading-7 text-muted">

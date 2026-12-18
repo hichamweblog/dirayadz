@@ -1,22 +1,22 @@
-import { Link, useRouter } from '@tanstack/react-router'
-import { Button } from '#/components/ui/primitives'
+import { Link } from '@tanstack/react-router'
 import { modes } from '#/features/learning/logic/path'
 import type { getTodayFn } from '#/features/learning/server/units.fns'
 import { formatArabicDateTime } from '#/lib/dates'
+import { FirstVisitGuide } from './FirstVisitGuide'
 
 type TodayData = Extract<Awaited<ReturnType<typeof getTodayFn>>, { ok: true }>['data']
 
 export function TodaySections({ data }: { data: TodayData }) {
-  const router = useRouter()
   const { continueLearning: last, suggestedUnit: next, metrics: m } = data
   const unit = last ?? next
+  const hasActivity = m.readingCompletedUnits + m.practiceAttempts + m.dueCards + m.examAttempts > 0
   const rows = [
     ['القراءة', `${m.readingCompletedUnits} وحدة مكتملة القراءة`],
     [
       'التدريب',
       `${m.practiceAttempts} محاولة${m.practiceAttempts ? ` · دقّة الاختيار ${m.practiceAccuracy}%` : ''}`,
     ],
-    ['الذاكرة', `${m.dueCards} مستحقة`],
+    ['الذاكرة', `${m.dueCards} بطاقة مستحقة`],
     ['الامتحان', `${m.examAttempts} محاولة · ${m.examNeedsReview} للمراجعة`],
   ]
   return (
@@ -25,6 +25,7 @@ export function TodaySections({ data }: { data: TodayData }) {
         <h1 className="text-chapter">دراستك اليوم</h1>
         <p className="text-base text-secondary">السنة الدراسية الحالية</p>
       </header>
+      {!hasActivity && unit ? <FirstVisitGuide unitId={unit.unitId} /> : null}
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:gap-12">
         <div className="min-w-0 space-y-6">
           {unit ? (
@@ -73,19 +74,17 @@ export function TodaySections({ data }: { data: TodayData }) {
               افتح المراجعة
             </Link>
           </section>
-          <Link
-            to="/units"
-            preload={false}
-            className="inline-flex min-h-12 items-center text-base font-semibold text-link underline"
-          >
-            افتح وحدتك وأكمل الجلسة التي بدأتها ←
-          </Link>
         </div>
-        <aside className="space-y-6 lg:border-s-2 lg:border-border lg:ps-8">
+        <aside className="space-y-6">
           <section className="rounded-card border-2 border-text bg-surface p-5 shadow-hard-sm">
             <h2 className="mb-3 border-s-4 border-accent-yellow ps-3 text-2xl">
               تقدّم السنة الدراسية
             </h2>
+            {!hasActivity ? (
+              <p className="mb-3 rounded-control border-2 border-border bg-surface-soft p-3 text-base leading-7">
+                رحلتك تبدأ بخطوة صغيرة: افتح الوحدة المجانية وابدأ بالشرح.
+              </p>
+            ) : null}
             <dl className="divide-y-2 divide-border text-base">
               {rows.map(([title, value]) => (
                 <div key={title} className="flex flex-wrap justify-between gap-2 py-3">
@@ -100,10 +99,13 @@ export function TodaySections({ data }: { data: TodayData }) {
               to="/units/$unitId"
               params={{ unitId: next.unitId }}
               search={{ tab: 'overview' }}
-              className="block rounded-control border-2 border-text bg-surface p-4 shadow-hard-sm"
+              className="block rounded-control border-2 border-text bg-surface p-4 shadow-hard-sm transition hover:-translate-y-0.5 hover:shadow-hard"
             >
               <span className="block text-base text-muted">وحدة مقترحة</span>
-              <span className="font-semibold text-link">{next.title}</span>
+              <span className="flex items-center justify-between gap-2 font-semibold text-link">
+                {next.title}
+                <span aria-hidden="true">←</span>
+              </span>
             </Link>
           )}
           <Link className="block min-h-12 text-link underline" to="/units">
@@ -138,9 +140,6 @@ export function TodaySections({ data }: { data: TodayData }) {
           ))}
         </section>
       )}
-      <Button tone="ghost" onClick={() => void router.invalidate()}>
-        تحديث البيانات
-      </Button>
     </div>
   )
 }

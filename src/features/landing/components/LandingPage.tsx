@@ -102,7 +102,7 @@ export function LandingPage({
           aria-labelledby="landing-final-title"
           className="landing-final-cta relative isolate overflow-hidden pt-12 sm:pt-8"
         >
-          <CornerFrame className="pointer-events-none absolute -end-2 -top-2 size-24 text-on-primary/20 sm:size-28" />
+          <CornerFrame className="pointer-events-none absolute -end-2 bottom-3 size-20 text-on-primary/10 sm:size-28" />
           <p className="landing-eyebrow">
             {brand.promiseLeadAr} {brand.promiseHighlightAr}
           </p>

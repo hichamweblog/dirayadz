@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
+import { LockIcon } from '#/components/layout/icons'
 import { EmptyState, Field, inputClass } from '#/components/ui/primitives'
 import { modes } from '#/features/learning/logic/path'
 import type { UnitOverview } from '#/features/learning/server/units.fns'
@@ -42,33 +43,35 @@ export function UnitsGrid({ units }: { units: UnitOverview[] }) {
         <EmptyState title="لا توجد وحدات مطابقة" description="جرّب عنوانًا آخر أو غيّر التصفية." />
       ) : (
         <ol className="grid gap-4 sm:grid-cols-2">
-          {filtered.map((u, index) => (
+          {filtered.map((u) => (
             <li
               key={u.id}
-              className="rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm"
+              className={`flex h-full flex-col rounded-card border-2 border-text p-4 shadow-hard-sm ${u.accessible ? 'bg-surface' : 'bg-surface-soft'}`}
             >
               <div className="flex items-start gap-3">
-                <span
-                  className={`grid size-12 shrink-0 place-items-center rounded-control border-2 border-text font-heading text-xl font-extrabold tabular ${
-                    ['bg-accent-yellow', 'bg-accent-cyan', 'bg-surface-soft'][index % 3]
-                  }`}
-                >
+                <span className="grid size-12 shrink-0 place-items-center rounded-control border-2 border-text bg-surface-soft font-heading text-xl font-extrabold tabular">
                   {String(u.appNumber).padStart(2, '0')}
                 </span>
-                <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 flex-1 flex-col">
                   <Link
                     to="/units/$unitId"
                     params={{ unitId: u.id }}
                     search={{ tab: 'overview' }}
-                    className="flex min-h-12 flex-wrap items-baseline justify-between gap-2 text-link hover:underline"
+                    className="flex min-h-12 items-start justify-between gap-2 text-link hover:underline"
                   >
-                    <h2 className="text-[22px]">{u.title}</h2>
-                    <span className="text-base">
-                      {u.status === 'draft' ? 'مسودة · ' : ''}
-                      {u.isFree ? 'مجانية' : u.accessible ? 'متاحة' : 'بالاشتراك'} ←
+                    <h2 className="text-[22px] leading-8">{u.title}</h2>
+                    <span aria-hidden="true" className="shrink-0 pt-1">
+                      ←
                     </span>
                   </Link>
                   {u.subtitle && <p className="text-base text-muted">{u.subtitle}</p>}
+                  <p className="mt-auto flex min-h-12 items-center gap-2 pt-2 text-base font-semibold text-text">
+                    {!u.accessible ? (
+                      <LockIcon aria-hidden="true" className="size-4 shrink-0" />
+                    ) : null}
+                    {u.status === 'draft' ? 'مسودة · ' : ''}
+                    {u.isFree ? 'مجانية' : u.accessible ? 'متاحة' : 'تتطلب اشتراكًا'}
+                  </p>
                   <p className="text-base text-muted">
                     الترقيم الوزاري: {u.officialUnitNumbers.join('، ')}
                     {u.lastTab && ` · آخر نشاط: ${modes[u.lastTab]}`}

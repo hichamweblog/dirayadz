@@ -4,9 +4,6 @@ import { Sheet } from '#/components/ui/Sheet'
 export type StepSummary = { id: string; title: string; isDone: boolean }
 
 type Props = {
-  unitTitle: string
-  objective: string | null
-  officialUnitNumbers: number[]
   steps: StepSummary[]
   activeIndex: number
   onSelectStep: (index: number) => void
@@ -22,17 +19,10 @@ export function LessonElementStepper({
   editableStepIds,
   onManageStep,
   disabled,
-  objective,
 }: Props) {
   const [open, setOpen] = useState(false)
   const contents = (
     <nav aria-label="فهرس الدرس" className="text-base">
-      {objective && (
-        <p className="mb-4 rounded-control border-2 border-text bg-accent-yellow p-3 text-text">
-          <strong className="block">هدف الوحدة</strong>
-          {objective}
-        </p>
-      )}
       <ol className="divide-y-2 divide-border">
         {steps.map((step, i) => {
           const isActive = i === activeIndex
@@ -87,7 +77,7 @@ export function LessonElementStepper({
   )
   return (
     <div className="min-w-0 @4xl:sticky @4xl:top-36">
-      <div className="hidden @4xl:block @4xl:max-h-[calc(100dvh-10rem)] @4xl:overflow-auto">
+      <div className="hidden @4xl:block">
         <p className="mb-4 border-s-4 border-accent-yellow ps-3 font-heading text-xl font-bold">
           فهرس الدرس
         </p>

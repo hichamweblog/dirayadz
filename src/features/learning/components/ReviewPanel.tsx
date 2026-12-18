@@ -48,7 +48,7 @@ export function ReviewPanel({
 
   const subTabs: Array<{ id: SubTab; label: string; badge: number }> = [
     { id: 'summary', label: 'ملخص الحفظ', badge: memorization.length + summaryTables.length },
-    { id: 'mindmap', label: 'الخريطة الذهنية', badge: mindmap?.nodes.length ?? 0 },
+    { id: 'mindmap', label: 'المخطط الشجري', badge: mindmap?.nodes.length ?? 0 },
     { id: 'flashcards', label: 'بطاقات المراجعة', badge: allUnitCards.length },
   ]
 
@@ -112,7 +112,7 @@ export function ReviewPanel({
           </div>
         ) : activeSubTab === 'mindmap' ? (
           <InteractiveMindmap
-            title={mindmap?.title ?? 'الخريطة الذهنية'}
+            title={mindmap?.title ?? 'المخطط الشجري'}
             rootTitle={mindmap?.rootTitle ?? 'العناصر المفاهيمية للوحدة'}
             nodes={mindmap?.nodes ?? []}
           />

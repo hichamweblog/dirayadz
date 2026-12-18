@@ -34,7 +34,6 @@ import { ReligiousTextBankEditor } from './ReligiousTextBankEditor'
 type ActiveEdit = { entity: CmsEntity; id: string | null; anchorKey: string } | null
 
 export function LessonWysiwygTab({
-  unit,
   sections,
   blocks,
   memorization,
@@ -839,9 +838,6 @@ export function LessonWysiwygTab({
 
       <div className="grid items-start gap-5 xl:grid-cols-[14rem_minmax(0,1fr)]">
         <LessonElementStepper
-          unitTitle={unit.title_ar}
-          objective={unit.learning_objective ?? null}
-          officialUnitNumbers={unit.official_unit_numbers ?? []}
           steps={elements.map((el) => ({ id: el.id, title: el.title, isDone: false }))}
           editableStepIds={new Set(sections.map((section) => String(section.id)))}
           activeIndex={safeIndex}

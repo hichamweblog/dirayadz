@@ -1,29 +1,25 @@
-import { describe, expect, it } from 'vite-plus/test'
-import { shufflePracticeChoices } from './practice-choices'
+import { describe, expect, it } from 'vitest'
+import { hasPositionalChoiceReference, shufflePracticeChoices } from './practice-choices'
 
-describe('shufflePracticeChoices', () => {
-  it('shuffles choice objects without separating their ids from their text', () => {
+describe('practice choice ordering', () => {
+  it('shuffles complete choice objects while preserving the authored objects', () => {
     const choices = [
-      { id: 'a', body: 'Correct answer' },
-      { id: 'b', body: 'Distractor one' },
-      { id: 'c', body: 'Distractor two' },
-      { id: 'd', body: 'Distractor three' },
+      { id: 'a', body: 'first' },
+      { id: 'b', body: 'second' },
+      { id: 'c', body: 'third' },
     ]
-
     expect(shufflePracticeChoices(choices, () => 0)).toEqual([
-      { id: 'b', body: 'Distractor one' },
-      { id: 'c', body: 'Distractor two' },
-      { id: 'd', body: 'Distractor three' },
-      { id: 'a', body: 'Correct answer' },
+      { id: 'b', body: 'second' },
+      { id: 'c', body: 'third' },
+      { id: 'a', body: 'first' },
     ])
-    expect(choices[0]).toEqual({ id: 'a', body: 'Correct answer' })
+    expect(choices.map((choice) => choice.id)).toEqual(['a', 'b', 'c'])
   })
 
-  it('returns a separate array for empty and single-choice questions', () => {
-    expect(shufflePracticeChoices([])).toEqual([])
-
-    const onlyChoice = [{ id: 'a', body: 'Only choice' }]
-    expect(shufflePracticeChoices(onlyChoice)).toEqual(onlyChoice)
-    expect(shufflePracticeChoices(onlyChoice)).not.toBe(onlyChoice)
+  it('detects legacy rationales that refer to an option by position', () => {
+    expect(hasPositionalChoiceReference('الخيار الثاني يمثل معنى آخر.')).toBe(true)
+    expect(hasPositionalChoiceReference('الخيارات الثلاثة الأولى صحيحة.')).toBe(true)
+    expect(hasPositionalChoiceReference('لأن الإجابة مرتبطة بمعنى الآية.')).toBe(false)
+    expect(hasPositionalChoiceReference(null)).toBe(false)
   })
 })

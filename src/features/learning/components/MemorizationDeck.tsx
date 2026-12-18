@@ -121,8 +121,22 @@ export function MemorizationDeck({ items }: { items: MemorizationCardItem[] }) {
             الملخص المفاهيمي المقرر للحفظ ({officialItems.length})
           </p>
           <p className="text-[15px] text-muted">
-            أخفِ العبارات المفتاحية أو غطِّ كل عنصر على حدة لتختبر حفظك.
+            {officialItems.some((item) => (item.hiddenPhrases?.length ?? 0) > 0)
+              ? 'غطِّ العناصر أو أخفِ العبارات المحددة لتختبر استرجاعك.'
+              : 'غطِّ العناصر واحدًا تلو الآخر لتختبر استرجاعك.'}
           </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            tone="secondary"
+            onClick={() => setCoveredIds(officialItems.map((item) => item.id))}
+          >
+            تغطية الكل
+          </Button>
+          <Button size="sm" tone="ghost" onClick={() => setCoveredIds([])}>
+            كشف الكل
+          </Button>
         </div>
       </div>
 

@@ -9,6 +9,8 @@ import {
   ProgressBar,
   SectionTitle,
 } from '#/components/ui/primitives'
+import { Pagination } from '#/features/admin/components/Pagination'
+import { pageSize } from '#/features/admin/logic/queues'
 import { getAdminAnalyticsFn, getAdminAuditFn } from '#/features/admin/server/audit.fns'
 import { formatArabicDateTime } from '#/lib/dates'
 
@@ -74,6 +76,7 @@ function AdminAuditPage() {
     initial.analytics.ok ? initial.analytics.data : null,
   )
   const [filter, setFilter] = useState('')
+  const [page, setPage] = useState(1)
   const [error, setError] = useState<string | null>(() => {
     if (!initial.audit.ok) return initial.audit.message
     if (!initial.analytics.ok) return initial.analytics.message
@@ -322,12 +325,15 @@ function AdminAuditPage() {
           <input
             className={inputClass}
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => {
+              setFilter(event.target.value)
+              setPage(1)
+            }}
             placeholder="مثال: content أو اسم المستخدم"
           />
         </Field>
         <ol className="mt-3 divide-y divide-border-soft">
-          {visibleLogs.map((log) => (
+          {visibleLogs.slice((page - 1) * pageSize, page * pageSize).map((log) => (
             <li key={log.id} className="space-y-2 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="info">{actionLabel(log.action)}</Badge>
@@ -366,6 +372,9 @@ function AdminAuditPage() {
             </li>
           ) : null}
         </ol>
+        {visibleLogs.length > pageSize ? (
+          <Pagination total={visibleLogs.length} page={page} onChange={setPage} />
+        ) : null}
       </Card>
     </div>
   )

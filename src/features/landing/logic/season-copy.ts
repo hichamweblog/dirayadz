@@ -9,13 +9,7 @@ export function formatSchoolYearMessage(
     .replaceAll('الموسم الحالي', 'السنة الدراسية الحالية')
     .replaceAll('الموسم المقبل', 'السنة الدراسية التالية')
     .replaceAll('الموسم القادم', 'السنة الدراسية التالية')
-    .replaceAll(`إلى غاية ${endDateLabel}`, 'حتى نهاية السنة الدراسية')
-    .replaceAll(`إلى ${endDateLabel}`, 'حتى نهاية السنة الدراسية')
-    .replaceAll(`حتى ${endDateLabel}`, 'حتى نهاية السنة الدراسية')
-    .replaceAll(endDateLabel, 'نهاية السنة الدراسية')
+    .replaceAll(`إلى غاية ${endDateLabel}`, `حتى ${endDateLabel}`)
+    .replaceAll(`إلى ${endDateLabel}`, `حتى ${endDateLabel}`)
     .replaceAll('الموسم', 'السنة الدراسية')
-    .replace(
-      /اشتراك السنة الدراسية (?:صالح|ساري) حتى نهاية السنة الدراسية/g,
-      'الاشتراك ساري حتى نهاية السنة الدراسية',
-    )
 }

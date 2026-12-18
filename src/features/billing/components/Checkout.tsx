@@ -132,7 +132,7 @@ export function Checkout({
             {method === 'cod' && (
               <div className="flex justify-between">
                 <dt>رسوم التوصيل</dt>
-                <dd>{fee} دج</dd>
+                <dd>{fee === 0 ? 'مجاني' : `${fee.toLocaleString('en-US')} دج`}</dd>
               </div>
             )}
             {method && (

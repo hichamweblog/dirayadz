@@ -217,7 +217,9 @@ export const getPathFn = createServerFn({ method: 'GET' })
             : null
       const activeCards = new Set(visibleCards.data?.map((c) => c.id))
       const due = cards.data?.filter((c) => activeCards.has(c.card_id)).length ?? 0
-      const readingDone = Boolean(last?.reading_completed_at) && topics.every((s) => s.done)
+      const readingDone =
+        Boolean(last?.reading_completed_at) ||
+        (topics.length > 0 && topics.every((topic) => topic.done))
       const next = nextStep({
         resume: resumeTab,
         due,
