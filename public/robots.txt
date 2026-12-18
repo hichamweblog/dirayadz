@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /today
+Disallow: /units
+Disallow: /review
+Disallow: /account
+Disallow: /admin
+Disallow: /auth
+
+Sitemap: https://diraya.hichamdevpro.workers.dev/sitemap.xml

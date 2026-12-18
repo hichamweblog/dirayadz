@@ -2,6 +2,17 @@ import { createFileRoute } from '@tanstack/react-router'
 import { LegalPage } from '#/features/legal/components/LegalPage'
 
 export const Route = createFileRoute('/privacy')({
+  head: () => ({
+    meta: [
+      { title: 'سياسة الخصوصية | دِراية' },
+      {
+        name: 'description',
+        content:
+          'كيف تجمع دِراية البيانات التعليمية وبيانات الحساب والدفع وتحميها وتتيح طلب تصحيحها أو حذفها.',
+      },
+    ],
+    links: [{ rel: 'canonical', href: 'https://diraya.hichamdevpro.workers.dev/privacy' }],
+  }),
   component: PrivacyPage,
 })
 

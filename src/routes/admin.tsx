@@ -5,6 +5,7 @@ import { MfaGate } from '#/features/admin/components/MfaGate'
 import { getAdminGateFn } from '#/features/admin/server/settings.fns'
 
 export const Route = createFileRoute('/admin')({
+  head: () => ({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] }),
   loader: () => getAdminGateFn(),
   component: AdminLayout,
 })

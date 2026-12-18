@@ -74,11 +74,10 @@ export type NonceRandom = {
 /** nonce بـ128 بت بترميز base64url (بلا + / = حتى يبقى رأس الاستجابة نظيفًا). */
 export function createCspNonce(random: NonceRandom | undefined = globalThis.crypto): string {
   const bytes = new Uint8Array(new ArrayBuffer(16))
-  if (typeof random?.getRandomValues === 'function') {
-    random.getRandomValues(bytes)
-  } else {
-    for (let index = 0; index < bytes.length; index += 1) bytes[index] = index * 7 + 3
+  if (typeof random?.getRandomValues !== 'function') {
+    throw new Error('SECURE_RANDOM_UNAVAILABLE')
   }
+  random.getRandomValues(bytes)
   return bytesToBase64Url(bytes)
 }
 

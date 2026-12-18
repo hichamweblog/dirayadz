@@ -8,6 +8,7 @@ import { LandingCurriculum } from '#/features/landing/components/LandingCurricul
 import { LandingHero } from '#/features/landing/components/LandingHero'
 import { LandingMethod } from '#/features/landing/components/LandingMethod'
 import { SeasonPass } from '#/features/landing/components/SeasonPass'
+import { cleanLandingFooterNote } from '#/features/landing/logic/landing-copy'
 import type { LandingData } from '#/features/landing/server/landing.fns'
 import { SUPPORT_LINKS } from '#/lib/env'
 import type { ActionResult } from '#/lib/errors'
@@ -114,7 +115,7 @@ export function LandingPage({
               'جارٍ التحويل…'
             ) : (
               <>
-                ابدأ مجانًا باستخدام <bdi>Google</bdi>
+                ابدأ مجانًا عبر <bdi dir="ltr">Google</bdi>
               </>
             )}
           </Button>
@@ -123,7 +124,7 @@ export function LandingPage({
 
       <footer className="landing-footer">
         <div className="landing-shell landing-footer-content">
-          <p>{brand.footerNoteAr}</p>
+          <p>{cleanLandingFooterNote(brand.footerNoteAr)}</p>
           <a href="#curriculum">فهرس الوحدات</a>
           <Link to="/privacy">سياسة الخصوصية</Link>
           <Link to="/terms">شروط الاستخدام</Link>

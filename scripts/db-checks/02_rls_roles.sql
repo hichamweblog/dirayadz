@@ -21,6 +21,64 @@ begin
 end;
 $$;
 
+-- RLS لا يقيّد TRUNCATE؛ احظر الصلاحيات التي تتجاوز عزل الصفوف من أدوار API.
+do $$
+declare
+  v_unsafe text;
+begin
+  select string_agg(c.relname, ', ' order by c.relname)
+    into v_unsafe
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public'
+    and c.relkind in ('r', 'p')
+    and (
+      has_table_privilege('anon', c.oid, 'TRUNCATE')
+      or has_table_privilege('authenticated', c.oid, 'TRUNCATE')
+      or has_table_privilege('anon', c.oid, 'REFERENCES')
+      or has_table_privilege('authenticated', c.oid, 'REFERENCES')
+      or has_table_privilege('anon', c.oid, 'TRIGGER')
+      or has_table_privilege('authenticated', c.oid, 'TRIGGER')
+      or has_table_privilege('anon', c.oid, 'MAINTAIN')
+      or has_table_privilege('authenticated', c.oid, 'MAINTAIN')
+    );
+  if v_unsafe is not null then
+    raise exception 'SEC-11: صلاحيات جدولية تتجاوز RLS ممنوحة لأدوار API: %', v_unsafe;
+  end if;
+  if exists (
+    select 1
+    from pg_default_acl d
+    cross join lateral aclexplode(d.defaclacl) a
+    where d.defaclrole = 'postgres'::regrole
+      and d.defaclnamespace = 'public'::regnamespace
+      and d.defaclobjtype = 'r'
+      and a.grantee in ('anon'::regrole, 'authenticated'::regrole)
+      and a.privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN')
+  ) then
+    raise exception 'SEC-11: صلاحيات تتجاوز RLS ما زالت في default privileges لجداول public';
+  end if;
+  raise notice 'OK: لا TRUNCATE/REFERENCES/TRIGGER/MAINTAIN لأدوار API على الجداول الحالية أو الافتراضية';
+end;
+$$;
+
+-- SEC-12: RPC الطلب مكشوفة للمستخدم الموثق؛ يجب أن تفرض تاريخ إغلاق الموسم داخل DB.
+do $$
+declare
+  v_body text;
+begin
+  select pg_get_functiondef(
+    'private.create_payment_order(public.payment_method,text,text,text,text,text,text,text,text)'::regprocedure
+  ) into v_body;
+  if v_body is null
+     or v_body not ilike '%v_season.ends_on%'
+     or v_body not ilike '%now()%'
+     or v_body not ilike '%Africa/Algiers%' then
+    raise exception 'SEC-12: create_payment_order لا يفرض نهاية التسجيل حسب توقيت الجزائر';
+  end if;
+  raise notice 'OK: RPC الطلب تفرض تاريخ نهاية الموسم في توقيت الجزائر';
+end;
+$$;
+
 -- 2) لا منح تنفيذ لـ anon على دوال الأعمال الحساسة.
 do $$
 declare
