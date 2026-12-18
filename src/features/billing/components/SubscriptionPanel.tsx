@@ -131,7 +131,7 @@ function SeasonPanel({ data }: { data: Exclude<Page, { season: null }> }) {
         {list}
         {canBuy && plan && (
           <Checkout
-            key={`${plan.id}:${plan.priceDzd}:${plan.deliveryFeeDzd}`}
+            key={`${plan.id}:${plan.priceDzd}`}
             plan={plan}
             payment={payment}
             renewing={renewing}

@@ -7,7 +7,7 @@ import { createOrderFn } from '../server/billing.fns'
 import { ContractConsent } from './ContractConsent'
 
 const DeliveryFields = lazy(() => import('./DeliveryFields'))
-type Plan = { id: string; name: string; priceDzd: number; deliveryFeeDzd: number }
+type Plan = { id: string; name: string; priceDzd: number }
 export function Checkout({
   plan,
   payment,
@@ -42,16 +42,29 @@ export function Checkout({
   const [delivery, setDelivery] = useState<DeliveryInput>({
     fullName: '',
     phone: '',
-    wilaya: '',
-    commune: '',
+    wilayaId: '',
+    communeId: '',
     deliveryType: 'office',
     address: '',
   })
+  const [deliveryFeeDzd, setDeliveryFeeDzd] = useState<number | null>(null)
   const [accepted, accept] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const fee = method === 'cod' ? plan.deliveryFeeDzd : 0
-  const total = orderTotal(plan.priceDzd, fee)
+  const fee = method === 'cod' ? deliveryFeeDzd : 0
+  const total = orderTotal(plan.priceDzd, fee ?? 0)
+
+  function updateDelivery(next: DeliveryInput) {
+    if (
+      next.wilayaId !== delivery.wilayaId ||
+      next.communeId !== delivery.communeId ||
+      next.deliveryType !== delivery.deliveryType
+    ) {
+      accept(false)
+    }
+    setDelivery(next)
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (!method || busy || !accepted) return
@@ -71,7 +84,6 @@ export function Checkout({
           method,
           planId: plan.id,
           priceDzd: plan.priceDzd,
-          deliveryFeeDzd: fee,
           acceptContract: true,
           ...(parsed ? { delivery: parsed.data } : {}),
         },
@@ -106,6 +118,7 @@ export function Checkout({
                 checked={method === o.id}
                 onChange={() => {
                   setMethod(o.id)
+                  setDeliveryFeeDzd(o.id === 'cod' ? null : 0)
                   accept(false)
                   setError('')
                 }}
@@ -121,7 +134,11 @@ export function Checkout({
           ))}
           {method === 'cod' && (
             <Suspense fallback={<p role="status">تحميل بيانات التوصيل…</p>}>
-              <DeliveryFields value={delivery} update={setDelivery} />
+              <DeliveryFields
+                value={delivery}
+                update={updateDelivery}
+                onFeeChange={setDeliveryFeeDzd}
+              />
             </Suspense>
           )}
           <dl className="space-y-2 border-y-2 border-border py-4 text-base" aria-live="polite">
@@ -132,18 +149,31 @@ export function Checkout({
             {method === 'cod' && (
               <div className="flex justify-between">
                 <dt>رسوم التوصيل</dt>
-                <dd>{fee === 0 ? 'مجاني' : `${fee.toLocaleString('en-US')} دج`}</dd>
+                <dd>
+                  {fee === null
+                    ? 'اختر البلدية'
+                    : fee === 0
+                      ? 'مجاني'
+                      : `${fee.toLocaleString('en-US')} دج`}
+                </dd>
               </div>
             )}
             {method && (
               <div className="flex flex-wrap justify-between gap-2 font-semibold text-xl">
                 <dt>المبلغ الإجمالي</dt>
-                <dd>{total.toLocaleString('en-US')} دج</dd>
+                <dd>
+                  {method === 'cod' && fee === null ? '—' : `${total.toLocaleString('en-US')} دج`}
+                </dd>
               </div>
             )}
           </dl>
           {method && (
             <>
+              {method === 'cod' && fee === null && (
+                <p role="status" className="text-base text-muted">
+                  اختر الولاية والبلدية ونوع التوصيل لاحتساب المبلغ بدقة.
+                </p>
+              )}
               <p className="text-base text-muted">
                 {method === 'cod'
                   ? 'الدفع عند استلام البطاقة. لا يُتاح التفعيل قبل تأكيد التسليم.'
@@ -151,7 +181,11 @@ export function Checkout({
               </p>
               <ContractConsent accepted={accepted} onChange={accept} />
               {error && <Alert tone="danger">{error}</Alert>}
-              <Button type="submit" className="w-full" disabled={!accepted || busy}>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={!accepted || busy || (method === 'cod' && fee === null)}
+              >
                 {busy
                   ? 'جارٍ إنشاء الطلب…'
                   : method === 'cod'

@@ -266,7 +266,7 @@ export const getAdminSettingsFn = createServerFn({ method: 'GET' }).handler(asyn
     const admin = await requireAdmin()
     const [seasons, plan, settings] = await Promise.all([
       admin.supabase.from('seasons').select('*').order('starts_on', { ascending: false }),
-      admin.supabase.from('plans').select('*'),
+      admin.supabase.from('plans').select('id,name_ar,price_dzd,is_active'),
       admin.supabase
         .from('app_settings')
         .select('key, value')
@@ -337,7 +337,6 @@ export const updatePlanPriceFn = createServerFn({ method: 'POST' })
       .object({
         planId: z.string().uuid(),
         priceDzd: z.number().int().min(0).max(100000),
-        deliveryFeeDzd: z.number().int().min(0).max(10000),
         isActive: z.boolean(),
       })
       .parse(input),
@@ -351,7 +350,6 @@ export const updatePlanPriceFn = createServerFn({ method: 'POST' })
         .from('plans')
         .update({
           price_dzd: data.priceDzd,
-          delivery_fee_dzd: data.deliveryFeeDzd,
           is_active: data.isActive,
         })
         .eq('id', data.planId)
@@ -362,11 +360,7 @@ export const updatePlanPriceFn = createServerFn({ method: 'POST' })
         action: 'plan.updated',
         entity_table: 'plans',
         entity_id: data.planId,
-        metadata: {
-          priceDzd: data.priceDzd,
-          deliveryFeeDzd: data.deliveryFeeDzd,
-          isActive: data.isActive,
-        },
+        metadata: { priceDzd: data.priceDzd, isActive: data.isActive },
       })
       if (audit.error) throw toAppError(audit.error)
       return actionSuccess({ ok: true })

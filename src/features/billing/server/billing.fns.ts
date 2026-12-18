@@ -23,7 +23,6 @@ const createOrderSchema = z
     acceptContract: z.literal(true),
     planId: z.string().uuid(),
     priceDzd: z.number().int().positive(),
-    deliveryFeeDzd: z.number().int().nonnegative(),
     delivery: deliverySchema.optional(),
   })
   .refine((input) => input.method !== 'cod' || input.delivery !== undefined, {
@@ -91,7 +90,7 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
       await Promise.all([
         context.supabase
           .from('plans')
-          .select('id, name_ar, price_dzd, delivery_fee_dzd')
+          .select('id, name_ar, price_dzd')
           .eq('season_id', season.id)
           .eq('is_active', true)
           .maybeSingle(),
@@ -143,7 +142,6 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
             id: planResult.data.id,
             name: planResult.data.name_ar,
             priceDzd: planResult.data.price_dzd,
-            deliveryFeeDzd: planResult.data.delivery_fee_dzd,
           }
         : null,
       subscription,
@@ -167,6 +165,55 @@ export const getSubscriptionPageFn = createServerFn({ method: 'GET' }).handler(a
   }
 })
 
+export const getDeliveryWilayasFn = createServerFn({ method: 'GET' }).handler(async () => {
+  try {
+    const context = await requireUser()
+    const { data, error } = await context.supabase
+      .from('yalidine_wilayas')
+      .select('wilaya_id,wilaya_name')
+      .order('wilaya_id')
+    if (error) throw toAppError(error)
+    if (data.length !== 58) {
+      throw new AppError('CONFIGURATION_MISSING', 'بيانات الولايات المدعومة غير مكتملة.')
+    }
+    return actionSuccess({
+      wilayas: data.map((wilaya) => ({ id: wilaya.wilaya_id, name: wilaya.wilaya_name })),
+    })
+  } catch (error) {
+    return actionFailure(error)
+  }
+})
+
+export const getDeliveryRatesFn = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    z.object({ wilayaId: z.number().int().min(1).max(58) }).parse(input),
+  )
+  .handler(async ({ data }) => {
+    try {
+      const context = await requireUser()
+      const { data: rates, error } = await context.supabase
+        .from('yalidine_delivery_rates')
+        .select('commune_id,commune_name,express_home_dzd,express_desk_dzd')
+        .eq('from_wilaya_id', 13)
+        .eq('to_wilaya_id', data.wilayaId)
+        .order('commune_name')
+      if (error) throw toAppError(error)
+      if (!rates.length) {
+        throw new AppError('CONFIGURATION_MISSING', 'لا تتوفر رسوم توصيل لهذه الولاية حاليًا.')
+      }
+      return actionSuccess({
+        rates: rates.map((rate) => ({
+          communeId: rate.commune_id,
+          communeName: rate.commune_name,
+          homeDzd: rate.express_home_dzd,
+          deskDzd: rate.express_desk_dzd,
+        })),
+      })
+    } catch (error) {
+      return actionFailure(error)
+    }
+  })
+
 export const createOrderFn = createServerFn({ method: 'POST' })
   .validator((input: unknown) => createOrderSchema.parse(input))
   .handler(async ({ data }) => {
@@ -175,7 +222,7 @@ export const createOrderFn = createServerFn({ method: 'POST' })
       const season = await getActiveSeason(context.supabase)
       const offer = await context.supabase
         .from('plans')
-        .select('price_dzd,delivery_fee_dzd')
+        .select('price_dzd')
         .eq('id', data.planId)
         .eq('season_id', season.id)
         .eq('is_active', true)
@@ -184,8 +231,7 @@ export const createOrderFn = createServerFn({ method: 'POST' })
       if (
         !offer.data ||
         !canEnroll(season, offer.data.price_dzd) ||
-        data.priceDzd !== offer.data.price_dzd ||
-        data.deliveryFeeDzd !== (data.method === 'cod' ? offer.data.delivery_fee_dzd : 0)
+        data.priceDzd !== offer.data.price_dzd
       )
         throw new AppError('OFFER_CHANGED')
       if (data.method !== 'cod') {
@@ -196,16 +242,38 @@ export const createOrderFn = createServerFn({ method: 'POST' })
           throw new AppError('CONFIGURATION_MISSING', 'بيانات الدفع غير متاحة حاليًا')
       }
       const d = data.method === 'cod' ? data.delivery : undefined
+      let deliveryLocation: { wilaya: string; commune: string } | null = null
+      if (data.method === 'cod') {
+        if (!d) throw new AppError('VALIDATION_FAILED')
+        const { data: rate, error: rateError } = await context.supabase
+          .from('yalidine_delivery_rates')
+          .select('to_wilaya_name,commune_name')
+          .eq('from_wilaya_id', 13)
+          .eq('to_wilaya_id', d.wilayaId)
+          .eq('commune_id', d.communeId)
+          .maybeSingle()
+        if (rateError) throw toAppError(rateError)
+        if (!rate) {
+          throw new AppError(
+            'VALIDATION_FAILED',
+            'بلدية التوصيل المختارة غير متاحة ضمن قائمة ياليدين.',
+          )
+        }
+        deliveryLocation = { wilaya: rate.to_wilaya_name, commune: rate.commune_name }
+      }
+      if (data.method === 'cod' && (!d || !deliveryLocation)) {
+        throw new AppError('VALIDATION_FAILED')
+      }
       const { data: result, error } = await context.supabase.rpc('create_payment_order', {
         p_method: data.method,
         p_reference: generateOrderReference(),
         p_contract_version: CONTRACT_VERSION,
-        ...(d
+        ...(d && deliveryLocation
           ? {
               p_full_name: d.fullName,
               p_phone: d.phone,
-              p_wilaya: d.wilaya,
-              p_commune: d.commune,
+              p_wilaya: deliveryLocation.wilaya,
+              p_commune: deliveryLocation.commune,
               p_delivery_type: d.deliveryType,
               p_address: d.address,
             }

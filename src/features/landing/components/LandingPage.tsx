@@ -95,7 +95,6 @@ export function LandingPage({
           signIn={subscribe}
           loading={loading}
           units={units}
-          deliveryFeeDzd={result.ok ? result.data.deliveryFeeDzd : null}
           error={error}
         />
 

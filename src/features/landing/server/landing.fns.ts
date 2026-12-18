@@ -21,7 +21,6 @@ export type LandingData = {
     messageAr: string | null
   } | null
   priceDzd: number | null
-  deliveryFeeDzd: number | null
 }
 
 /**
@@ -43,7 +42,7 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
         .select('id, name_ar, ends_on, enrollment_open, message_ar')
         .eq('is_active', true)
         .maybeSingle(),
-      supabase.from('plans').select('season_id, price_dzd, delivery_fee_dzd').eq('is_active', true),
+      supabase.from('plans').select('season_id, price_dzd').eq('is_active', true),
       supabase.from('app_settings').select('value').eq('key', 'brand').maybeSingle(),
     ])
 
@@ -66,7 +65,6 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
         units,
         season: null,
         priceDzd: null as number | null,
-        deliveryFeeDzd: null,
       })
     }
 
@@ -82,7 +80,6 @@ export const getLandingFn = createServerFn({ method: 'GET' }).handler(async () =
         messageAr: seasonResult.data.message_ar,
       },
       priceDzd: activePlan?.price_dzd ?? null,
-      deliveryFeeDzd: activePlan?.delivery_fee_dzd ?? null,
     })
   } catch (error) {
     return actionFailure(error)

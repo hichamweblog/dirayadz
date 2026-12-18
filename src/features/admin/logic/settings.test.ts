@@ -25,6 +25,11 @@ describe('admin settings schemas and parsers', () => {
     expect(invalid.success).toBe(false)
   })
 
+  it('identifies the supervising teacher without claiming unverified credentials', () => {
+    expect(DEFAULT_BRAND_SETTINGS.heroEyebrowAr).toContain('الأستاذ عبد الرحيم هشام')
+    expect(DEFAULT_BRAND_SETTINGS.heroEyebrowAr).not.toContain('مختص')
+  })
+
   it('parses methodology frameworks supporting snake_case and camelCase', () => {
     const parsed = parseMethodologyFrameworks({
       frameworks: [

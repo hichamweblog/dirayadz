@@ -13,11 +13,11 @@ export type BrandSettings = z.infer<typeof brandSettingsSchema>
 
 export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
   subtitleAr: 'دِراية: من الحفظ إلى الإجابة المنهجية.',
-  heroEyebrowAr: 'بإشراف أستاذ في العلوم الإسلامية · بكالوريا الجزائر',
+  heroEyebrowAr: 'الأستاذ عبد الرحيم هشام · العلوم الإسلامية · بكالوريا الجزائر',
   promiseLeadAr: 'تعلّم كيف تُجيب،',
   promiseHighlightAr: 'لا ماذا تحفظ فقط.',
   methodTaglineAr: 'افهم. احفظ. تدرب. أجب بمنهجية.',
-  footerNoteAr: 'دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر بإشراف ومراجعة أستاذ مختص.',
+  footerNoteAr: 'دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر بإشراف الأستاذ عبد الرحيم هشام.',
 }
 
 export const methodologyFrameworkSchema = z.object({
