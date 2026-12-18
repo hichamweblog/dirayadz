@@ -55,8 +55,8 @@ src/
   lib/             # dates, env, errors, launch-readiness, support-links, fsrs/, security/, supabase/
   styles/          # tokens.css (Newbrutalism design tokens)
 supabase/
-  migrations/      # 17 ملف ترحيل SQL (المصدر المعتمد للبنية والسياسات والدوال) — 14 مطبّقة، و3 للمرحلة الثالثة لم تُطبَّق
-  rollback/        # تراجع مكتوب لكل ترحيل من الثلاثة الجديدة
+  migrations/      # 29 ملف ترحيل SQL (المصدر المعتمد للبنية والسياسات والدوال)
+  rollback/        # ملفات تراجع مختارة؛ تحقق من التغطية قبل تطبيق أي تراجع
 scripts/           # import-sot.ts (استيراد أولي فقط), launch-check.ts, db-checks/ (فحوص SQL للقراءة فقط)
 source_of_truth/   # ملفات JSON الأرشيفية للاستيراد الأولي فقط
 ```

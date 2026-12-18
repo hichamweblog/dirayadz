@@ -9,7 +9,7 @@ import type { LandingData } from '../server/landing.fns'
 const questions = [
   [
     'هل المادة العلمية مضمونة التوافق مع المنهاج الرسمي؟',
-    'نعم؛ المادة العلمية والمنصة كاملة تُراجع وتُسيَّر من طرف أستاذ في مادة العلوم الإسلامية، مع توضيح دمج الوحدة الوزارية 13 ضمن الوحدة 12 وتدقيق جميع الشواهد.',
+    'نعم؛ المنصة تُراجع بإشراف أستاذ مختص في العلوم الإسلامية، وتُراعى فيها مطابقة المنهاج الرسمي المعتمد وتدقيق الشواهد.',
   ],
   [
     'هل يمكنني التجربة قبل الدفع؟',
@@ -60,7 +60,7 @@ export function SeasonPass({
           {open && season && priceDzd !== null ? (
             <>
               <p className="landing-pass-price">
-                <bdi>{priceDzd.toLocaleString('en-US')}</bdi> دج <span>دفعة واحدة</span>
+                <bdi>{priceDzd.toLocaleString('en-US')}</bdi> <span>دج فقط</span>
               </p>
               <p className="landing-pass-detail">
                 <strong>أقل من تكلفة حصتي دعم</strong> — من التفعيل حتى نهاية السنة الدراسية، دون أي

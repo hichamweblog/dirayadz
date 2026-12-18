@@ -1,3 +1,4 @@
+import { CheckIcon } from '#/components/layout/icons'
 import { DotGrid } from '#/components/ui/Decorative'
 import { Alert, Button } from '#/components/ui/primitives'
 import { type BrandSettings, DEFAULT_BRAND_SETTINGS } from '#/features/admin/logic/settings'
@@ -10,7 +11,7 @@ const DIFFERENTIATORS = [
   },
   {
     title: 'الاسترجاع النشط:',
-    detail: 'تسميع تفاعلي بالإخفاء و8 أنماط من الأسئلة الفورية بدل القراءة السلبية.',
+    detail: 'تسميع تفاعلي بالإخفاء وأنماط مختلفة من الأسئلة الفورية بدل القراءة السلبية.',
   },
   {
     title: 'التكرار المتباعد:',
@@ -18,7 +19,7 @@ const DIFFERENTIATORS = [
   },
   {
     title: 'منهجية البكالوريا:',
-    detail: 'تفكيك فعل الأمر + إجابة نموذجية + تنبيه المصحّح لكل سؤال.',
+    detail: 'تفكيك الأسئلة + إجابة نموذجية + تنبيه المصحّح لكل سؤال لتتقن منهجية الإجابة.',
   },
 ] as const
 
@@ -35,7 +36,6 @@ export function LandingHero({
   units: LandingUnit[]
   brand?: BrandSettings
 }) {
-  const first = units.find((unit) => unit.isFree)
   return (
     <section className="landing-hero">
       <div className="landing-hero-copy">
@@ -56,7 +56,7 @@ export function LandingHero({
               'جارٍ التحويل…'
             ) : (
               <>
-                ابدأ الوحدتين 01 و02 مجانًا عبر <bdi>Google</bdi>
+                ابدأ مجانًا عبر <bdi dir="ltr">Google</bdi>
               </>
             )}
           </Button>
@@ -68,10 +68,22 @@ export function LandingHero({
           </a>
         </div>
         {error && <Alert tone="danger">{error}</Alert>}
-        <p className="landing-note">
-          ✓ تسجيل فوري بـ <bdi dir="ltr">Google</bdi> فقط · ✓ دون طلب شعبة أو بطاقة بنكية · ✓
-          الوحدتان 01 و02 مجانيتان بالكامل.
-        </p>
+        <ul className="landing-note" aria-label="مزايا البدء">
+          <li>
+            <CheckIcon className="size-5 shrink-0 text-primary" />
+            <span>
+              تسجيل فوري بـ <bdi dir="ltr">Google</bdi> فقط
+            </span>
+          </li>
+          <li>
+            <CheckIcon className="size-5 shrink-0 text-primary" />
+            <span>دون طلب معلومات إضافية</span>
+          </li>
+          <li>
+            <CheckIcon className="size-5 shrink-0 text-primary" />
+            <span>الوحدتان 01 و02 مجانيتان بالكامل.</span>
+          </li>
+        </ul>
       </div>
       <aside
         aria-label="لماذا دِراية مختلفة"
@@ -81,11 +93,9 @@ export function LandingHero({
         <span className="inline-flex rounded-control border-2 border-text bg-surface px-3 py-1 text-base font-bold text-text">
           لماذا «دِراية» مختلفة؟
         </span>
-        {first && (
-          <p className="mt-4 text-base font-bold text-text">
-            تبدأ مجانًا بالوحدة <bdi>{String(first.appNumber).padStart(2, '0')}</bdi>: {first.title}
-          </p>
-        )}
+        <p className="mt-4 text-base font-bold text-text">
+          تبدأ مجانًا بتجريب الوحدة الأولى والثانية.
+        </p>
         <ol className="mt-4 divide-y-2 divide-text/15 text-base">
           {DIFFERENTIATORS.map((item, i) => (
             <li className="flex items-start gap-3.5 py-3" key={item.title}>

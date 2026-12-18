@@ -4,6 +4,7 @@ import { Alert } from '#/components/ui/primitives'
 import { getAuthSessionFn } from '#/features/auth/server/auth.fns'
 
 export const Route = createFileRoute('/_app')({
+  head: () => ({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] }),
   loader: async ({ location }) => {
     const session = await getAuthSessionFn()
     if (!session.authenticated)

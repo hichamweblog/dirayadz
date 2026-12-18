@@ -429,10 +429,24 @@
   }
 
   .landing-note {
-    margin-top: 16px;
+    display: grid;
+    gap: 4px;
+    margin: 16px 0 0;
+    padding: 0;
     color: var(--color-muted);
-    font-size: 15px;
-    line-height: 1.8;
+    font-size: 16px;
+    line-height: 1.7;
+    list-style: none;
+  }
+
+  .landing-note li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .landing-note svg {
+    margin-top: 3px;
   }
 
   .landing-feature-board {
@@ -819,6 +833,42 @@
     gap: 12px;
   }
 
+  .landing-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 20px;
+  }
+
+  .landing-more-button {
+    display: inline-flex;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    padding: 8px 18px;
+    color: var(--color-text);
+    font-weight: 700;
+    box-shadow: var(--shadow-hard-sm);
+    transition:
+      transform var(--motion-fast),
+      box-shadow var(--motion-fast),
+      background-color var(--motion-fast);
+  }
+
+  .landing-more-button:hover {
+    background: var(--color-accent-yellow);
+    transform: translate(-2px, -2px);
+    box-shadow: var(--shadow-hard);
+  }
+
+  .landing-more-button:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+
   .landing-unit-number,
   .landing-unit-card > p {
     color: var(--color-muted);
@@ -870,10 +920,17 @@
 
   .landing-pass-price {
     display: flex;
+    width: fit-content;
+    max-width: 100%;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 8px;
-    margin-top: 8px;
+    margin-top: 12px;
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background: var(--color-surface);
+    padding: 8px 16px;
+    box-shadow: var(--shadow-hard-sm);
   }
 
   .landing-pass-price bdi {
@@ -965,11 +1022,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 8px 24px;
     padding-block: 20px;
     color: var(--color-muted);
     font-size: 15px;
+    text-align: center;
   }
 
   .landing-footer-content a {
@@ -981,7 +1039,7 @@
   }
 
   .landing-domain {
-    text-align: start;
+    text-align: center;
   }
 
   @media (min-width: 640px) {

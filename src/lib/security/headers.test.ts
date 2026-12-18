@@ -62,6 +62,10 @@ describe('createCspNonce', () => {
     expect(nonce).toHaveLength(22)
   })
 
+  it('fails closed when a cryptographically secure random source is unavailable', () => {
+    expect(() => createCspNonce({} as never)).toThrow('SECURE_RANDOM_UNAVAILABLE')
+  })
+
   it('differs between calls when real randomness is available', () => {
     const first = createCspNonce()
     const second = createCspNonce()

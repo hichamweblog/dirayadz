@@ -17,8 +17,7 @@ export const DEFAULT_BRAND_SETTINGS: BrandSettings = {
   promiseLeadAr: 'تعلّم كيف تُجيب،',
   promiseHighlightAr: 'لا ماذا تحفظ فقط.',
   methodTaglineAr: 'افهم. احفظ. تدرب. أجب بمنهجية.',
-  footerNoteAr:
-    'دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر بإشراف ومراجعة أستاذ مختص. ليست جهة رسمية ولا تضمن علامة معينة.',
+  footerNoteAr: 'دِراية — دروس العلوم الإسلامية لبكالوريا الجزائر بإشراف ومراجعة أستاذ مختص.',
 }
 
 export const methodologyFrameworkSchema = z.object({

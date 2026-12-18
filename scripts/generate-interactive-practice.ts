@@ -274,12 +274,13 @@ function generateForUnit(input: {
 
     const nodeRefs = pickPrimaryNode(tbl.node_ids ?? [], nodes)
     if (categories.length === 2) {
+      const [categoryA, categoryB] = categories
       const aItem = items.find((it) => mapping[it.id] === 'c1')?.text
       const bItem = items.find((it) => mapping[it.id] === 'c2')?.text
-      if (aItem && bItem && aItem.length <= 85 && bItem.length <= 85) {
+      if (categoryA && categoryB && aItem && bItem && aItem.length <= 85 && bItem.length <= 85) {
         binaryContrastPairs.push({
-          catA: categories[0]!.label,
-          catB: categories[1]!.label,
+          catA: categoryA.label,
+          catB: categoryB.label,
           itemA: aItem,
           itemB: bItem,
           nodeId: nodeRefs.primary,
@@ -328,6 +329,9 @@ function generateForUnit(input: {
 
     const catCols = dt.columns.slice(1).map((c) => cleanLabel(c))
     if (catCols.some((c) => c.length < 3 || c.length > 55)) continue
+    const firstCategoryColumn = catCols[0]
+    const secondCategoryColumn = catCols[1]
+    if (!firstCategoryColumn || !secondCategoryColumn) continue
 
     if (catCount < 2 && catCols.length <= 3) {
       const categories = catCols.map((label, idx) => ({ id: `c${idx + 1}`, label }))
@@ -408,11 +412,15 @@ function generateForUnit(input: {
       if (!aspect || v0.length < 10 || v1.length < 10 || v0.length > 110 || v1.length > 110)
         continue
       if (normalizeText(v0) === normalizeText(v1)) continue
-      if (containsHeaderHint(v0, catCols[0]!) || containsHeaderHint(v1, catCols[1]!)) continue
+      if (
+        containsHeaderHint(v0, firstCategoryColumn) ||
+        containsHeaderHint(v1, secondCategoryColumn)
+      )
+        continue
 
       const nodeRefs = pickPrimaryNode(dt.node_ids ?? [], nodes)
       const makeFalse = distTrueFalseCount === 0
-      const targetCol = catCols[0]!
+      const targetCol = firstCategoryColumn
       const statement = makeFalse
         ? `في «${targetCol}» من حيث (${aspect}): ${v1}`
         : `في «${targetCol}» من حيث (${aspect}): ${v0}`
@@ -446,7 +454,7 @@ function generateForUnit(input: {
           answer_spec: null,
           self_check_criteria: [],
           explanation: makeFalse
-            ? `خطأ؛ هذه العبارة تخص «${catCols[1]!}»، أما «${targetCol}» من حيث ${aspect}: ${v0}.`
+            ? `خطأ؛ هذه العبارة تخص «${secondCategoryColumn}»، أما «${targetCol}» من حيث ${aspect}: ${v0}.`
             : `صحيح؛ فالمقرر في «${targetCol}» من حيث (${aspect}): ${v0}.`,
         },
       })
@@ -536,11 +544,12 @@ function generateForUnit(input: {
           /^ما (?:الدليل القرآني|الشاهد النبوي العملي|الآية الكريمة|الحديث).*?(?:على أن |على |الدال على )(.+?)؟?$/,
         )
         const quoteMatch = back.match(/(﴿[^﴾]{12,180}﴾|«[^»]{12,180}»)/)
-        if (!conceptMatch || !quoteMatch) return null
-        const concept = cleanBullet(conceptMatch[1]!)
+        const conceptText = conceptMatch?.[1]
+        const quote = quoteMatch?.[1]?.trim()
+        if (!conceptText || !quote) return null
+        const concept = cleanBullet(conceptText)
           .replace(/^أن\s+/, '')
           .trim()
-        const quote = quoteMatch[1]!.trim()
         if (concept.length < 8 || concept.length > 90) return null
         return { quote, concept, nodeIds: fc.node_ids ?? [] }
       })
@@ -560,7 +569,11 @@ function generateForUnit(input: {
     if (deduped.length >= 3) {
       const left = deduped.map((p, i) => ({ id: `l${i + 1}`, text: p.quote }))
       const right = deduped.map((p, i) => ({ id: `r${i + 1}`, text: p.concept }))
-      const pairs = Object.fromEntries(left.map((l, i) => [l.id, right[i]!.id]))
+      const pairs: Record<string, string> = {}
+      left.forEach((item, index) => {
+        const match = right[index]
+        if (match) pairs[item.id] = match.id
+      })
       const shuffledRight = [...right].sort((a, b) => a.text.localeCompare(b.text, 'ar'))
       const interactionData = { mode: 'matching' as const, left, right: shuffledRight }
       const answerSpec = { pairs }
@@ -632,7 +645,11 @@ function generateForUnit(input: {
     if (uniquePairs.length >= 3) {
       const left = uniquePairs.map((p, i) => ({ id: `l${i + 1}`, text: p.term }))
       const right = uniquePairs.map((p, i) => ({ id: `r${i + 1}`, text: p.backClean }))
-      const pairs = Object.fromEntries(left.map((l, i) => [l.id, right[i]!.id]))
+      const pairs: Record<string, string> = {}
+      left.forEach((item, index) => {
+        const match = right[index]
+        if (match) pairs[item.id] = match.id
+      })
       const shuffledRight = [...right].sort((a, b) => a.text.localeCompare(b.text, 'ar'))
       const interactionData = { mode: 'matching' as const, left, right: shuffledRight }
       const answerSpec = { pairs }
@@ -696,7 +713,11 @@ function generateForUnit(input: {
     if (cleanNodes.length >= 3) {
       const left = cleanNodes.map((n, i) => ({ id: `l${i + 1}`, text: n.title }))
       const right = cleanNodes.map((n, i) => ({ id: `r${i + 1}`, text: n.summary }))
-      const pairs = Object.fromEntries(left.map((l, i) => [l.id, right[i]!.id]))
+      const pairs: Record<string, string> = {}
+      left.forEach((item, index) => {
+        const match = right[index]
+        if (match) pairs[item.id] = match.id
+      })
       const shuffledRight = [...right].sort((a, b) => a.text.localeCompare(b.text, 'ar'))
       const interactionData = { mode: 'matching' as const, left, right: shuffledRight }
       const answerSpec = { pairs }
@@ -896,73 +917,75 @@ function generateForUnit(input: {
   }
 
   // Fallback True/False for units without distinction_tables using symmetric binary table categories
-  if (distTrueFalseCount === 0 && binaryContrastPairs.length > 0) {
-    const pair = binaryContrastPairs[0]!
-    const falseId = nextId('TF')
-    results.push({
-      item: {
-        id: falseId,
-        unit_id: unit.id,
-        kind: 'practice',
-        prompt: `صواب أم خطأ: يندرج «${pair.itemA}» ضمن خانة (${pair.catB}).`,
-        skill: 'تمييز ونقد',
-        difficulty: 2,
-        selection_mode: 'true_false',
-        interaction_data: null,
-        primary_node_id: pair.nodeId,
-        secondary_node_ids: [],
-        counts_for_mastery: true,
-        source: SOURCE_TAG,
-        position: pos++,
-        status: 'published',
-        is_deleted: false,
-      },
-      choices: [
-        { practice_id: falseId, choice_id: 'true', body: 'صواب', position: 0 },
-        { practice_id: falseId, choice_id: 'false', body: 'خطأ', position: 1 },
-      ],
-      answerKey: {
-        practice_id: falseId,
-        correct_choice_ids: ['false'],
-        model_answer: null,
-        answer_spec: null,
-        self_check_criteria: [],
-        explanation: `خطأ؛ بل «${pair.itemA}» يندرج ضمن (${pair.catA})، أما (${pair.catB}) فمن أمثلتها: ${pair.itemB}.`,
-      },
-    })
+  if (distTrueFalseCount === 0) {
+    const pair = binaryContrastPairs.at(0)
+    if (pair) {
+      const falseId = nextId('TF')
+      results.push({
+        item: {
+          id: falseId,
+          unit_id: unit.id,
+          kind: 'practice',
+          prompt: `صواب أم خطأ: يندرج «${pair.itemA}» ضمن خانة (${pair.catB}).`,
+          skill: 'تمييز ونقد',
+          difficulty: 2,
+          selection_mode: 'true_false',
+          interaction_data: null,
+          primary_node_id: pair.nodeId,
+          secondary_node_ids: [],
+          counts_for_mastery: true,
+          source: SOURCE_TAG,
+          position: pos++,
+          status: 'published',
+          is_deleted: false,
+        },
+        choices: [
+          { practice_id: falseId, choice_id: 'true', body: 'صواب', position: 0 },
+          { practice_id: falseId, choice_id: 'false', body: 'خطأ', position: 1 },
+        ],
+        answerKey: {
+          practice_id: falseId,
+          correct_choice_ids: ['false'],
+          model_answer: null,
+          answer_spec: null,
+          self_check_criteria: [],
+          explanation: `خطأ؛ بل «${pair.itemA}» يندرج ضمن (${pair.catA})، أما (${pair.catB}) فمن أمثلتها: ${pair.itemB}.`,
+        },
+      })
 
-    const trueId = nextId('TF')
-    results.push({
-      item: {
-        id: trueId,
-        unit_id: unit.id,
-        kind: 'practice',
-        prompt: `صواب أم خطأ: يندرج «${pair.itemB}» ضمن خانة (${pair.catB}).`,
-        skill: 'تمييز ونقد',
-        difficulty: 2,
-        selection_mode: 'true_false',
-        interaction_data: null,
-        primary_node_id: pair.nodeId,
-        secondary_node_ids: [],
-        counts_for_mastery: true,
-        source: SOURCE_TAG,
-        position: pos++,
-        status: 'published',
-        is_deleted: false,
-      },
-      choices: [
-        { practice_id: trueId, choice_id: 'true', body: 'صواب', position: 0 },
-        { practice_id: trueId, choice_id: 'false', body: 'خطأ', position: 1 },
-      ],
-      answerKey: {
-        practice_id: trueId,
-        correct_choice_ids: ['true'],
-        model_answer: null,
-        answer_spec: null,
-        self_check_criteria: [],
-        explanation: `صحيح؛ فهذا العنصر مقرر ضمن (${pair.catB}) في وحدة «${unit.title_ar}».`,
-      },
-    })
+      const trueId = nextId('TF')
+      results.push({
+        item: {
+          id: trueId,
+          unit_id: unit.id,
+          kind: 'practice',
+          prompt: `صواب أم خطأ: يندرج «${pair.itemB}» ضمن خانة (${pair.catB}).`,
+          skill: 'تمييز ونقد',
+          difficulty: 2,
+          selection_mode: 'true_false',
+          interaction_data: null,
+          primary_node_id: pair.nodeId,
+          secondary_node_ids: [],
+          counts_for_mastery: true,
+          source: SOURCE_TAG,
+          position: pos++,
+          status: 'published',
+          is_deleted: false,
+        },
+        choices: [
+          { practice_id: trueId, choice_id: 'true', body: 'صواب', position: 0 },
+          { practice_id: trueId, choice_id: 'false', body: 'خطأ', position: 1 },
+        ],
+        answerKey: {
+          practice_id: trueId,
+          correct_choice_ids: ['true'],
+          model_answer: null,
+          answer_spec: null,
+          self_check_criteria: [],
+          explanation: `صحيح؛ فهذا العنصر مقرر ضمن (${pair.catB}) في وحدة «${unit.title_ar}».`,
+        },
+      })
+    }
   }
 
   return results

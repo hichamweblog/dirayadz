@@ -2,6 +2,16 @@ import { createFileRoute } from '@tanstack/react-router'
 import { LegalPage } from '#/features/legal/components/LegalPage'
 
 export const Route = createFileRoute('/terms')({
+  head: () => ({
+    meta: [
+      { title: 'شروط الاستخدام والاشتراك | دِراية' },
+      {
+        name: 'description',
+        content: 'شروط استخدام منصة دِراية التعليمية والاشتراك ووسائل الدفع والإلغاء.',
+      },
+    ],
+    links: [{ rel: 'canonical', href: 'https://diraya.hichamdevpro.workers.dev/terms' }],
+  }),
   component: TermsPage,
 })
 
