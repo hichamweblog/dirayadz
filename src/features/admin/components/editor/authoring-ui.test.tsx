@@ -175,7 +175,7 @@ describe('4-pillar authoring studio UI rendering', () => {
     )
     expect(memorizeHtml).toContain('2. احفظ — التثبيت والاسترجاع')
     expect(memorizeHtml).toContain('ملخص الحفظ')
-    expect(memorizeHtml).toContain('الخريطة الذهنية')
+    expect(memorizeHtml).toContain('المخطط الشجري')
     expect(memorizeHtml).toContain('بطاقات المراجعة')
     expect(memorizeHtml).toContain('معاينة 3. تدرب')
     expect(memorizeHtml).toContain('معاينة 4. أجب بمنهجية')

@@ -1,9 +1,10 @@
+import { Link } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/components/ui/primitives'
 import { type LearningSession, useLearningSession } from '../hooks/use-learning-session'
 import { analyzeCommandVerb, defaultMethodologySteps } from '../logic/answering'
 import { formatInteractiveModelSummary, isInteractiveMode } from '../logic/interactive-practice'
-import { shufflePracticeChoices } from '../logic/practice-choices'
+import { hasPositionalChoiceReference, shufflePracticeChoices } from '../logic/practice-choices'
 import { Attribution } from './Attribution'
 import { PracticeInteractiveRenderer } from './interactive/PracticeInteractiveRenderer'
 import { InlineFormattedText, ScripturalSourceCard } from './lesson/BookSegments'
@@ -52,8 +53,34 @@ export function PracticeSession({
   const shuffledItemIdRef = useRef<string | null>(null)
 
   useEffect(() => {
+    if (typeof document === 'undefined' || mode !== 'practice' || !inFocusMode) return
+    document.body.dataset.studyFocus = 'true'
+    return () => {
+      delete document.body.dataset.studyFocus
+    }
+  }, [inFocusMode, mode])
+
+  useEffect(() => {
     onActiveItemChange?.(currentItemId)
   }, [currentItemId, onActiveItemChange])
+
+  const currentPractice = item?.practice
+  useEffect(() => {
+    if (
+      !currentPractice ||
+      !hasPositionalChoiceReference(session.revealed?.explanation) ||
+      currentPractice.selectionMode === 'true_false'
+    ) {
+      return
+    }
+    // Legacy rationale like «الخيار الثاني» refers to authored order. Restore that
+    // order only after reveal, so randomized answer positions never corrupt feedback.
+    setChoices((current) =>
+      current.every((choice, index) => choice.id === currentPractice.choices[index]?.id)
+        ? current
+        : currentPractice.choices,
+    )
+  }, [currentPractice, session.revealed?.explanation])
 
   useEffect(() => {
     if (!item?.practice || !currentItemId) return
@@ -95,6 +122,14 @@ export function PracticeSession({
   return (
     <div className="mx-auto max-w-[1080px] gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
       <div className="min-w-0 space-y-4">
+        <Link
+          className="study-focus-exit"
+          to="/units/$unitId"
+          params={{ unitId }}
+          search={{ tab: 'overview' }}
+        >
+          ← خروج من التدريب
+        </Link>
         <SessionHeader session={session} />
         <SessionAlerts session={session} />
         {finished ? (

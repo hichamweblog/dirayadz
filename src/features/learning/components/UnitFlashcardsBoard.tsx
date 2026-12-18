@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Badge, Button, Card, EmptyState } from '#/components/ui/primitives'
 import type { UnitFlashcardView } from '#/features/learning/server/review.fns'
 import { UnitSingleCardDeck } from './UnitSingleCardDeck'
@@ -17,6 +17,14 @@ export function UnitFlashcardsBoard({
 }) {
   const [displayMode, setDisplayMode] = useState<'single' | 'grid'>(unitId ? 'single' : 'grid')
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({})
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || displayMode !== 'single' || !unitId) return
+    document.body.dataset.studyFocus = 'true'
+    return () => {
+      delete document.body.dataset.studyFocus
+    }
+  }, [displayMode, unitId])
 
   if (cards.length === 0) {
     return (
@@ -43,7 +51,17 @@ export function UnitFlashcardsBoard({
 
   return (
     <div className="@container space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border-2 border-border bg-surface-soft px-4 py-3">
+      {unitId && displayMode === 'single' ? (
+        <Link
+          className="study-focus-exit"
+          to="/units/$unitId"
+          params={{ unitId }}
+          search={{ tab: 'overview' }}
+        >
+          ← خروج إلى نظرة الوحدة
+        </Link>
+      ) : null}
+      <div className="unit-flashcards-toolbar flex flex-wrap items-center justify-between gap-2 rounded-card border-2 border-border bg-surface-soft px-4 py-3">
         <div className="space-y-0.5">
           <p className="font-heading text-base font-extrabold text-text">
             {displayMode === 'single'

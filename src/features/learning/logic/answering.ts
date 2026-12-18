@@ -269,6 +269,36 @@ export function analyzeCommandVerb(input: VerbAnalysisInput): VerbAnalysis {
   return { status: 'none', verb: labeled.length > 0 ? (input.commandVerb ?? '').trim() : null }
 }
 
+/** Return all distinct known command verbs in the instruction, in the order they occur. */
+export function analyzeCommandVerbs(input: VerbAnalysisInput): VerbAnalysis[] {
+  const raw = input.commandVerb?.trim() || input.prompt?.trim() || ''
+  const normalized = ` ${normalizeCommandText(raw)} `
+  const matches: Array<{ position: number; analysis: VerbAnalysis }> = []
+
+  for (const profile of COMMAND_VERB_PROFILES) {
+    const needle = normalizeCommandText(profile.verb)
+    const directPosition = normalized.indexOf(` ${needle} `)
+    const joinedPosition = normalized.indexOf(`و${needle} `)
+    const position = directPosition >= 0 ? directPosition : joinedPosition
+    if (position < 0 || matches.some((match) => match.analysis.verb === profile.verb)) continue
+    matches.push({
+      position,
+      analysis: input.commandVerb?.trim()
+        ? {
+            status: 'tagged',
+            verb: profile.verb,
+            profile,
+            templateId: emptyToNull(input.templateId),
+          }
+        : { status: 'inferred', verb: profile.verb, profile, matched: needle },
+    })
+  }
+
+  return matches.length
+    ? matches.sort((a, b) => a.position - b.position).map((match) => match.analysis)
+    : [analyzeCommandVerb(input)]
+}
+
 export const GUIDANCE_LABELS: Record<GuidanceLevel, string> = {
   guided: 'إجابة موجّهة (خطوة بخطوة)',
   semi_guided: 'إجابة شبه موجّهة (تلميح ثم تقييم)',

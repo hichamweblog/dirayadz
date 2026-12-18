@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, Badge, Button, EmptyState } from '#/components/ui/primitives'
 import { FlashcardStage, FsrsRatingBar } from '#/features/learning/components/FlashcardStage'
 import { ReviewSettingsCard } from '#/features/learning/components/ReviewSettingsCard'
@@ -26,7 +26,7 @@ function ReviewCenterPage() {
   const { cards, dueCount, newBudget, limits, season } = result.data
   return (
     <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="review-center-header flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[28px]">المراجعة العامة (التكرار المتباعد)</h1>
           <p className="mt-1 text-[17px] text-muted">
@@ -59,14 +59,16 @@ function ReviewCenterPage() {
         />
       ) : null}
 
-      <ReviewSession cards={cards} />
+      <ReviewSession cards={cards} focusMode={!showSettings} />
     </div>
   )
 }
 
 function ReviewSession({
   cards,
+  focusMode,
 }: {
+  focusMode: boolean
   cards: {
     id: string
     front: string
@@ -78,6 +80,15 @@ function ReviewSession({
   }[]
 }) {
   const review = useCardReview(cards)
+  const currentCardId = review.current?.id
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || !focusMode || !currentCardId) return
+    document.body.dataset.studyFocus = 'true'
+    return () => {
+      delete document.body.dataset.studyFocus
+    }
+  }, [focusMode, currentCardId])
 
   if (!review.current) {
     return (
@@ -102,6 +113,9 @@ function ReviewSession({
 
   return (
     <div className="mx-auto max-w-[740px]">
+      <Link className="study-focus-exit" to="/today">
+        ← خروج من المراجعة
+      </Link>
       <FlashcardStage
         front={review.current.front}
         back={review.current.back}

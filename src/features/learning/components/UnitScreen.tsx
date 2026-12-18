@@ -2,7 +2,6 @@ import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { useCallback, useState } from 'react'
 import { CheckIcon, LockIcon } from '#/components/layout/icons'
 import { Alert, Button, Card, EmptyState } from '#/components/ui/primitives'
-import { UnitAbilityCard } from '#/features/learning/components/AbilityProfile'
 import { ExamSession } from '#/features/learning/components/ExamSession'
 import { LessonReader } from '#/features/learning/components/LessonReader'
 import { PracticeSession } from '#/features/learning/components/PracticeSession'
@@ -19,7 +18,10 @@ import {
 
 const Route = getRouteApi('/_app/units/$unitId')
 
-const TABS = (Object.keys(modes) as Mode[]).map((value) => ({ value, label: modes[value] }))
+const TABS = [
+  { value: 'overview' as const, label: 'نظرة عامة' },
+  ...(Object.keys(modes) as Mode[]).map((value) => ({ value, label: modes[value] })),
+]
 
 export function UnitScreen() {
   const { tab, result } = Route.useLoaderData()
@@ -117,7 +119,7 @@ export function UnitScreen() {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-0 z-20 -mx-4 border-b-2 border-border bg-canvas/95 px-4 py-2.5 backdrop-blur-sm sm:mx-0 sm:rounded-b-card sm:px-2">
+      <div className="unit-session-nav sticky top-0 z-20 -mx-4 border-b-2 border-border bg-canvas/95 px-4 py-2.5 backdrop-blur-sm sm:mx-0 sm:rounded-b-card sm:px-2">
         <header className="mx-auto max-w-[1080px] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
@@ -159,7 +161,9 @@ export function UnitScreen() {
 
           <nav aria-label="أنشطة الوحدة" className="segments is-unit mx-auto max-w-[780px]">
             {TABS.map((item) => {
-              const isDone = pillarProgress?.pillars[item.value]?.completed ?? false
+              const isDone =
+                item.value !== 'overview' &&
+                (pillarProgress?.pillars[item.value]?.completed ?? false)
               const isCurrent = tab === item.value
               return (
                 <Link
@@ -200,7 +204,6 @@ export function UnitScreen() {
       ) : null}
 
       {'path' in payload ? <UnitPath path={payload.path} /> : null}
-      {tab === 'overview' ? <UnitAbilityCard unitId={unitId} /> : null}
 
       {tab === 'lesson' && 'blocks' in payload ? (
         <LessonReader

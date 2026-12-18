@@ -78,8 +78,8 @@ export function SeasonPass({
             <div className="py-3">
               <dt className="font-semibold">اشتراك السنة الدراسية</dt>
               <dd>
-                كل الوحدات المنشورة ({units.length} حاليًا من أصل 18)، بما فيها الدروس والبطاقات
-                والتدريب والتحضير الكتابي.
+                كل الوحدات المنشورة حاليًا ({units.length})، بما فيها الدروس والبطاقات والتدريب
+                والتحضير الكتابي.
               </dd>
             </div>
           </dl>
@@ -117,8 +117,13 @@ export function SeasonPass({
             <li>
               <strong>بطاقة مع الدفع عند الاستلام</strong>
               <span>
-                ادفع عند استلام البطاقة عبر <bdi>Yalidine</bdi>، ثم أدخل الكود بعد تأكيد التسليم.{' '}
-                {open && deliveryFeeDzd !== null && `رسوم التوصيل: ${deliveryFeeDzd} دج.`}
+                ادفع عند استلام البطاقة عبر <bdi>Yalidine</bdi>، ولا يُفعّل الاشتراك إلا بعد تأكيد
+                التسليم.{' '}
+                {open && deliveryFeeDzd === 0
+                  ? 'التوصيل مجاني.'
+                  : open && deliveryFeeDzd !== null
+                    ? `رسوم التوصيل: ${deliveryFeeDzd.toLocaleString('en-US')} دج.`
+                    : 'تظهر رسوم التوصيل بوضوح قبل تأكيد الطلب.'}
               </span>
             </li>
           </ul>
@@ -138,15 +143,21 @@ export function SeasonPass({
               البريد الإلكتروني
             </a>
           )}
-          {seasonMessage ? <p className="landing-pass-date">{seasonMessage}</p> : null}
+          {season ? (
+            <p className="landing-pass-date">
+              {seasonMessage ?? `ينتهي الوصول في ${formatArabicDate(season.endsOn)}.`}
+            </p>
+          ) : null}
         </div>
       </div>
       <div className="mx-auto mt-12 max-w-reader divide-y divide-border-soft">
         <h3 className="pb-4 text-2xl">أسئلة متكررة</h3>
         {questions.map(([q, a]) => (
-          <details key={q}>
-            <summary className="py-4 font-semibold text-link">{q}</summary>
-            <p className="pb-5 leading-9">{a}</p>
+          <details key={q} className="border-b border-border-soft px-3 open:bg-surface-soft">
+            <summary className="min-h-12 cursor-pointer py-4 font-semibold text-text marker:text-primary">
+              {q}
+            </summary>
+            <p className="pb-5 leading-8 text-muted">{a}</p>
           </details>
         ))}
       </div>

@@ -62,9 +62,6 @@ describe('navigation hover accessibility', () => {
   it('uses distinct hover styles for active vs inactive LessonElementStepper items', () => {
     const html = renderToStaticMarkup(
       <LessonElementStepper
-        unitTitle="الوحدة الأولى"
-        objective={null}
-        officialUnitNumbers={[1]}
         activeIndex={0}
         onSelectStep={() => undefined}
         steps={[

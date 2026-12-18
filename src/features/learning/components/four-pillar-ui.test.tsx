@@ -178,7 +178,7 @@ describe('4-pillar student UI rendering', () => {
 
     expect(html).toContain('role="tablist"')
     expect(html).toContain('ملخص الحفظ')
-    expect(html).toContain('الخريطة الذهنية')
+    expect(html).toContain('المخطط الشجري')
     expect(html).toContain('بطاقات المراجعة')
     expect(html).toContain('تعريف العقيدة اصطلاحًا')
     expect(html).toContain('مخطط الحفظ السريع')
@@ -260,7 +260,7 @@ describe('4-pillar student UI rendering', () => {
     expect(analysisHtml).not.toContain('قيد التحقّق')
   })
 
-  it('renders NotebookLM-style interactive mindmap with zoom controls and active node summary panel', () => {
+  it('renders the interactive tree without misleading zoom controls and with an active node summary', () => {
     const html = renderToStaticMarkup(
       <InteractiveMindmap
         title="خريطة وسائل القرآن"
@@ -287,8 +287,8 @@ describe('4-pillar student UI rendering', () => {
     )
 
     expect(html).toContain('توسيع كل الفروع')
-    expect(html).toContain('100%')
-    expect(html).toContain('تكبير الخريطة')
+    expect(html).not.toContain('100%')
+    expect(html).not.toContain('تكبير الخريطة')
     expect(html).toContain('التذكير بمراقبة الله وقدرته')
     expect(html).toContain('يُذكّر القرآن بعظمة الخالق وعلمه المحيط بكل شيء.')
     expect(html).not.toContain('يحتوي على شرح من الملخص')

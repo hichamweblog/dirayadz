@@ -138,14 +138,11 @@ export function InteractiveMindmap({
     const withContent = flatNodes.find((node) => Boolean(node.summaryContent?.trim()))
     return withContent?.id ?? flatNodes[0]?.id ?? null
   })
-  const [zoomPct, setZoomPct] = useState(100)
-  const stepZoom = (delta: number) =>
-    setZoomPct((prev) => Math.max(85, Math.min(130, prev + delta)))
 
   if (nodes.length === 0 || roots.length === 0) {
     return (
       <EmptyState
-        title="الخريطة الذهنية لهذه الوحدة قيد الإعداد"
+        title="المخطط الشجري لهذه الوحدة قيد الإعداد"
         description="ستتوفر الفروع التفاعلية مع ربطها بالملخص المفاهيمي قريبًا."
       />
     )
@@ -188,39 +185,10 @@ export function InteractiveMindmap({
         <div className="space-y-0.5">
           <h3 className="font-heading text-lg font-extrabold text-primary">{title || rootTitle}</h3>
           <p className="text-[15px] text-muted">
-            اضغط على أي عنصر في الشجرة ليظهر شرحه ومحتواه من الملخص مباشرة.
+            اختر فرعًا من المخطط الشجري لعرض شرحه ومحتواه من الملخص.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <fieldset className="m-0 inline-flex min-h-11 items-center gap-1 rounded-control border-2 border-text bg-surface px-1.5">
-            <legend className="sr-only">تكبير وتصغير الخريطة</legend>
-            <button
-              type="button"
-              aria-label="تصغير الخريطة"
-              disabled={zoomPct <= 85}
-              onClick={() => stepZoom(-15)}
-              className="grid min-h-9 min-w-9 place-items-center rounded text-lg font-extrabold text-text hover:bg-surface-soft disabled:opacity-40"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              onClick={() => setZoomPct(100)}
-              className="min-h-9 px-1.5 text-[14px] font-bold text-primary tabular"
-              title="إعادة الحجم الافتراضي"
-            >
-              {zoomPct}%
-            </button>
-            <button
-              type="button"
-              aria-label="تكبير الخريطة"
-              disabled={zoomPct >= 130}
-              onClick={() => stepZoom(15)}
-              className="grid min-h-9 min-w-9 place-items-center rounded text-lg font-extrabold text-text hover:bg-surface-soft disabled:opacity-40"
-            >
-              +
-            </button>
-          </fieldset>
           <Button size="sm" tone="secondary" onClick={() => setExpandedIds(new Set(expandableIds))}>
             توسيع كل الفروع
           </Button>
@@ -231,10 +199,7 @@ export function InteractiveMindmap({
       </div>
 
       <div className="grid items-start gap-5 @4xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-        <div
-          style={{ fontSize: `${zoomPct}%` }}
-          className="min-w-0 space-y-3 rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm"
-        >
+        <div className="min-w-0 space-y-3 rounded-card border-2 border-text bg-surface p-4 shadow-hard-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-border-soft pb-3">
             <Badge tone="info">محور الوحدة المركزي</Badge>
             <span className="font-heading text-lg font-extrabold text-text">{rootTitle}</span>

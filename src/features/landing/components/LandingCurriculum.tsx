@@ -37,6 +37,11 @@ export function LandingCurriculum({ units }: { units: LandingUnit[] }) {
                 {unit.isFree ? <Badge tone="success">مجانية</Badge> : <Badge>ضمن الاشتراك</Badge>}
               </div>
               <h3 className="mt-4">{unit.title}</h3>
+              {unit.officialUnitNumbers.length > 0 ? (
+                <p className="mt-2 text-base text-muted">
+                  الوحدات الوزارية: {unit.officialUnitNumbers.join('، ')}
+                </p>
+              ) : null}
             </li>
           ))}
         </ol>

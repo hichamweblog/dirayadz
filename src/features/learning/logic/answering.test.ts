@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   analyzeCommandVerb,
+  analyzeCommandVerbs,
   defaultMethodologySteps,
   evaluateExamAnswerability,
   evaluateOpenAnswerElements,
@@ -61,6 +62,13 @@ describe('analyzeCommandVerb', () => {
   it('reports none when no command can be identified', () => {
     const analysis = analyzeCommandVerb({ commandVerb: null, prompt: 'ما رأيك في هذا الكلام' })
     expect(analysis).toEqual({ status: 'none', verb: null })
+  })
+})
+
+describe('analyzeCommandVerbs', () => {
+  it('returns distinct command verbs in their original order', () => {
+    const analyses = analyzeCommandVerbs({ commandVerb: 'بيّن وعلّل ثم استخرج' })
+    expect(analyses.map((analysis) => analysis.verb)).toEqual(['بيّن', 'علّل', 'استخرج'])
   })
 })
 

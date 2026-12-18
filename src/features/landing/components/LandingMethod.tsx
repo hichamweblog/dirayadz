@@ -10,7 +10,7 @@ const PILLAR_STEPS = [
   {
     number: '02',
     title: 'احفظ',
-    body: 'ملخص للتسميع بالإخفاء، خريطة ذهنية تفاعلية، وبطاقات مراجعة مرتبطة بذاكرتك.',
+    body: 'ملخص للتسميع، مخطط شجري تفاعلي، وبطاقات مراجعة تساعدك على تثبيت ما تعلمته.',
   },
   {
     number: '03',
@@ -44,7 +44,7 @@ export function LandingMethod({
               </div>
               <p className="text-base leading-8 text-text">
                 بدل إعادة قراءة الصفحة مرات متكررة، تختبر ذاكرتك مباشرةً بإخفاء الكلمات المفتاحية
-                وربط الأدلة وتصنيف الأحكام والفوائد؛ كل محاولة استرجاع تضاعف ثبات المعلومة.
+                وربط الأدلة وتصنيف الأحكام والفوائد؛ ويساعد الاسترجاع المتكرر على تثبيت المعلومة.
               </p>
             </article>
             <article className="rounded-card border-2 border-border bg-surface p-5 shadow-hard-sm">
@@ -94,7 +94,7 @@ export function LandingTrust() {
       <ul className="landing-trust-list">
         <li>
           <strong>18 وحدة تطبيقية</strong>
-          <span>تُراجع وتُسيَّر من طرف أستاذ مختص، مع دمج الوحدة الوزارية 13 ضمن الوحدة 12.</span>
+          <span>فهرس من 18 وحدة تطبيقية، مع إظهار أرقام الوحدات الوزارية المرتبطة بكل وحدة.</span>
         </li>
         <li>
           <strong>تقدّم منفصل لكل نشاط</strong>

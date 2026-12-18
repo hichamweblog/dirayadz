@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, EmptyState } from '#/components/ui/primitives'
 import {
@@ -67,7 +66,6 @@ export function LessonReader({
     isDone: e.kind === 'synthesis' ? Boolean(data.readingCompletedAt) : completed.includes(e.id),
   }))
   const next = elements[index + 1]
-  const practiceId = data.sections.find((s) => s.id === current.sectionId)?.practiceId
   const busy = saving || completing
 
   function select(i: number) {
@@ -118,9 +116,6 @@ export function LessonReader({
 
       <div className="mx-auto grid max-w-reader items-start gap-5 @4xl:max-w-[1080px] @4xl:grid-cols-[minmax(14rem,1fr)_minmax(0,720px)] @4xl:gap-10">
         <LessonElementStepper
-          unitTitle={data.unitTitle}
-          officialUnitNumbers={data.officialUnitNumbers}
-          objective={data.objective}
           steps={steps}
           activeIndex={index}
           onSelectStep={select}
@@ -155,34 +150,6 @@ export function LessonReader({
               ) : (
                 <span />
               )}
-              {!isPreview ? (
-                <div className="flex flex-wrap items-center gap-4">
-                  <Link
-                    className="inline-flex min-h-12 items-center underline"
-                    to="/units/$unitId"
-                    params={{ unitId: data.unitId }}
-                    search={{ tab: 'review' }}
-                  >
-                    2. انتقل إلى الحفظ والمراجعة
-                  </Link>
-                  <Link
-                    className="inline-flex min-h-12 items-center underline"
-                    to="/units/$unitId"
-                    params={{ unitId: data.unitId }}
-                    search={{ tab: 'practice', item: practiceId }}
-                  >
-                    {practiceId ? '3. تحقّق من فهم هذا المحور' : '3. تدريبات الوحدة'}
-                  </Link>
-                  <Link
-                    className="inline-flex min-h-12 items-center underline"
-                    to="/units/$unitId"
-                    params={{ unitId: data.unitId }}
-                    search={{ tab: 'exam' }}
-                  >
-                    4. أجب بمنهجية
-                  </Link>
-                </div>
-              ) : null}
             </div>
           </footer>
         </div>

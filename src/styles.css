@@ -108,7 +108,7 @@
       color var(--motion-fast);
   }
   .segments.is-unit {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(82px, 1.35fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2px;
   }
   .segments.is-unit a {
@@ -1163,6 +1163,38 @@ select {
   }
 
   .flashcard-3d:not(.flashcard-3d--flipped) .flashcard-face--back {
+    display: none;
+  }
+}
+
+/* Compact study focus mode: retain an explicit route back, but give the active
+   question/card the full phone viewport while a learning session is running. */
+.study-focus-exit {
+  display: none;
+}
+@media (max-width: 767px) {
+  body[data-study-focus="true"] .app-header,
+  body[data-study-focus="true"] .app-bottom-nav,
+  body[data-study-focus="true"] .unit-session-nav,
+  body[data-study-focus="true"] .unit-flashcards-toolbar,
+  body[data-study-focus="true"] .review-center-header {
+    display: none;
+  }
+  body[data-study-focus="true"] .study-focus-exit {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    color: var(--color-link);
+    font-weight: 700;
+  }
+  body[data-study-focus="true"] main {
+    padding-top: 8px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .flashcard-keyboard-hint {
     display: none;
   }
 }
