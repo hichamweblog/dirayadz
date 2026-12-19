@@ -1,3 +1,5 @@
+import { isMissingSchemaResource } from './supabase/optional-schema'
+
 export type AppErrorCode =
   | 'AUTH_REQUIRED'
   | 'DEVICE_NOT_REGISTERED'
@@ -125,6 +127,7 @@ export function toAppError(error: unknown): AppError {
   for (const code of KNOWN_CODES) {
     if (raw.includes(code)) return new AppError(code)
   }
+  if (isMissingSchemaResource(error)) return new AppError('SCHEMA_OUTDATED')
   if (
     raw.includes('Failed to fetch') ||
     raw.includes('fetch failed') ||

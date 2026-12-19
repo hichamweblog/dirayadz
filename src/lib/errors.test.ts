@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vite-plus/test'
-import { actionFailure, appErrorMessage } from './errors'
+import { actionFailure, appErrorMessage, toAppError } from './errors'
 
 it('keeps learning availability errors free of internal content and database details', () => {
   const messages = [
@@ -19,6 +19,15 @@ it('maps structured database messages without exposing database details', () => 
 
   const conflict = actionFailure({ message: 'CONCURRENT_EDIT' })
   expect(conflict).toMatchObject({ ok: false, code: 'CONCURRENT_EDIT' })
+})
+
+it('classifies missing database tables as an outdated schema', () => {
+  expect(toAppError({ code: 'PGRST205', message: 'Could not find the table' }).code).toBe(
+    'SCHEMA_OUTDATED',
+  )
+  expect(toAppError({ code: '42P01', message: 'relation does not exist' }).code).toBe(
+    'SCHEMA_OUTDATED',
+  )
 })
 
 it('logs unexpected UNKNOWN errors server-side without leaking raw messages to client', () => {
