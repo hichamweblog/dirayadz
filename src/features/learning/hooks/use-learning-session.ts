@@ -2,6 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
 import { readDraft, saveDraft } from '../logic/draft'
 import { canSubmitPracticeInput, type PracticeAnswerSpec } from '../logic/interactive-practice'
+import {
+  EMPTY_SESSION_INPUT,
+  inputAfterSessionItemChange,
+  type SessionInput,
+} from '../logic/session-input'
 import { requestSessionStart } from '../logic/session-start'
 import type { SessionItemView, SessionMode, SessionPayload } from '../logic/session-view'
 import {
@@ -25,10 +30,6 @@ export type RevealedAnswer = {
   explanation: string | null
   selfAssessment: string | null
 }
-
-export type SessionInput = { answer: string; selected: string[] }
-
-const EMPTY_INPUT: SessionInput = { answer: '', selected: [] }
 
 function draftScope(payload: SessionPayload | null, mode: SessionMode): string {
   return `${mode}:${payload?.session.id ?? 'pending'}`
@@ -54,7 +55,7 @@ export function useLearningSession(args: {
   const [loading, setLoading] = useState(autoStart)
   const [busy, setBusy] = useState(false)
   const [errorCode, setErrorCode] = useState<AppErrorCode | null>(null)
-  const [input, setInput] = useState<SessionInput>(EMPTY_INPUT)
+  const [input, setInput] = useState<SessionInput>(EMPTY_SESSION_INPUT)
   const [revealed, setRevealed] = useState<RevealedAnswer | null>(null)
   const [submitted, setSubmitted] = useState<{
     itemId: string
@@ -79,7 +80,7 @@ export function useLearningSession(args: {
       setLoading(true)
       setPayload(null)
       setErrorCode(null)
-      setInput(EMPTY_INPUT)
+      setInput(EMPTY_SESSION_INPUT)
       setSubmitted(null)
       setRevealed(null)
       idempotencyKey.current = crypto.randomUUID()
@@ -119,7 +120,7 @@ export function useLearningSession(args: {
     if (!item) {
       if (lastItemIdRef.current !== null) {
         lastItemIdRef.current = null
-        setInput(EMPTY_INPUT)
+        setInput(EMPTY_SESSION_INPUT)
         setSubmitted(null)
         setRevealed(null)
       }
@@ -182,7 +183,7 @@ export function useLearningSession(args: {
               (item.practice?.choices ?? []).some((choice) => choice.id === id),
             ),
           }
-        : EMPTY_INPUT,
+        : EMPTY_SESSION_INPUT,
     )
   }, [item, mode, payload])
 
@@ -350,12 +351,21 @@ export function useLearningSession(args: {
         data: { sessionId: payload.session.id, outcome },
       })
       if (!response.ok) setErrorCode(response.code)
-      else setPayload(response.data)
+      else {
+        setPayload(response.data)
+        setInput((current) =>
+          inputAfterSessionItemChange(
+            item?.itemId ?? null,
+            response.data.item?.itemId ?? null,
+            current,
+          ),
+        )
+      }
       setSubmitted(null)
       setRevealed(null)
       setBusy(false)
     },
-    [busy, payload],
+    [busy, item?.itemId, payload],
   )
 
   return {

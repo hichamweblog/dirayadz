@@ -15,6 +15,14 @@ export function shufflePracticeChoices<T>(
   return shuffled
 }
 
+export function visiblePracticeChoices<T>(
+  currentItemId: string | null,
+  choicesItemId: string | null,
+  choices: readonly T[],
+): readonly T[] {
+  return currentItemId !== null && currentItemId === choicesItemId ? choices : []
+}
+
 const POSITIONAL_CHOICE_REFERENCE =
   /(?:الخيار(?:ان|ين|ات)?|الاختيار(?:ان|ين|ات)?)\s*(?:الأول|الأولى|الأولان|الأولين|الثاني|الثانية|الثانيان|الثانيين|الثالث|الثالثة|الرابع|الرابعة|الخامس|الخامسة|السادس|السادسة|الثلاثة\s+الأولى|الثلاثة\s+الأوائل)/u
 

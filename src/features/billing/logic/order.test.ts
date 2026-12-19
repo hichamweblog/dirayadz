@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { ALGERIAN_WILAYAS } from '../data/algerian-administrative-divisions'
-import { deliverySchema } from './delivery'
+import { deliveryInputSchema, deliverySchema } from './delivery'
 import {
   canCancelUnpaidOrder,
+  createOrderSchema,
   generateOrderReference,
   ORDER_STATUS_LABELS,
   orderTotal,
@@ -48,6 +49,18 @@ describe('delivery schema', () => {
 
   it('converts selected Yalidine identifiers to numbers', () => {
     expect(deliverySchema.parse(base)).toMatchObject({ wilayaId: 13, communeId: 1301 })
+  })
+
+  it('accepts raw COD form data and normalizes its identifiers at the server boundary', () => {
+    const order = createOrderSchema.parse({
+      method: 'cod',
+      acceptContract: true,
+      planId: '00000000-0000-4000-8000-000000000001',
+      priceDzd: 2000,
+      delivery: deliveryInputSchema.parse(base),
+    })
+
+    expect(order.delivery).toMatchObject({ wilayaId: 13, communeId: 1301 })
   })
 
   it('rejects wilayas outside the Yalidine 58-wilaya catalogue', () => {

@@ -73,7 +73,7 @@ export function Checkout({
     try {
       const parsed =
         method === 'cod'
-          ? (await import('../logic/delivery')).deliverySchema.safeParse(delivery)
+          ? (await import('../logic/delivery')).deliveryInputSchema.safeParse(delivery)
           : null
       if (parsed && !parsed.success) {
         setError(parsed.error.issues[0].message)

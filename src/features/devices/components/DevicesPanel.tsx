@@ -9,6 +9,7 @@ import {
   revokeAllDevicesFn,
   revokeDeviceFn,
 } from '#/features/devices/server/devices.fns'
+import { formatArabicDateTime } from '#/lib/dates'
 import { type AppErrorCode, appErrorMessage } from '#/lib/errors'
 
 type Device = {
@@ -102,10 +103,7 @@ export function DevicesPanel({
                         <p className="mt-0.5 text-[15px] text-muted">{uaHint}</p>
                       ) : null}
                       <p className="mt-1 text-[15px] text-muted">
-                        آخر نشاط:{' '}
-                        {new Date(device.last_seen_at).toLocaleString('ar-DZ', {
-                          numberingSystem: 'latn',
-                        })}
+                        آخر نشاط: {formatArabicDateTime(device.last_seen_at)}
                       </p>
                     </div>
                     <Badge>{device.id.slice(0, 8)}</Badge>

@@ -1,8 +1,22 @@
+import { z } from 'zod'
 import type { DeliveryInput } from './delivery'
+import { deliverySchema } from './delivery'
 
 export type { DeliveryInput }
 
 export const CONTRACT_VERSION = 'season-pass-2027-v1'
+
+export const createOrderSchema = z
+  .object({
+    method: z.enum(['ccp', 'baridimob', 'cod']),
+    acceptContract: z.literal(true),
+    planId: z.string().uuid(),
+    priceDzd: z.number().int().positive(),
+    delivery: deliverySchema.optional(),
+  })
+  .refine((input) => input.method !== 'cod' || input.delivery !== undefined, {
+    message: 'بيانات التوصيل مطلوبة للدفع عند الاستلام',
+  })
 
 export const CONTRACT_SUMMARY_AR =
   'أوافق على أن الاشتراك شخصي ولا يجوز مشاركته، وأن صلاحيته تمتد حتى نهاية السنة الدراسية الحالية، وأن الحساب يبقى محفوظاً مع بداية تقدم جديد في السنة الدراسية التالية.'

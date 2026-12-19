@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { daysUntil, formatArabicDate, seasonEndInstant, startOfAlgiersDay } from './dates'
+import { describe, expect, it } from 'vite-plus/test'
+import {
+  daysUntil,
+  formatArabicDate,
+  formatArabicDateTime,
+  seasonEndInstant,
+  startOfAlgiersDay,
+} from './dates'
 
 describe('Algiers day handling', () => {
   it('starts the day at midnight Algiers time (UTC+1)', () => {
@@ -9,6 +15,12 @@ describe('Algiers day handling', () => {
 
   it('formats dates with Western digits', () => {
     const formatted = formatArabicDate('2026-12-13T10:00:00Z')
+    expect(formatted).toMatch(/[0-9]/)
+    expect(formatted).not.toMatch(/[\u0660-\u0669]/)
+  })
+
+  it('formats date-times consistently with Western digits', () => {
+    const formatted = formatArabicDateTime('2026-12-13T10:00:00Z')
     expect(formatted).toMatch(/[0-9]/)
     expect(formatted).not.toMatch(/[\u0660-\u0669]/)
   })

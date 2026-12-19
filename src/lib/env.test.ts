@@ -5,7 +5,6 @@ describe('env dynamic runtime lookup', () => {
   const prevSecret = process.env.SUPABASE_SECRET_KEY
   const prevHmac = process.env.VOUCHER_HMAC_SECRET
   const prevEnc = process.env.VOUCHER_ENCRYPTION_KEY
-
   afterEach(() => {
     if (prevSecret === undefined) delete process.env.SUPABASE_SECRET_KEY
     else process.env.SUPABASE_SECRET_KEY = prevSecret

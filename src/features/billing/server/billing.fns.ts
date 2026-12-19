@@ -7,8 +7,7 @@ import { AppError, actionFailure, actionSuccess, toAppError } from '#/lib/errors
 import { decryptSecret, hashIp, hashVoucherCode } from '#/lib/security/crypto'
 import { createSupabaseAdminClient } from '#/lib/supabase/server'
 import { canEnroll } from '../logic/checkout'
-import { deliverySchema } from '../logic/delivery'
-import { CONTRACT_VERSION, generateOrderReference } from '../logic/order'
+import { CONTRACT_VERSION, createOrderSchema, generateOrderReference } from '../logic/order'
 import {
   evaluateTimestampFlags,
   inspectReceiptBytes,
@@ -16,18 +15,6 @@ import {
   type PaymentInfo,
   type ReceiptMetadata,
 } from '../logic/receipt'
-
-const createOrderSchema = z
-  .object({
-    method: z.enum(['ccp', 'baridimob', 'cod']),
-    acceptContract: z.literal(true),
-    planId: z.string().uuid(),
-    priceDzd: z.number().int().positive(),
-    delivery: deliverySchema.optional(),
-  })
-  .refine((input) => input.method !== 'cod' || input.delivery !== undefined, {
-    message: 'بيانات التوصيل مطلوبة للدفع عند الاستلام',
-  })
 
 type OrderVoucherStatusRow = {
   order_id: string

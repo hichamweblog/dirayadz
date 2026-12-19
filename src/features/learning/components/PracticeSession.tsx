@@ -4,7 +4,11 @@ import { Alert, Badge, Button, Card, inputClass, SectionTitle } from '#/componen
 import { type LearningSession, useLearningSession } from '../hooks/use-learning-session'
 import { analyzeCommandVerb, defaultMethodologySteps } from '../logic/answering'
 import { formatInteractiveModelSummary, isInteractiveMode } from '../logic/interactive-practice'
-import { hasPositionalChoiceReference, shufflePracticeChoices } from '../logic/practice-choices'
+import {
+  hasPositionalChoiceReference,
+  shufflePracticeChoices,
+  visiblePracticeChoices,
+} from '../logic/practice-choices'
 import { Attribution } from './Attribution'
 import { PracticeInteractiveRenderer } from './interactive/PracticeInteractiveRenderer'
 import { InlineFormattedText, ScripturalSourceCard } from './lesson/BookSegments'
@@ -65,6 +69,8 @@ export function PracticeSession({
   }, [currentItemId, onActiveItemChange])
 
   const currentPractice = item?.practice
+  const visibleChoices = visiblePracticeChoices(currentItemId, shuffledItemIdRef.current, choices)
+
   useEffect(() => {
     if (
       !currentPractice ||
@@ -135,7 +141,12 @@ export function PracticeSession({
         {finished ? (
           <SessionFinished session={session} unitId={unitId} />
         ) : item?.practice ? (
-          <PracticeQuestion session={session} item={item} choices={choices} heading={heading} />
+          <PracticeQuestion
+            session={session}
+            item={item}
+            choices={visibleChoices}
+            heading={heading}
+          />
         ) : null}
       </div>
       <aside className="mt-4 space-y-4 lg:mt-0">
@@ -156,7 +167,7 @@ export function PracticeSession({
 function PracticeQuestion(props: {
   session: LearningSession
   item: NonNullable<LearningSession['item']>
-  choices: { id: string; body: string }[]
+  choices: readonly { id: string; body: string }[]
   heading: React.RefObject<HTMLHeadingElement | null>
 }) {
   const { session, item, choices, heading } = props
